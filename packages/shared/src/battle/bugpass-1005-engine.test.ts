@@ -9,6 +9,7 @@ import { effectiveStats, outnumberedWeight } from './effects.js';
 import {
   AMBUSH_CEILING,
   AMBUSH_KNEE,
+  STEALTH_UNTAGGED_SHARE,
   JAM_SHARE_CEILING,
   MAX_JAM,
   ambushShare,
@@ -35,7 +36,7 @@ const total = (army: Army): number => Object.values(army).reduce((sum, n) => sum
 const OPEN = bareBattlefield();
 const TUNNEL: Battlefield = {
   ...bareBattlefield('a tunnel'),
-  contexts: ['underground', 'dark'],
+  contexts: ['underground'],
   frontage: 10,
 };
 
@@ -367,9 +368,10 @@ describe('the rulings, at their numbers', () => {
     expect(share).toBeGreaterThan(AMBUSH_KNEE);
     expect(share).toBeLessThan(AMBUSH_CEILING);
     expect(share).toBeCloseTo(0.7995, 3);
-    // An ordinary ambush is under the knee and paid exactly.
+    // An ordinary ambush is under the knee and paid exactly. The Scrapers lost the mark on
+    // 2026-10-19, so their 0.1 edge is paid at the unmarked share (`STEALTH_UNTAGGED_SHARE`).
     const plain = built({ scrapers: 30 }, { razors: 30 });
-    expect(ambushShare(plain.side, plain.enemy)).toBeCloseTo(0.1, 9);
+    expect(ambushShare(plain.side, plain.enemy)).toBeCloseTo(0.1 * STEALTH_UNTAGGED_SHARE, 9);
   });
 
   it('holds the jam under its soft ceiling, however many jammers', () => {

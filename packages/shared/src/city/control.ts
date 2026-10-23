@@ -10,13 +10,14 @@ import { PartialResourcesSchema } from '../resources.js';
 import { IdSchema, IsoDateTimeSchema } from '../primitives.js';
 import { envLabel, type EnvLabel } from './labels.js';
 import { NOISE_SWITCH_TIER } from './arca.js';
-import { UNIT_SLOTS_PER_LOCATION, UNIT_SLOTS_PER_LOCATION_LEVEL } from '../building/unit-slots.js';
+import { UNIT_SLOTS_PER_LOCATION_LEVEL, unitSlotsForHolding } from '../building/unit-slots.js';
 import type { District } from './districts.js';
 import { findDistrict, unifiedBonusFor } from './atlas.js';
 import {
   MAX_LOCATION_LEVEL,
   applyHoldBonus,
   bonusesAt,
+  heldLevel,
   levelSteps,
   noTerritoryEffects,
   type Location,
@@ -85,6 +86,12 @@ export const LocationControlSchema = z.object({
    * a row written before the column, which refunds the list price as it always did.
    */
   upgradePaid: PartialResourcesSchema.nullable().optional(),
+  /**
+   * The clock the running level was given, in seconds, so its start reads the same however the
+   * crew's ground moves the clock afterwards (Crane Site, 2026-10-17). Null with nothing under
+   * way, and on a row written before the column, which derives the start off today's clock.
+   */
+  upgradeSeconds: z.number().int().positive().nullable().optional(),
   /** Units standing here, keyed by unit id. Belongs to whoever `holder` is. */
   garrison: z.record(z.string(), z.number().int().nonnegative()),
   /*
@@ -118,7 +125,7 @@ export const LocationControlSchema = z.object({
   heldSince: IsoDateTimeSchema.nullable().optional(),
   /**
    * The Reactor Shed (2026-10-14): the unit type the holder made RADIOACTIVE, and when, for the
-   * lock on changing it (`REACTOR_LOCK_MS`). Cleared with the rest when the ground changes hands.
+   * lock on changing it (`LOCATION_CHOICE_LOCK_MS`). Cleared with the rest when the ground changes hands.
    */
   reactorUnit: z.string().min(1).nullable().optional(),
   reactorChosenAt: IsoDateTimeSchema.nullable().optional(),
@@ -184,22 +191,6 @@ export function sameHolder(a: LocationHolder, b: LocationHolder): boolean {
 /** How many units are standing on a location, whoever they belong to. */
 export function garrisonSize(control: LocationControl): number {
   return Object.values(control.garrison).reduce((total, count) => total + count, 0);
-}
-
-/**
- * What a raider has to beat to take this location.
- *
- * Two terms, and each is something somebody chose: the ground itself (the location's
- * `baseDefense`) and how many of them are standing on it. Held by nobody, it is the ground alone,
- * which is why an unoccupied location is worth walking into early. Dug-in fortification was a
- * third until it left the game (maintainer, 2026-09-26).
- */
-export const DEFENSE_PER_GARRISON_UNIT = 0.4;
-
-export function locationDefense(location: Location, control: LocationControl): number {
-  const ground = location.baseDefense;
-  const standing = garrisonSize(control) * DEFENSE_PER_GARRISON_UNIT;
-  return Math.round((ground + standing) * 10) / 10;
 }
 
 /**
@@ -377,13 +368,16 @@ export function territoryEffectsFor(
     const control = controls.get(location.id);
     if (!control || !isHeldBy(control, baseId)) continue;
     held.add(location.districtId);
-    // §A1: ground you hold is ground people live on. The flat 20 is for holding the block and is
-    // deliberately not scaled by the level: what houses people is the block, not how well the
-    // press in it runs. The per-level beds are a separate, flat term on top of it, and the
-    // catalogue's own `unit_slots` bonuses are a third that scales like everything else. See
+    // §A1: ground you hold is ground people live on. Ten beds a point of the district's difficulty
+    // (maintainer, 2026-10-23, where it was a flat 20) for holding the block, deliberately not
+    // scaled by the location's level: what houses people is the block, not how well the press in
+    // it runs. The per-level beds are a separate, flat term on top of it, and the catalogue's own
+    // `unit_slots` bonuses are a third that scales like everything else. See
     // `building/unit-slots.ts` for why the three are kept apart.
+    const district = findDistrict(location.districtId);
     effects.unitSlotBonus +=
-      UNIT_SLOTS_PER_LOCATION + UNIT_SLOTS_PER_LOCATION_LEVEL * levelSteps(control.level);
+      (district === undefined ? 0 : unitSlotsForHolding(district)) +
+      UNIT_SLOTS_PER_LOCATION_LEVEL * levelSteps(heldLevel(location, control.level));
     // At the level it has been worked up to (§A4): the whole reason to pour resources into
     // ground you might lose. `bonusesAt` is the only reader of `LEVEL_SCALE`, so a location's
     // worth and the number on its card cannot disagree.
@@ -393,7 +387,7 @@ export function territoryEffectsFor(
       applyHoldBonus(effects, bonus, {
         districtId: location.districtId,
         locationId: location.id,
-        cityId: findDistrict(location.districtId)?.cityId,
+        cityId: district?.cityId,
         locationName: location.name,
       });
     }
@@ -420,10 +414,9 @@ export function territoryEffectsFor(
     if (!isWhole(districtId)) continue;
     const unified = unifiedBonusFor(districtId);
     if (unified) {
-      applyHoldBonus(effects, unified.bonus, {
-        districtId,
-        cityId: findDistrict(districtId)?.cityId,
-      });
+      const ground = { districtId, cityId: findDistrict(districtId)?.cityId };
+      applyHoldBonus(effects, unified.bonus, ground);
+      if (unified.also) applyHoldBonus(effects, unified.also, ground);
     }
   }
 
@@ -463,7 +456,7 @@ export function missionSpeedPercentIn(
  * full of looters is what gives a new crew something to fight that will lose."
  *
  * Derived, not authored: the size comes off the district's own difficulty and the location's
- * `baseDefense`, so a location added to the catalogue tomorrow is garrisoned without anybody
+ * `weight`, so a location added to the catalogue tomorrow is garrisoned without anybody
  * remembering to garrison it. Deterministic, so the world is the same for every player and a test
  * can state what is on a location rather than sample it.
  *
@@ -483,7 +476,7 @@ export function startingGarrison(
   // a garrison by. Said here so the compiler can see it too.
   if (district.kind !== 'contested') return {};
 
-  const slots = combineSlotBudget(district.difficulty, location.baseDefense);
+  const slots = combineSlotBudget(district.difficulty, location.weight);
   if (holder.kind === 'government') {
     /*
      * Combine ground: the regime's own units, by the district's difficulty (`city/combine.ts`),
@@ -585,7 +578,7 @@ export const COMBINE_UNOCCUPIED: ReadonlySet<string> = new Set([
  *     the good ones. How many spots is {@link SQUATTED_PLACES_PER_OPEN_DISTRICT}, except where
  *     {@link SQUATTED_PLACES} says otherwise: the Undergrid is theirs whole.
  *
- * Which spots the squatters take is *derived*: the highest `baseDefense` in the district, ties
+ * Which spots the squatters take is *derived*: the highest `weight` in the district, ties
  * broken by id: rather than authored, so a location added to the catalogue tomorrow sorts itself into
  * the right half without anybody remembering to. Deterministic for the same reason
  * `startingGarrison` is: every player gets the same city, and a test can state what is on a location
@@ -602,7 +595,7 @@ export function startingHolder(location: Location, district: District): Location
 function squattedIn(district: District): readonly string[] {
   return [...district.locations]
     .sort((a, b) => {
-      const byDefense = b.baseDefense - a.baseDefense;
+      const byDefense = b.weight - a.weight;
       return byDefense !== 0 ? byDefense : a.id.localeCompare(b.id);
     })
     .slice(0, SQUATTED_PLACES[district.id] ?? SQUATTED_PLACES_PER_OPEN_DISTRICT)

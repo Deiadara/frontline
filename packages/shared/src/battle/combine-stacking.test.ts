@@ -119,7 +119,7 @@ describe('1. when the power lands, against everything that reads a sheet', () =>
    * The opening ambush is fired *after* `applyPresence`, and this is the fight that proves it.
    *
    * 20 Ghosts against one Street Enforcer on open ground: the ambush is worth 0.45 of a round and
-   * it is the only fire before the round loop, because Ghosts carry `ambush` and no Opening Volley
+   * it is the only fire before the round loop, because Ghosts carry `ambush` and no Opening Hit
    * (`strikes_first` is on two sheets in the whole catalogue and neither is here). Without her the
    * Enforcer is dead before the first exchange and `rounds` is empty; with her armour at 55 rather
    * than 30 the same ambush leaves it standing and the fight runs.
@@ -132,9 +132,16 @@ describe('1. when the power lands, against everything that reads a sheet', () =>
     // edge where the ambush alone kills the line bare and her armour keeps one standing.
     const line = { ghosts: 40 };
     const held = { street_enforcers: 3 };
+    // At the 85 stealth this edge was measured on: Ghosts came down to 75 in batch A9
+    // (2026-10-19) and a crew holding the Umbral Hideout at level 3 fields them at 85 again.
+    const hideout: Ground = {
+      attackerTerritory: territory({
+        unitStatFlats: [{ stat: 'stealth', flat: 10, unitId: 'ghosts' }],
+      }),
+    };
     for (const seed of ['ambush-0', 'ambush-1', 'ambush-2']) {
-      const bare = fight(line, held, undefined, seed);
-      const backed = fight(line, held, SYNDIC, seed);
+      const bare = fight(line, held, undefined, seed, hideout);
+      const backed = fight(line, held, SYNDIC, seed, hideout);
       expect(findUnit('ghosts')?.strikes_first, 'the ambush is the only opening fire').not.toBe(
         true,
       );
@@ -237,24 +244,17 @@ describe('1. when the power lands, against everything that reads a sheet', () =>
 
 describe('2. stacking with the ground', () => {
   /**
-   * A location's `baseDefense` is points of armour for whoever holds it, and her points go on top
-   * of them: one rating, two sources, added once each.
-   *
-   * A Greycoat is 12 armour. On the Chosen Chapel's `baseDefense` of 9 that is 21, and with her
-   * 46. The three figures are asserted separately so a change to either source fails here rather
-   * than cancelling out.
+   * The ground is worth no armour to the people standing on it (maintainer, 2026-10-18): a
+   * location's `weight` used to be points of armour for its holder, and her points went on top.
+   * Now hers are the only source, so a Greycoat defending is 12 armour bare and 12 + 25 under
+   * her. Both figures are pinned so a ground term creeping back in fails here by name.
    */
-  it("adds her armour on top of the location's baseDefense", () => {
-    const chapel: Battlefield = { ...bareBattlefield(), baseDefense: 9 };
-    const open = fight({ razors: 20 }, { greycoat: 10 }, SYNDIC, 'ground');
-    const held = fight({ razors: 20 }, { greycoat: 10 }, SYNDIC, 'ground', { battlefield: chapel });
-    const bare = fight({ razors: 20 }, { greycoat: 10 }, undefined, 'ground', {
-      battlefield: chapel,
-    });
+  it('is the only thing between a sheet and the ground', () => {
+    const bare = fight({ razors: 20 }, { greycoat: 10 }, undefined, 'ground');
+    const held = fight({ razors: 20 }, { greycoat: 10 }, SYNDIC, 'ground');
     expect(findUnit('greycoat')?.stats.armor).toBe(12);
-    expect(bare.defender.stacks[0]?.effective.armor, 'the ground alone').toBe(12 + 9);
-    expect(open.defender.stacks[0]?.effective.armor, 'her points alone').toBe(12 + SYNDIC_ARMOR);
-    expect(held.defender.stacks[0]?.effective.armor, 'both').toBe(12 + 9 + SYNDIC_ARMOR);
+    expect(bare.defender.stacks[0]?.effective.armor, 'the sheet alone').toBe(12);
+    expect(held.defender.stacks[0]?.effective.armor, 'her points on it').toBe(12 + SYNDIC_ARMOR);
   });
 
   /**
@@ -587,28 +587,24 @@ describe("5 to 7. stacking with the attacker's research, cards, boosts and refit
    * A refit is on the sheet before the ground is read and long before her points land, so the
    * three add up in one direction and only one.
    *
-   * A Greycoat is 12 armour; Composite Carapace is +14; the Chosen Chapel is +9; she is +25. The
-   * four figures are asserted as a chain, so a change that folded the card in after the cap, or
-   * that multiplied instead of adding, fails on the middle rung rather than on the total.
+   * A Greycoat is 12 armour; Composite Carapace is +14; she is +25. The three figures are
+   * asserted as a chain, so a change that folded the card in after the cap, or that multiplied
+   * instead of adding, fails on the middle rung rather than on the total. The ground was a rung of
+   * its own (+9 on the Chosen Chapel) until it stopped defending anybody (2026-10-18).
    */
-  it('bolts the refit on first, reads the ground second and lands her points last', () => {
-    const chapel: Battlefield = { ...bareBattlefield(), baseDefense: 9 };
+  it('bolts the refit on first and lands her points last', () => {
     const carapace: UnitLoadouts = { greycoat: ['composite_carapace'] };
-    const plain = fight({ razors: 20 }, { greycoat: 10 }, undefined, 'refit', {
-      battlefield: chapel,
-    });
+    const plain = fight({ razors: 20 }, { greycoat: 10 }, undefined, 'refit');
     const fitted = fight({ razors: 20 }, { greycoat: 10 }, undefined, 'refit', {
-      battlefield: chapel,
       defenderUpgrades: carapace,
     });
     const both = fight({ razors: 20 }, { greycoat: 10 }, SYNDIC, 'refit', {
-      battlefield: chapel,
       defenderUpgrades: carapace,
     });
-    expect(plain.defender.stacks[0]?.effective.armor).toBe(12 + 9);
-    expect(fitted.defender.stacks[0]?.effective.armor).toBe(12 + 14 + 9);
-    expect(both.defender.stacks[0]?.effective.armor).toBe(12 + 14 + 9 + SYNDIC_ARMOR);
-    // Penetration takes no points from the ground, so the card and she are the only two sources.
+    expect(plain.defender.stacks[0]?.effective.armor).toBe(12);
+    expect(fitted.defender.stacks[0]?.effective.armor).toBe(12 + 14);
+    expect(both.defender.stacks[0]?.effective.armor).toBe(12 + 14 + SYNDIC_ARMOR);
+    // Neither rating takes points from the ground, so the card and she are the only two sources.
     expect(both.defender.stacks[0]?.effective.penetration).toBe(12 + SYNDIC_PENETRATION);
   });
 });
@@ -651,9 +647,10 @@ describe('8. the ceiling, and whether it is ever reached', () => {
    * And the honest answer about the cap: **it never fires in a real fight.**
    *
    * The Syndic is over the Annexes (`annexes`, difficulty 6), and the heaviest sheet that
-   * can stand anywhere in it is her own: 35 armour, 40 penetration, on the uplink's `baseDefense`
-   * of 5. That is 65 and 65 with her points on, with 35 points of the bar left over. The garrison
-   * behind her tops out at a Street Enforcer, 30 armour on a `baseDefense` of 6, which is 61.
+   * can stand anywhere in it is her own: 35 armour, 40 penetration. That is 60 and 65 with her
+   * points on, with 40 points of the bar left over. The garrison behind her tops out at a Street
+   * Enforcer, 30 armour, which is 55 under her. The ground used to add its `weight` to every
+   * figure here (the uplink's 5, the Street Enforcer's plot's 6) until 2026-10-18.
    *
    * So the clamp above is a guard against a retune and not a rule anybody meets, and this says so
    * with the measurement rather than with a `toBeLessThanOrEqual(MAX_RATING)` that would pass on
@@ -668,26 +665,23 @@ describe('8. the ceiling, and whether it is ever reached', () => {
     let heaviestArmor = 0;
     let heaviestPenetration = 0;
     for (const location of district.locations) {
-      const budget = combineSlotBudget(district.difficulty, location.baseDefense);
+      const budget = combineSlotBudget(district.difficulty, location.weight);
       const standing = Object.keys(combineGarrison(district.difficulty, budget));
       // The leader himself is on the field for a fight on his own plot, and he is the top sheet.
       if (location.id === leader.locationId) standing.push(leader.unitId);
       for (const unitId of standing) {
         const unit = findUnit(unitId);
         if (!unit) throw new Error(`${unitId} is not in the catalogue`);
-        heaviestArmor = Math.max(
-          heaviestArmor,
-          capRating(unit.stats.armor + location.baseDefense) + SYNDIC_ARMOR,
-        );
+        heaviestArmor = Math.max(heaviestArmor, capRating(unit.stats.armor) + SYNDIC_ARMOR);
         heaviestPenetration = Math.max(
           heaviestPenetration,
           unit.stats.penetration + SYNDIC_PENETRATION,
         );
       }
     }
-    expect(heaviestArmor).toBe(65);
+    expect(heaviestArmor).toBe(60);
     expect(heaviestPenetration).toBe(65);
-    expect(MAX_RATING - heaviestArmor, 'points of bar left unused').toBe(35);
+    expect(MAX_RATING - heaviestArmor, 'points of bar left unused').toBe(40);
   });
 });
 

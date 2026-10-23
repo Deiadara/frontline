@@ -6,7 +6,9 @@ import {
   evaluateFeats,
   findFeat,
   readyCount,
+  liftedFeatReward,
   splitFeatReward,
+  type FeatReward,
   type Base,
   type FeatProgress,
   type FeatSnapshot,
@@ -16,7 +18,7 @@ import {
 import type { Repositories } from '../db/repos/index.js';
 import { featSnapshot, overseerSnapshot } from './snapshot.js';
 import { featClaimRoom } from './room.js';
-import { officerLiftRoom } from '../crew/standing.js';
+import { officerLiftRoom, standingEffectsFor } from '../crew/standing.js';
 
 /**
  * Every threshold the catalogue asks the Overseer's sheet about.
@@ -65,6 +67,7 @@ export function projectFeats(repos: Repositories, base: Base, now: Date): FeatsR
   return {
     progress,
     waste: wasteQuotes(repos, base, progress, now),
+    rewardPercent: featRewardPercentFor(repos, base, now),
     ready: readyCount(progress),
     claimed: progress.filter((one) => one.state === 'claimed').length,
     serverNow: now.toISOString(),
@@ -82,6 +85,17 @@ export function projectFeats(repos: Repositories, base: Base, now: Date): FeatsR
  * Only the rungs that lose something are in the map, so the usual answer is `{}` and the client's
  * test for "does this need a dialog" is a lookup that misses.
  */
+/** Chrome Row's lift on every feat this crew collects (`feat_reward`, 2026-10-18). */
+export function featRewardPercentFor(repos: Repositories, base: Base, now: Date): number {
+  return standingEffectsFor(repos, base, now).featRewardPercent;
+}
+
+/** What collecting this feat pays this crew now: the catalogue's reward with the crew's lift. */
+export function featRewardFor(featId: string, percent: number): FeatReward | undefined {
+  const reward = findFeat(featId)?.reward;
+  return reward === undefined ? undefined : liftedFeatReward(reward, percent);
+}
+
 function wasteQuotes(
   repos: Repositories,
   base: Base,
@@ -92,9 +106,10 @@ function wasteQuotes(
   if (ready.length === 0) return {};
 
   const room = featClaimRoom(repos, base, now);
+  const percent = featRewardPercentFor(repos, base, now);
   const quotes: Record<string, FeatWaste> = {};
   for (const one of ready) {
-    const reward = findFeat(one.id)?.reward;
+    const reward = featRewardFor(one.id, percent);
     if (reward === undefined) continue;
     /*
      * Each rung against the **whole** room, not against what the ones above it left.

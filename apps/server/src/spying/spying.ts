@@ -385,7 +385,6 @@ export function groundBehind(
         counter: {
           kind: control.holder.kind,
           districtDifficulty: district.difficulty,
-          baseDefense: location.baseDefense,
         },
       },
     };
@@ -485,8 +484,6 @@ export function groundBehind(
       counter: {
         kind: holder.kind,
         districtDifficulty: district.difficulty,
-        // The hardest ground in the district is what its gate is read against.
-        baseDefense: Math.max(0, ...district.locations.map((location) => location.baseDefense)),
       },
     },
   };

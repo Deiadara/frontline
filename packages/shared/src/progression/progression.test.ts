@@ -322,6 +322,7 @@ describe('XP awards (§I1)', () => {
       'officerHired',
       'pagesReimagined',
       'scrapyardBuild',
+      'trophyHall',
     ]);
     for (const source of XP_SOURCES) {
       expect(PLAYER_XP_AWARDS[source]).toBeGreaterThan(0);

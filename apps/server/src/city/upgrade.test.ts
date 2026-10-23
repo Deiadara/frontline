@@ -9,6 +9,10 @@ import {
   findLocation,
   skirmishOutcome,
   upgradeCost,
+  heldLevel,
+  isUpgradable,
+  findUnit,
+  ARCA_TOMB_IDS,
   type BattleTarget,
   type BattlesResponse,
   type DistrictDetailResponse,
@@ -25,6 +29,7 @@ import { settleBattles } from '../battle/resolve.js';
 import { settleMoves } from '../moves/moves.js';
 import { UPGRADE_SECONDS_SCALE, cancelUpgrade, startUpgrade, upgradeSeconds } from './upgrade.js';
 import { chooseOverseer } from '../testing/overseer.js';
+import { standingEffectsFor } from '../crew/standing.js';
 
 /**
  * §A4: a location is a post you take, work up, and lose.
@@ -47,7 +52,7 @@ afterEach(async () => {
 const auth = (token: string): { authorization: string } => ({ authorization: `Bearer ${token}` });
 
 /** The Bonefield: handed to the crew in `makeStack`, so it is the one they can work on. */
-const MINE = 'steelbelt-bonefield';
+const MINE = 'steelbelt-junkyard';
 /** Kessler Press: still the looters', so it is the one somebody can take off them. */
 const PRESS: BattleTarget = {
   kind: 'location',
@@ -266,7 +271,7 @@ describe('working a location up (§A4)', () => {
     expect(UPGRADE_SECONDS_SCALE).toHaveLength(MAX_LOCATION_LEVEL - 1);
     expect(UPGRADE_SECONDS_SCALE).toEqual([3, 5.9, 9.2, 11.5]);
     // The Bonefield's defence is 6 and the Ramp's 1.
-    expect(upgradeSeconds(findLocation('steelbelt-bonefield')!, 1)).toBeGreaterThan(
+    expect(upgradeSeconds(findLocation('steelbelt-junkyard')!, 1)).toBeGreaterThan(
       upgradeSeconds(findLocation('steelbelt-ramp')!, 1),
     );
   });
@@ -587,5 +592,74 @@ describe('a cancelled upgrade refunds what it was charged', () => {
       expect(amount, key).toBeLessThanOrEqual(paid[key as keyof typeof paid] ?? 0);
     }
     expect(stack.app.repos.city.control(MINE)!.upgradePaid ?? null).toBeNull();
+  });
+});
+
+/**
+ * Ground that is never worked up (`isFixedGround`): Arca's Mausoleums, maintainer 2026-10-23.
+ *
+ * A tomb is the city's trait and is worth *how many* you hold, so there is no ladder on it at all
+ * and there never was a level worth taking. The refusal comes out of the same door every ceiling
+ * does, because `upgradeCost` has nothing to quote and `upgradeNote` has nothing to say.
+ */
+describe('a Mausoleum', () => {
+  const TOMB = 'gravefields-mausoleums';
+
+  it('has no price and no notes, and refuses to be worked up at any level', async () => {
+    const stack = await makeStack();
+    const location = findLocation(TOMB)!;
+    expect(location.upgradeCost).toBeUndefined();
+    expect(location.upgrades).toBeUndefined();
+    expect(upgradeCost(location, 1)).toBeNull();
+
+    const control = stack.app.repos.city.control(TOMB)!;
+    stack.app.repos.city.put({
+      ...control,
+      holder: { kind: 'crew', baseId: stack.baseId },
+      level: 1,
+    });
+    const refused = startUpgrade(stack.app.repos, {
+      base: stack.app.repos.bases.findById(stack.baseId)!,
+      location,
+      control: stack.app.repos.city.control(TOMB)!,
+      now: new Date(),
+    });
+    expect(refused).toEqual({ kind: 'refused', reason: 'at_ceiling' });
+  });
+
+  /*
+   * A row written before the rework may carry a level. 0161 resets the eight of them, and this is
+   * the belt to that migration's braces: whatever a row says, the fold reads the tomb at 1, so a
+   * save that slipped past the migration cannot quietly pay a crew per-level beds for ever.
+   */
+  it('reads a saved level above one as one, so an old row pays no more than a fresh tomb', async () => {
+    const stack = await makeStack();
+    const location = findLocation(TOMB)!;
+    expect(heldLevel(location, 4)).toBe(1);
+
+    const control = stack.app.repos.city.control(TOMB)!;
+    const beds = (level: number): number => {
+      stack.app.repos.city.put({
+        ...control,
+        holder: { kind: 'crew', baseId: stack.baseId },
+        level,
+      });
+      return standingEffectsFor(
+        stack.app.repos,
+        stack.app.repos.bases.findById(stack.baseId)!,
+        new Date(),
+      ).unitSlotBonus;
+    };
+    expect(beds(4)).toBe(beds(1));
+  });
+
+  /** The trait itself, which is the whole reason a tomb is worth taking: fifty a tomb, by count. */
+  it('raises the Death Cloak ceiling by fifty for each one held, whatever its level', () => {
+    const cloaks = findUnit('death_cloaks')!;
+    expect(cloaks.capPerHold).toEqual({ locationIds: ARCA_TOMB_IDS, each: 50 });
+    expect(ARCA_TOMB_IDS).toHaveLength(8);
+    for (const id of ARCA_TOMB_IDS) {
+      expect(isUpgradable(findLocation(id)!), id).toBe(false);
+    }
   });
 });

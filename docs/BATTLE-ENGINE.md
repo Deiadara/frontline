@@ -100,7 +100,9 @@ exponential approach to the ceiling that leaves the knee at the same slope. Each
   product is curved past `AMBUSH_KNEE` (0.6 of a round) towards `AMBUSH_CEILING` (0.85), which it
   never reaches (2026-10-02: a fully hidden line against a blind one read a whole round). The
   middle one is where the `ambush` mark is paid for, since a marked body hides whole and an
-  unmarked one at `STEALTH_UNTAGGED_SHARE`. It was missing until 2026-09-21, and without it the
+  unmarked one at `STEALTH_UNTAGGED_SHARE`. Since 2026-10-19 this opening strike is all AMBUSH
+  does (a golden tag on the Ghosts, the Sleepers, the Specter, and the Ash Walkers at a level-5
+  Weeping Junction); its +25% damage in urban ground is gone. It was missing until 2026-09-21, and without it the
   mark was worth exactly nothing: the stealth term is a weighted mean, so for a force whose
   stacks are marked alike the weight cancelled and the mark bought no share at all.
 - **The line as it forms** (`buildStacks`, 2026-10-09). The Cold Store puts flat vitality on every
@@ -111,10 +113,18 @@ exponential approach to the ceiling that leaves the knee at the same slope. Each
 ### After every round's damage
 
 - **The Transit Clinic** (`transitClinic`, 2026-10-14). Every body of a side that died since the
-  round's snapshot (the opening volleys count before round one) heals that side's most hurt living
+  round's snapshot (the opening hits count before round one) heals that side's most hurt living
   body, the single body in any stack still fighting with the most vitality missing, by
   `deathHealPercent` of the dead one's vitality, one death at a time, never past full. The officer
   and the Geppetto's robots neither pay into it nor take from it.
+
+- **UNDEAD** (Frankenstein's Lab at level 5, 2026-10-19). Read where every write to a stack's health
+  ends (`settle`): a stack carrying it that has just lost its last body rises again with half its
+  current vitality and half its damage, and does so again each time, until the half would be under
+  `UNDEAD_FLOOR` (100). Only the Abomination carries it and it is unique, so one body rises. The
+  bodies that fell are never counted lost: one standing at the end is a unit that never fell. Each
+  rise is a line in the log ("Round 3: The Abomination fell and rose again, with 650 vitality.") and
+  counts towards `battles_won_undead`.
 
 ### Targeting rules
 
@@ -140,12 +150,58 @@ exponential approach to the ceiling that leaves the knee at the same slope. Each
   any of its units in a fight.
 - **The Holding Pens** (`Stack.vsTier`, 2026-10-13). A stack's shots at a target of a tier its
   crew's ground names land `offenseVsTierPercent` harder (the Rabble, 10% to 20%).
-- **Golden Terror** (`golden_terror`, 2026-10-13). The Hollow Men's Terror off a level-5 Arch
-  Nineteen: the same two tiers as Terror at 40 where Terror is 35, handed over by `unit_modifier`
-  and written onto the sheet by `markedUnit`.
-- **ROOFTOP** (2026-10-09). Nobody with it is in the ambush (`outOfTheAmbush`), and its evasion is
-  doubled, inside the 100 cap, against a shooter with range below `ROOFTOP_REACH` (30)
-  (`fromTheRoof`).
+- **SQUASH** (`squash`, `vs_slow`, the Junkyard at level 5, 2026-10-19). The Colossus's damage on a
+  target whose speed is under `SQUASH_SPEED` (40) takes +100%, summed with its other target
+  bonuses (`targetBonusPercent`), so double on its own.
+- **Armour Piercing** left the game on 2026-10-19. It was +30% damage on a target at armour 25 or
+  more (`vs_armor`). Its four carriers took penetration instead: the Demolishers 20 to 45, the
+  Juggernauts 18 to 45, the Colossus 25 to 45 and the Sluggers 24 to 45. 45 is the mean armour of
+  the sixteen armoured player sheets (44.3), so a typical plated target's armour does nothing to
+  them. Penetration cannot go past a target's own armour, so against the median armoured sheet
+  (40) the most it buys is the whole plate, +11% to +17% for these four, short of the tag's +30%
+  there; against armour under 25, where the tag paid nothing, it now pays something.
+- **One Terror** (2026-10-19, one source of truth per tag). Every unit with Terror has the same
+  one, at 40 on a wavering target and 16 on a shaken one; the separate `golden_terror` the Hollow
+  Men got off a level-5 Arch Nineteen is gone, and the ordinary tag is what their ground hands
+  over (the Blacksite's Psychic Ward since 2026-10-22).
+- **The Cyphon** (batch A12, 2026-10-23). SIGNAL: `SIGNAL_EVASION_PER_SOURCE` (5) evasion for
+  every Signal Source the crew holds, on the sheet in `effectiveStats`. CROWD CONTROL: 5% damage
+  for every whole hundred unit slots the enemy side fields (`fightingSlots` of its army, handed to
+  `buildStacks` as `enemySlots`).
+- **A doubled door** (the Ascension Clinic for the Juggernauts, batch A12). `doorPerksFor` pays the
+  better of the Reliquary Lab's door at its level and twice the door's figures at the Clinic's
+  level, and every rule the doubled ladder hands over is held at II: TAUNT II counts the wall's
+  slots twice towards its share of the line (`tauntWeight`), BLOWOUT II bursts over twice its own
+  unit slots (`blowoutCover`).
+- **Per card fitted** (the Combine Armory, batch A11, 2026-10-23): `modificationVitalityFlat`
+  points of vitality on the sheet for every modification on the unit, before the percentages,
+  beside the armour per card (`modificationArmorFlat`). Both sit in what the cards add, so an
+  enemy jam takes its share of them.
+- **Gate assault** (the Blacksite whole, batch A11): the attacker at a gate takes
+  `gateAssaultPercent` more damage; an attacking ally's column carries its own figure as
+  `SideSetup.allies[].offensePercent`, read as `allyOffensePercent` on damage alone.
+- **The Robot Pit's ledger** (`wonder_infamy`, batch A10, 2026-10-22). Beside SPECTACLE's, the
+  round's fire records the damage each side's Wonders of Engineering (tier `wonder`, the Geppetto's
+  robots included) put on every enemy stack (`RoundDoors.wonders`), and `applyDamage` credits them
+  their share of the bodies that fall, rounded (`KillLedger.wonders`, `SkirmishOutcome.kills`). A
+  side holding the Pit is paid `wonderInfamyPercent` of those bodies' infamy again, in a declared
+  fight (`battle/resolve.ts`) and on a battle job (`missionInfamySurcharge`). Routs and the ring
+  are nobody's kills and pay no surcharge. The Pit paid on the intimidated dead before; the
+  engine still files that ledger and nothing pays on it.
+- **ROOFTOP** left the game on 2026-10-19 (maintainer): the Snipers lost it and the Repeater Mast
+  no longer grants it. It kept its holders out of the ambush and doubled their evasion against a
+  shooter with range under 30.
+- **SCARECROW** (the Quiet Ward at level 5, 2026-10-19). `simulate` lays it on the battlefield it
+  is handed, before any line forms (`withScarecrow`): Eerie I with 10 SCARECROW units on a side,
+  allies' counted, II with 50, III with 200, IV with 500, merged with the ground's own Eerie at the
+  higher tier. The forecast runs `simulate`, so it fights on the same ground.
+- **Nobody Sees You Coming** (the Annexes held whole, `stealth_strength`, 2026-10-19). A unit
+  whose stealth in the fight is above `STEALTH_STRENGTH_THRESHOLD` (50) takes the percent (10) on
+  both its damage and its vitality, reason `Unseen`. `effectiveStats` works the stealth out once,
+  sheet and cards plus every ground flat and percent, and the same figure feeds the sheet and this
+  test; an enemy's PERCEPTION, which halves stealth only where it is spent, does not take it away.
+  The Ghosts' sheet stealth is 75 since then (85 before), and the Umbral Hideout gives them up to
+  +15 back.
 - **PERCEPTION** (`perceives`, 2026-10-09). While a unit with it is alive on a side, the other
   side's stealth counts at `PERCEPTION_STEALTH_SHARE` (half): in the ambush it hides with, and in
   the rout if the perceiving side won (`FleeContext.perceived`). Spying does not read it.
@@ -289,8 +345,8 @@ What the retune changed, so that each rating has a use of its own:
   miss chance rather than by adding damage.
 - **Terror** (`vs_low_morale`, the Hollow Men, the Abomination, the Crimson Dancer, the
   Executioner) pays in two tiers against the target's running morale (maintainer, 2026-09-29):
-  `SHAKEN_TERROR_SHARE` (0.4) of the card's 35% below 60, where the report says shaken, and all of
-  it below 35, where it says wavering (`terrorShare` in `matchup.ts`, which reads both lines off
+  `SHAKEN_TERROR_SHARE` (0.4) of the card's 40% (35% until 2026-10-19) below 60, where the report
+  says shaken, and all of it below 35, where it says wavering (`terrorShare` in `matchup.ts`, which reads both lines off
   `MORALE_THRESHOLDS`). It was one line at 40, so a target the report called shaken at 45 took
   nothing, and then a full tier at 30, five points inside the wavering band. Measured over 200
   seeds as the defenders it takes to hold the attack half the time, the same seeds for every
@@ -413,6 +469,22 @@ number per channel and the report can explain itself:
 
 `bonuses.test.ts` checks each of these arrives, and each of its assertions fails when that channel
 alone is disconnected.
+
+**Ground tags** (maintainer, 2026-10-19). A unit tag about the ground is named exactly as the
+label or context it reads and is worth the same to every unit. A label affinity (NOISY, DARK,
+FOGGY and the rest, `UnitSpec.affinities`, now `+1` or `-1`) is ten percentage points a tier of the
+label on that ground (`GROUND_AFFINITY_PERCENT`), added to the label's own effect on everyone,
+which is the stat-driven line and is unchanged; both land on effectiveness through `labelVerdict`.
+A context tag (URBAN, INDOOR, OPEN GROUND, UNDERGROUND, the old Urban Bonus, Close Quarters,
+Open Field and Tunnel Rat) is a flat ten points of damage where the context holds
+(`GROUND_CONTEXT_PERCENT`), through `contextBonusPercent`. There was a fifth, UNLIT, on a `dark`
+context derived from the label at tier two; the maintainer took both out on 2026-10-22, so
+darkness is carried by the `dark` label alone and the three units whose keyword it was now say
+the same thing with a `dark` affinity. The mirror case went the other way on 2026-10-23: OPEN was
+a label _and_ a context (OPEN GROUND) saying one idea in two grammars, so the label was deleted
+and nothing replaced it. Wide ground is the context alone now, flat and untiered, and the twelve
+units that carried an `open` affinity carry nothing in its place. The card draws an advantage blue
+and a disadvantage red; every tag that is not about the ground is gold.
 
 Two of them behave in ways worth knowing:
 

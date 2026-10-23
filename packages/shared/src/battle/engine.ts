@@ -1,3 +1,4 @@
+import { withScarecrow } from './scarecrow.js';
 import {
   envLabel,
   labelEffectPercent,
@@ -16,6 +17,9 @@ import {
   findUnitModification,
   fittedFor,
   upgradedStats,
+  tagFigure,
+  tagLevel,
+  TAG_FIGURES,
   UNIT_RULES,
   type Army,
   type FittedUpgrades,
@@ -40,7 +44,7 @@ import {
   type Effective,
   type UnitFightContext,
 } from './effects.js';
-import { doorLevelOf, doorPerks, NO_DOOR_PERKS, type DoorPerks } from './doors.js';
+import { doorLevelOf, doorPerksFor, NO_DOOR_PERKS, type DoorPerks } from './doors.js';
 // Kept exported from here because every caller in the game imports the engine's own names for
 // these, and they are the engine's rules: the module split is about the import graph, not about
 // where they belong.
@@ -262,7 +266,7 @@ export const AMBUSH_CEILING = 0.85;
 export const STEALTH_UNTAGGED_SHARE = 0.6;
 
 /**
- * What an Opening Volley is worth, as a share of one round's fire (`UnitSpec.strikes_first`).
+ * What an Opening Hit is worth, as a share of one round's fire (`UnitSpec.strikes_first`).
  *
  * Deliberately smaller than {@link AMBUSH_ROUND_SHARE}. An ambush is the attacker's alone, it is
  * paid for in stealth, and a side that can see gets most of it back; this one is on the sheet, both
@@ -376,6 +380,11 @@ export interface Stack {
   effective: Effective;
   /** Units still standing. */
   alive: number;
+  /**
+   * UNDEAD (2026-10-19): the vitality it rose with each time it fell, in order. Absent until it
+   * first rises. See {@link settle}.
+   */
+  risen?: number[];
   /** Health pool, `alive × vitality` at full strength. The sum of {@link Stack.bodies}. */
   pool: number;
   /**
@@ -582,9 +591,10 @@ export interface SideSetup {
   /**
    * The parts of `army` that faction mates sent (Arca's Rose Window, `allyFightPercent`),
    * each with the percent its sender's own ground pays. The engine weighs the percent per unit
-   * id by how many of that id each mate sent, so one stack per id still stands.
+   * id by how many of that id each mate sent, so one stack per id still stands. `offensePercent`
+   * is damage alone, the same way (the Blacksite's gate assault, batch A11).
    */
-  allies?: readonly { army: Army; fightPercent: number }[];
+  allies?: readonly { army: Army; fightPercent: number; offensePercent?: number }[];
 }
 
 export interface SideState {
@@ -789,19 +799,24 @@ export const MAX_INTIMIDATED_SHARE = 0.75;
  * What it costs to silence a unit carrying SAFE DISTANCE, as a multiple of its morale (Box Nine
  * at level 5, maintainer 2026-10-09): "intimidation is half as effective against them".
  */
-export const SAFE_DISTANCE_COST = 2;
+export const SAFE_DISTANCE_COST = TAG_FIGURES.safeDistanceCost[0];
 
-/** The menace it takes to silence one unit of this stack: its morale, doubled at a safe distance. */
+/**
+ * The menace it takes to silence one unit of this stack: its morale, doubled at a safe distance
+ * and quadrupled at SAFE DISTANCE II (`units/tag-levels.ts`).
+ */
 function silenceCost(stack: Stack): number {
   const morale = Math.max(0, stack.effective.morale);
-  return stack.unit.safe_distance === true ? morale * SAFE_DISTANCE_COST : morale;
+  return stack.unit.safe_distance === true
+    ? morale * tagFigure(stack.unit, 'safe_distance', 'safeDistanceCost')
+    : morale;
 }
 
 /**
  * The range an attacker needs to reach a unit at SAFE DISTANCE while it has cover (maintainer,
  * 2026-10-09): anything shorter cannot target it.
  */
-export const SAFE_DISTANCE_REACH = 50;
+export const SAFE_DISTANCE_REACH = TAG_FIGURES.safeDistanceReach[0];
 
 /**
  * The enemy stacks this attacker may target once SAFE DISTANCE has had its say.
@@ -812,33 +827,18 @@ export const SAFE_DISTANCE_REACH = 50;
  * and as anybody still fighting, so a line that has broken and run leaves them open.
  */
 function withinReach(attacker: Stack, standing: readonly Stack[]): readonly Stack[] {
-  if (attacker.effective.range >= SAFE_DISTANCE_REACH) return standing;
   const cover = standing.filter((enemy) => enemy.unit.safe_distance !== true);
-  return cover.length > 0 ? cover : standing;
-}
-
-/** The range below which a shooter meets a ROOFTOP unit's doubled evasion (2026-10-09). */
-export const ROOFTOP_REACH = 30;
-
-/**
- * ROOFTOP (maintainer, 2026-10-09), its second half: the unit's evasion doubled against a shooter
- * with range below {@link ROOFTOP_REACH}, held inside the 100 cap like any rating.
- */
-export function fromTheRoof(sheet: Effective, target: Stack, shooterRange: number): Effective {
-  if (target.unit.rooftop !== true || shooterRange >= ROOFTOP_REACH) return sheet;
-  return { ...sheet, evasion: capRating(sheet.evasion * 2) };
-}
-
-/**
- * ROOFTOP, its first half: the side the ambush falls on, without anybody it cannot reach. A view
- * over the same stacks, so the damage it hands back lands on the real side.
- */
-export function outOfTheAmbush(side: SideState): SideState {
-  return { ...side, stacks: side.stacks.filter((stack) => stack.unit.rooftop !== true) };
+  if (cover.length === 0) return standing;
+  // Each SAFE DISTANCE stack keeps out what its own level says: 50, or 70 at II.
+  return standing.filter(
+    (enemy) =>
+      enemy.unit.safe_distance !== true ||
+      attacker.effective.range >= tagFigure(enemy.unit, 'safe_distance', 'safeDistanceReach'),
+  );
 }
 
 /** How much harder a DRUNK unit hits a Rabble-tier one (the Mess Room at level 5, 2026-10-09). */
-export const DRUNK_RABBLE_PERCENT = 10;
+export const DRUNK_RABBLE_PERCENT = TAG_FIGURES.drunkPercent[0];
 
 /**
  * Who §D3 silences on `side` against this much menace, and how many of each, before it is done.
@@ -858,7 +858,7 @@ function intimidatePlan(side: SideState, against: number): Map<Stack, number> {
   // Cheapest nerve first. A unit with no morale at all costs nothing to silence, so it is taken
   // before anything that has to be paid for, and the loop cannot stall on it.
   const order = [...side.stacks]
-    .filter((stack) => stack.alive > 0)
+    .filter((stack) => stack.alive > 0 && !cannotBeSilenced(stack))
     .sort((a, b) => silenceCost(a) - silenceCost(b));
 
   /*
@@ -1031,10 +1031,50 @@ function applyPresence(defender: SideState, presence: CombinePower | undefined):
   }
 }
 
-/** Rebuilds the two summaries from the ledger. Every write to a stack's health ends here. */
+/**
+ * The least an UNDEAD unit rises with (maintainer, 2026-10-19). A rise that would leave it under
+ * this much vitality does not happen, and it stays dead.
+ */
+export const UNDEAD_FLOOR = 100;
+
+/**
+ * Rebuilds the two summaries from the ledger. Every write to a stack's health ends here, which is
+ * why UNDEAD is read here too: whatever killed the last body (a volley, a dying strike, fallout),
+ * an UNDEAD stack wiped out rises again with half its current vitality and half its damage, until
+ * the half would be under {@link UNDEAD_FLOOR}. One body rises: the only UNDEAD unit is unique.
+ * The bodies that fell are not counted lost, so one standing at the end is a unit that never fell.
+ */
 function settle(stack: Stack): void {
+  if (stack.bodies.length === 0 && stack.unit.undead === true) rise(stack);
   stack.alive = stack.bodies.length;
   stack.pool = stack.bodies.reduce((total, hp) => total + hp, 0);
+}
+
+function rise(stack: Stack): void {
+  const vitality = stack.effective.vitality / 2;
+  if (vitality < UNDEAD_FLOOR) return;
+  stack.effective = {
+    ...stack.effective,
+    vitality,
+    offense: stack.effective.offense / 2,
+  };
+  stack.bodies.push(vitality);
+  stack.risen = [...(stack.risen ?? []), vitality];
+}
+
+/** The rises since the last round's record, for the round's `rose` line. */
+function risenSince(
+  seen: Map<Stack, number>,
+  stacks: readonly Stack[],
+): { rose?: { name: string; vitality: number }[] } {
+  const rose: { name: string; vitality: number }[] = [];
+  for (const stack of stacks) {
+    const all = stack.risen ?? [];
+    const from = seen.get(stack) ?? 0;
+    for (const vitality of all.slice(from)) rose.push({ name: stack.unit.name, vitality });
+    seen.set(stack, all.length);
+  }
+  return rose.length > 0 ? { rose } : {};
 }
 
 /**
@@ -1531,8 +1571,8 @@ function loudestTier(side: SideState): number {
  * (`labelEffectPercent`, so a Cyber Dog on -7 a tier suffers and a Colossus barely notices), and
  * how much of the fight that sheet is having with the units making the noise.
  *
- * Only the negative half is taken. A sheet that *likes* noise, which is the Anodics' own
- * `affinities.noisy: 11`, must not be handed a bonus by an enemy turning up with speakers: a
+ * Only the negative half is taken. A sheet that *likes* noise, which is the Anodics' own Noisy
+ * advantage (`affinities.noisy: 1`), must not be handed a bonus by an enemy turning up with speakers: a
  * field effect is something done *to* the other side, and one that healed half the roster would
  * be a weapon nobody would bring.
  */
@@ -1565,6 +1605,11 @@ export function holdsTheLine(stack: Stack): boolean {
   return stack.unit.stalwart === true;
 }
 
+/** HOLDS THE LINE II (`units/tag-levels.ts`): intimidation cannot silence this stack either. */
+export function cannotBeSilenced(stack: Stack): boolean {
+  return stack.unit.stalwart === true && tagLevel(stack.unit, 'stalwart') === 2;
+}
+
 /** Whether anything on this side gets a shot away before the lines form (`strikes_first`). */
 export function opensFire(side: SideState): boolean {
   return side.stacks.some(
@@ -1595,21 +1640,33 @@ function buildStacks(
   /** Who this side is fighting, for the rules that read the other side's sheet or ground. */
   against: Pick<SideSetup, 'government' | 'territory'> = {},
   allies: SideSetup['allies'] = [],
+  /** Unit slots the enemy side fields, for CROWD CONTROL (batch A12, 2026-10-23). */
+  enemySlots = 0,
 ): Stack[] {
   const stacks: Stack[] = [];
   const doorOf = (unitId: string): DoorPerks =>
-    doorPerks(unitId, doorLevelOf(territory.doorLevels, unitId));
+    doorPerksFor(
+      unitId,
+      doorLevelOf(territory.doorLevels, unitId),
+      doorLevelOf(territory.doorDoubleLevels, unitId),
+    );
   // INSPIRATION is a fact about the whole force: read once off the roster before any sheet is built.
   const inspired = Object.entries(army).some(
     ([unitId, count]) => count > 0 && doorOf(unitId).inspiration,
   );
   const slotsInForce = fightingSlots(army, territory);
   const pinned = new Set(against.territory?.pamphletUnits ?? []);
-  const allyPercentOf = (unitId: string, count: number): number => {
+  const allyWeighted = (
+    unitId: string,
+    count: number,
+    percentOf: (ally: NonNullable<SideSetup['allies']>[number]) => number,
+  ): number => {
     let weighted = 0;
-    for (const ally of allies ?? []) weighted += (ally.army[unitId] ?? 0) * ally.fightPercent;
+    for (const ally of allies ?? []) weighted += (ally.army[unitId] ?? 0) * percentOf(ally);
     return count > 0 ? weighted / count : 0;
   };
+  const allyPercentOf = (unitId: string, count: number): number =>
+    allyWeighted(unitId, count, (ally) => ally.fightPercent);
   const auraFor = (unitId: string): NonNullable<Stack['aura']> => {
     const aura: NonNullable<Stack['aura']> = { offensePercent: 0, penetration: 0, from: [] };
     for (const legend of territory.legendAuras ?? []) {
@@ -1653,6 +1710,8 @@ function buildStacks(
       inspired: inspired && !door.inspiration,
       slotsBeside: slotsInForce - unit.unitSlots * count,
       allyPercent: allyPercentOf(unitId, count),
+      allyOffensePercent: allyWeighted(unitId, count, (ally) => ally.offensePercent ?? 0),
+      enemySlots,
     };
     const bare = withAura(
       withFlats(
@@ -1912,7 +1971,10 @@ export function radioactiveDeaths(
     for (let body = 0; body < died; body += 1) {
       into.push({
         stack: killer,
-        perRound: stack.effective.vitality / RADIOACTIVE_ROUNDS,
+        // Twice its vitality at RADIOACTIVE II (`units/tag-levels.ts`).
+        perRound:
+          (stack.effective.vitality * tagFigure(stack.unit, 'radioactive', 'radioactiveShare')) /
+          RADIOACTIVE_ROUNDS,
         left: RADIOACTIVE_ROUNDS,
       });
     }
@@ -1950,6 +2012,7 @@ function stripAdHocArmy(
   side.stacks = side.stacks.filter((stack) => stack.spawned === undefined);
   delete kills.intimidated[AD_HOC_ARMY_ID];
   delete kills.spectacle[AD_HOC_ARMY_ID];
+  delete kills.wonders[AD_HOC_ARMY_ID];
   const executedRobots = executed[AD_HOC_ARMY_ID] ?? 0;
   delete executed[AD_HOC_ARMY_ID];
   const made = robots.reduce((total, stack) => total + stack.started, 0);
@@ -1989,7 +2052,7 @@ function coldStore(stacks: Stack[], perStitcher: number): void {
 }
 
 /** The morale a GOOD BOY lends each Rabble unit it covers (the Kennels at level 5, 2026-10-09). */
-export const GOOD_BOY_MORALE = 10;
+export const GOOD_BOY_MORALE = TAG_FIGURES.goodBoyMorale[0];
 
 /**
  * GOOD BOY: each Cyberhound carrying the rule covers Rabble units whose unit slots add up to its
@@ -2005,9 +2068,16 @@ export const GOOD_BOY_MORALE = 10;
  * exactly ten for every covered unit either way.
  */
 function goodBoys(stacks: Stack[]): void {
+  // Each dog's room and the lift it gives: +10, or +20 at GOOD BOY II (`units/tag-levels.ts`).
   const room = stacks
     .filter((stack) => stack.unit.good_boy === true && stack.officer === undefined)
-    .flatMap((stack) => Array.from({ length: stack.alive }, () => stack.unit.unitSlots));
+    .flatMap((stack) =>
+      Array.from({ length: stack.alive }, () => ({
+        // Twice its own slots at GOOD BOY II (maintainer, 2026-10-17).
+        left: stack.unit.unitSlots * tagFigure(stack.unit, 'good_boy', 'goodBoyCover'),
+        lift: tagFigure(stack.unit, 'good_boy', 'goodBoyMorale'),
+      })),
+    );
   if (room.length === 0) return;
   const rabble = stacks
     .filter((stack) => stack.unit.tier === 'rabble' && stack.officer === undefined)
@@ -2015,15 +2085,17 @@ function goodBoys(stacks: Stack[]): void {
   for (const stack of rabble) {
     const size = stack.unit.unitSlots;
     let covered = 0;
+    let lifted = 0;
     for (let body = 0; body < stack.alive; body += 1) {
-      const dog = room.findIndex((left) => left >= size);
+      const dog = room.find((one) => one.left >= size);
       // Every body in a stack is the same size, so one that fits nowhere means none do.
-      if (dog < 0) break;
-      room[dog] = (room[dog] as number) - size;
+      if (dog === undefined) break;
+      dog.left -= size;
       covered += 1;
+      lifted += dog.lift;
     }
     if (covered === 0) continue;
-    const lift = (GOOD_BOY_MORALE * covered) / stack.alive;
+    const lift = lifted / stack.alive;
     stack.morale = capRating(stack.morale + lift);
     stack.effective = {
       ...stack.effective,
@@ -2151,7 +2223,8 @@ export function tauntPull(live: readonly Stack[]): number {
   for (const stack of live) {
     const slots = stack.alive * stack.unit.unitSlots;
     line += slots;
-    if (stack.unit.taunts === true) taunt += slots;
+    // TAUNT II counts the wall twice (`tauntWeight`, batch A12).
+    if (stack.unit.taunts === true) taunt += slots * tagFigure(stack.unit, 'taunts', 'tauntWeight');
   }
   if (line <= 0) return 0;
   return TAUNT_PULL * softCap(taunt / (TAUNT_FULL_SHARE * line), 1, TAUNT_CEILING);
@@ -2464,12 +2537,7 @@ function fireRound(
         withField(inTheWire(shooter, side.slowed), field.get(stack)?.percent ?? 0),
         stack.unit.modifiers,
         inTheWire(
-          // ROOFTOP doubles the target's evasion against a short-range shooter (`fromTheRoof`).
-          fromTheRoof(
-            jammedSheet(target, jam.onTarget, jam.wondersOnTarget.get(target) ?? 0),
-            target,
-            shooter.range,
-          ),
+          jammedSheet(target, jam.onTarget, jam.wondersOnTarget.get(target) ?? 0),
           enemy.slowed,
         ),
         target.morale,
@@ -2478,10 +2546,10 @@ function fireRound(
       // Range fires from the second rank: the bodies this stack has queued behind the frontage
       // still contribute, at `SECOND_RANK_FIRE` of their output scaled by how far they can shoot.
       const engaged = deployed + (1 - deployed) * SECOND_RANK_FIRE * (stack.effective.range / 100);
-      // DRUNK hits the Rabble harder (`DRUNK_RABBLE_PERCENT`).
+      // DRUNK hits the Rabble harder (`DRUNK_RABBLE_PERCENT`, twice that at DRUNK II).
       const drunk =
         stack.unit.drunk === true && target.unit.tier === 'rabble'
-          ? 1 + DRUNK_RABBLE_PERCENT / 100
+          ? 1 + tagFigure(stack.unit, 'drunk', 'drunkPercent') / 100
           : 1;
       // The Holding Pens: more against the target's tier (`Stack.vsTier`).
       const vsTier = 1 + (stack.vsTier?.[target.unit.tier] ?? 0) / 100;
@@ -2505,6 +2573,9 @@ function fireRound(
       if (doors && doorOf(stack).spectacle) {
         doors.spectacle.set(target, (doors.spectacle.get(target) ?? 0) + damage);
       }
+      if (doors && stack.unit.tier === 'wonder') {
+        doors.wonders.set(target, (doors.wonders.get(target) ?? 0) + damage);
+      }
     }
   }
   return incoming;
@@ -2515,22 +2586,30 @@ function fireRound(
  *
  * `spectacle` is the damage a SPECTACLE shooter put on each enemy stack, so `applyDamage` can
  * credit her share of the bodies that fall. `papercut` is the armour every enemy stack loses after
- * this round for the rest of the fight: one PAPERCUT shooter firing is one strip.
+ * this round for the rest of the fight: one PAPERCUT shooter firing is one strip. `wonders` is
+ * the damage Wonders of Engineering put on each enemy stack, for the Robot Pit's share (2026-10-22).
  */
 export interface RoundDoors {
   spectacle: Map<Stack, number>;
+  wonders: Map<Stack, number>;
   papercut: number;
 }
 
-export const freshRoundDoors = (): RoundDoors => ({ spectacle: new Map(), papercut: 0 });
+export const freshRoundDoors = (): RoundDoors => ({
+  spectacle: new Map(),
+  wonders: new Map(),
+  papercut: 0,
+});
 
 /**
  * The bodies a side lost that the ledgers care about, by unit id: those that were too intimidated
- * to fire (the Fight Pit pays extra for them) and those a SPECTACLE shooter is credited with.
+ * to fire (the Fight Pit pays extra for them), those a SPECTACLE shooter is credited with, and
+ * those the side's Wonders of Engineering are credited with (the Robot Pit, 2026-10-22).
  */
 export interface KillLedger {
   intimidated: Army;
   spectacle: Army;
+  wonders: Army;
 }
 
 /** PAPERCUT, applied: every stack on this side loses `armor` points of plate, to the floor. */
@@ -2592,6 +2671,13 @@ export function applyDamage(
         ledger.kills.spectacle[stack.unit.id] =
           (ledger.kills.spectacle[stack.unit.id] ?? 0) + credited;
       }
+      // The Wonders' share of the fallen, by the same rule: their part of the damage that landed.
+      const theirs = ledger.doors.wonders.get(stack) ?? 0;
+      const byWonders = theirs > 0 ? Math.round((fell * theirs) / damage) : 0;
+      if (byWonders > 0) {
+        ledger.kills.wonders[stack.unit.id] =
+          (ledger.kills.wonders[stack.unit.id] ?? 0) + byWonders;
+      }
     }
   }
   return lost;
@@ -2651,7 +2737,8 @@ function strikeOnce(stack: Stack, enemy: SideState, strikes: number): void {
  * budget still has six left when the walk reaches it.
  */
 function blowOut(stack: Stack, enemy: SideState): void {
-  let budget = stack.unit.unitSlots;
+  // BLOWOUT II bursts over twice its own slots (`blowoutCover`, batch A12).
+  let budget = stack.unit.unitSlots * tagFigure(stack.unit, 'blowout', 'blowoutCover');
   const targets = enemy.stacks
     .filter((other) => other.alive > 0 && other.officer === undefined)
     .sort((a, b) => a.unit.unitSlots - b.unit.unitSlots);
@@ -2872,6 +2959,8 @@ export interface RoundRecord {
   defenderLost: number;
   attackerBroke: string[];
   defenderBroke: string[];
+  /** UNDEAD rises this round, both sides, as `{ name, vitality }` (2026-10-19). Absent with none. */
+  rose?: { name: string; vitality: number }[];
 }
 
 export interface Simulation {
@@ -2953,7 +3042,12 @@ export interface SimulateInput {
  */
 export function simulate(input: SimulateInput): Simulation {
   const next = mulberry32(seedFrom(input.seed));
-  const battlefield = input.battlefield ?? bareBattlefield();
+  // SCARECROW (2026-10-19): the Twins' Eerie goes on the ground here, once, before any line forms,
+  // so every reader of the fight (the engine, the forecast, the report) has the same ground.
+  const battlefield = withScarecrow(input.battlefield ?? bareBattlefield(), [
+    { army: input.attacker.army, rules: input.attacker.territory ?? bareLineRules() },
+    { army: input.defender.army, rules: input.defender.territory ?? bareLineRules() },
+  ]);
 
   /*
    * How big each side is, in **unit slots**, off the line that actually forms.
@@ -3020,6 +3114,7 @@ export function simulate(input: SimulateInput): Simulation {
       setup.flat ?? {},
       against,
       setup.allies ?? [],
+      otherCount,
     ),
   });
 
@@ -3040,6 +3135,8 @@ export function simulate(input: SimulateInput): Simulation {
   attacker.luck = drawLuck(next);
   defender.luck = drawLuck(next);
   const rounds: RoundRecord[] = [];
+  // UNDEAD rises already written to a round's record (`risenSince`).
+  const risenSeen = new Map<Stack, number>();
 
   /*
    * The Combine's leader, on the sheets (`SideSetup.presence`, `city/combine.ts`).
@@ -3075,8 +3172,8 @@ export function simulate(input: SimulateInput): Simulation {
     presence?.kind === 'executioner' ? { floor: presence.threshold, count: finish } : undefined;
   // Arca's two ledgers of the dead, one per side, and the round's door effects on each.
   const kills: { attacker: KillLedger; defender: KillLedger } = {
-    attacker: { intimidated: {}, spectacle: {} },
-    defender: { intimidated: {}, spectacle: {} },
+    attacker: { intimidated: {}, spectacle: {}, wonders: {} },
+    defender: { intimidated: {}, spectacle: {}, wonders: {} },
   };
   let doorsOnDefender = freshRoundDoors();
   let doorsOnAttacker = freshRoundDoors();
@@ -3144,7 +3241,7 @@ export function simulate(input: SimulateInput): Simulation {
   // ambush is something you set, and the side standing on the ground it already holds is not
   // setting it. This is also the only location `stealth` matters once a fight has started.
   const ambush = ambushShare(attacker, defender);
-  // Carried into the first round's morale rather than discarded. The opening volley was applied to
+  // Carried into the first round's morale rather than discarded. The opening hit was applied to
   // health and then dropped on the floor: units fell and nothing was shaken by it, so an ambush
   // was worth strictly less than the damage it dealt.
   const ambushed =
@@ -3155,13 +3252,12 @@ export function simulate(input: SimulateInput): Simulation {
           // in `ambushShare`. No `only` filter: the one that was here read
           // `marked || STEALTH_UNTAGGED_SHARE > 0`, which is a constant `true` at any share above
           // zero, so it selected the whole force while reading as though it selected a part of it.
-          // ROOFTOP: nobody up there is in the ambush (`outOfTheAmbush`).
-          fireRound(attacker, outOfTheAmbush(defender), 1, ambush, battlefield.frontage),
+          fireRound(attacker, defender, 1, ambush, battlefield.frontage),
         )
       : new Map<Stack, number>();
 
   /*
-   * The Opening Volley (`UnitSpec.strikes_first`), after the ambush and before the exchange.
+   * The Opening Hit (`UnitSpec.strikes_first`), after the ambush and before the exchange.
    *
    * Both sides' volleys are *computed* before either is applied, for the reason the round loop
    * gives: fire from a shared snapshot, or whichever side is written first shoots at units that
@@ -3206,12 +3302,12 @@ export function simulate(input: SimulateInput): Simulation {
     kills: kills.defender,
     doors: doorsOnDefender,
   });
-  // The Executioner's line runs through the opening volley like any other damage: see `takeDamage`.
+  // The Executioner's line runs through the opening hit like any other damage: see `takeDamage`.
   const openedAttacker = applyDamage(attacker, openingOnAttacker, execution, {
     kills: kills.attacker,
     doors: doorsOnAttacker,
   });
-  // PAPERCUT off the opening volley, and the rounds below: her attacks strip for the rest of it.
+  // PAPERCUT off the opening hit, and the rounds below: her attacks strip for the rest of it.
   stripArmor(defender, doorsOnDefender.papercut);
   transitClinic(attacker, formedAttacker);
   transitClinic(defender, formedDefender);
@@ -3314,7 +3410,7 @@ export function simulate(input: SimulateInput): Simulation {
     // RADIOACTIVE's earlier dead, on top of the volley and past the medics (`burnFallout`).
     burnFallout(falloutOnDefender, ontoDefender);
     burnFallout(falloutOnAttacker, ontoAttacker);
-    // Round one carries whatever happened before it: the ambush and either side's opening volley.
+    // Round one carries whatever happened before it: the ambush and either side's opening hit.
     // `mergeLosses` composes fractions of different starting numbers, so chaining is exact.
     const defenderLost = mergeLosses(
       mergeLosses(
@@ -3373,6 +3469,7 @@ export function simulate(input: SimulateInput): Simulation {
       defenderLost: meanLoss(defenderLost),
       attackerBroke: brokeAttacker.map((stack) => stack.unit.name),
       defenderBroke: brokeDefender.map((stack) => stack.unit.name),
+      ...risenSince(risenSeen, [...attacker.stacks, ...defender.stacks]),
     });
   }
 
@@ -3446,8 +3543,8 @@ export function ambushShare(side: SideState, enemy: SideState): number {
   let bodies = 0;
   let hidden = 0;
   let stealth = 0;
-  // PERCEPTION on the other side halves the stealth this side hides with (`perceives`).
-  const seen = perceives(enemy) ? PERCEPTION_STEALTH_SHARE : 1;
+  // PERCEPTION on the other side halves the stealth this side hides with (`perceptionShare`).
+  const seen = perceptionShare(enemy);
   for (const stack of side.stacks) {
     if (stack.brokeAt !== null || stack.alive <= 0) continue;
     bodies += stack.alive;
@@ -3496,7 +3593,7 @@ export function ambushShare(side: SideState, enemy: SideState): number {
 }
 
 /** What PERCEPTION leaves of an enemy unit's stealth in a fight (maintainer, 2026-10-09). */
-export const PERCEPTION_STEALTH_SHARE = 0.5;
+export const PERCEPTION_STEALTH_SHARE = TAG_FIGURES.perceptionShare[0];
 
 /**
  * Whether a unit with PERCEPTION is alive on this side (the Cartographer from a level-5 Old Dome).
@@ -3505,6 +3602,19 @@ export const PERCEPTION_STEALTH_SHARE = 0.5;
  */
 export function perceives(side: SideState): boolean {
   return side.stacks.some((stack) => stack.unit.perception === true && stack.alive > 0);
+}
+
+/**
+ * What PERCEPTION on `side` leaves of the other side's stealth: a half, a quarter at PERCEPTION II
+ * (`units/tag-levels.ts`), the deepest of its living holders; whole with none alive.
+ */
+export function perceptionShare(side: SideState): number {
+  return side.stacks
+    .filter((stack) => stack.unit.perception === true && stack.alive > 0)
+    .reduce(
+      (share, stack) => Math.min(share, tagFigure(stack.unit, 'perception', 'perceptionShare')),
+      1,
+    );
 }
 
 /** How hard a side is to sneak up on: its own stealth is what it knows to look for. */

@@ -313,7 +313,7 @@ describe('the outcome the settle reads', () => {
     seed: 'combine-outcome',
     attackerName: 'Crew',
     defenderName: 'The Combine',
-    locationName: 'The Chosen Chapel',
+    locationName: 'Chosen Chapel',
     attacking: { razors: 20 },
     defending: { suppressor: 30, directive_xero: 1 },
   };
@@ -354,7 +354,7 @@ describe('what the report says about a fight he was over', () => {
     seed: 'report-truth',
     attackerName: 'Crew',
     defenderName: 'The Combine',
-    locationName: 'The Chosen Chapel',
+    locationName: 'Chosen Chapel',
     attacking: { razors: 20 },
     defending: { suppressor: 30, directive_xero: 1 },
     defenderPresence: ZERO,
@@ -388,7 +388,7 @@ describe('what the report says about a fight he was over', () => {
       seed: 'emptied-0',
       attackerName: 'Crew',
       defenderName: 'The Combine',
-      locationName: 'The Chosen Chapel',
+      locationName: 'Chosen Chapel',
       attacking: { razors: 20, sparks: 1 },
       defending: { suppressor: 30, directive_xero: 1 },
       defenderPresence: ZERO,
@@ -408,7 +408,7 @@ describe('what the report says about a fight he was over', () => {
       seed: 'report-truth',
       attackerName: 'Crew',
       defenderName: 'The Combine',
-      locationName: 'The Chosen Chapel',
+      locationName: 'Chosen Chapel',
       attacking: { razors: 20 },
       defending: { suppressor: 30, directive_xero: 1 },
     });
@@ -612,7 +612,7 @@ describe('the leaders, on the map', () => {
   /**
    * The budget itself, which is the number the whole ladder rests on.
    *
-   * Pinned by hand against a `baseDefense` of 5, because a test that recomputed the formula would
+   * Pinned by hand against a `weight` of 5, because a test that recomputed the formula would
    * pass on any formula at all. The figures are the measured ones behind the 2026-09-20 retune:
    * a first crew of eight Razors takes the Docks, twelve are wanted for the Steelbelt and twenty
    * for the Glasshouse Fields.

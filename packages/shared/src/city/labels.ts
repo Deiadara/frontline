@@ -38,9 +38,13 @@ import { capRating, type UnitStats } from '../units/stats.js';
  */
 
 export const ENV_LABEL_IDS = [
-  // The shape of the ground.
+  /*
+   * The shape of the ground. `Open` was here until 2026-10-23 and is not coming back: open ground
+   * is a *context* (`open_ground`), binary and untiered, and one idea said twice in two grammars
+   * was the thing nobody could read. Nothing replaced it, so wide ground now pays only through
+   * the context and through the frontage the context already carries.
+   */
   'crammed',
-  'open',
   'elevated',
   // What it is like to be in.
   'dark',
@@ -120,14 +124,6 @@ export const ENV_LABEL_CATALOG: Readonly<Record<EnvLabelId, EnvLabelSpec>> = {
     bites: 'Close-in fighters thrive. Anything that wanted to shoot first never gets to.',
     tone: 'rust',
     rule: { stat: 'range', atLow: 8, atHigh: -9 },
-  },
-  open: {
-    id: 'open',
-    name: 'Open',
-    description: 'Yards, lots and cleared ground, with sightlines all the way across.',
-    bites: 'Range decides it. Blades cross forty metres of nothing before they matter.',
-    tone: 'sky',
-    rule: { stat: 'range', atLow: -9, atHigh: 8 },
   },
   elevated: {
     id: 'elevated',
@@ -272,8 +268,18 @@ export function tierOf(labels: readonly EnvLabel[], id: EnvLabelId): number {
  * it; `immuneTo` throws the baseline away and keeps only the affinity, which is how a thing that
  * breathes chlorine ends up at zero rather than at a small negative nobody can explain.
  */
+/**
+ * A unit's ground affinity to one label (maintainer, 2026-10-19): an advantage or a disadvantage,
+ * worth a flat {@link GROUND_AFFINITY_PERCENT} per tier of the label on the ground, the same for
+ * every unit. The card names the tag after the label and draws it blue or red.
+ */
+export type AffinitySign = 1 | -1;
+
+/** What a ground affinity is worth per tier of its label, in percentage points (2026-10-19). */
+export const GROUND_AFFINITY_PERCENT = 10;
+
 export interface LabelSensitivity {
-  affinities?: Partial<Record<EnvLabelId, number>> | undefined;
+  affinities?: Partial<Record<EnvLabelId, AffinitySign>> | undefined;
   immuneTo?: readonly EnvLabelId[] | undefined;
 }
 
@@ -283,7 +289,7 @@ export function labelEffectPercent(
   label: EnvLabel,
 ): number {
   const spec = ENV_LABEL_CATALOG[label.id];
-  const affinity = sensitivity.affinities?.[label.id] ?? 0;
+  const affinity = (sensitivity.affinities?.[label.id] ?? 0) * GROUND_AFFINITY_PERCENT;
   const immune = sensitivity.immuneTo?.includes(label.id) ?? false;
   // The line runs 0..100 and so does the rating, but a sheet handed in from outside the roster's
   // own clamp must not read past either end: `capRating` is the same ceiling the sheet has.
@@ -356,13 +362,15 @@ export function labelVerdict(
  * fight at a discount.
  */
 export const CRAMMED_FRONTAGE_PER_TIER = 0.13;
-export const OPEN_FRONTAGE_PER_TIER = 0.1;
 export const MIN_FRONTAGE_FACTOR = 0.4;
 
+/*
+ * Crammed narrows and nothing widens (2026-10-23). `Open` used to pay 10% of the width a tier on
+ * top of the context's own, and it went with the label: `FRONTAGE_BY_CONTEXT` already puts open
+ * ground at 48 against a corridor's 10, which is the widest line in the game and says the same
+ * thing once. Widening was deliberately not moved onto the context in its place.
+ */
 export function frontageFactor(labels: readonly EnvLabel[]): number {
-  const factor =
-    1 -
-    tierOf(labels, 'crammed') * CRAMMED_FRONTAGE_PER_TIER +
-    tierOf(labels, 'open') * OPEN_FRONTAGE_PER_TIER;
+  const factor = 1 - tierOf(labels, 'crammed') * CRAMMED_FRONTAGE_PER_TIER;
   return Math.max(MIN_FRONTAGE_FACTOR, factor);
 }

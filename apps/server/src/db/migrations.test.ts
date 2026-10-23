@@ -552,6 +552,11 @@ describe('every migration from 0081 on, on a database with rows in every table',
     '0154_daily_grants.sql',
     '0155_gate_raised_by.sql',
     '0156_faction_card_holders.sql',
+    '0157_upgrade_seconds.sql',
+    '0158_runner_buy_now.sql',
+    '0159_special_missions.sql',
+    '0160_golden_percent.sql',
+    '0161_mausoleums_have_no_levels.sql',
   ];
   /**
    * Dropped along with the mechanics under them, so they are not there to be counted: the Bar's
@@ -1643,7 +1648,7 @@ describe('0104: Directive Xero', () => {
 /** A report as the settler wrote it the day before the rename, with §D3 on both sides. */
 const legacyAnalysis = (attackerCowed: number, defenderCowed: number) => ({
   battleId: 'fight-105',
-  locationName: 'The Chosen Chapel',
+  locationName: 'Chosen Chapel',
   winner: 'defender',
   rounds: 6,
   decidedOnPower: false,

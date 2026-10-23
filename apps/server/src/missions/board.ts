@@ -1,4 +1,5 @@
 import { gilded, goldenPercentFor } from './golden.js';
+import { specialTermsFor, specialXp, type SpecialTerms } from './special.js';
 import {
   type EarlyRampBand,
   TRAVEL_BAND_MINUTES,
@@ -113,15 +114,21 @@ export function offerFor(
   xpBonusPercent = 0,
   /** What an officer leading the run adds to the pay (`leadLootPercent`), quoted as `ledRewards`. */
   leadLootPercent = 0,
+  /** The Annexe Uplink's find on this card (`special.ts`), or null for an ordinary job. */
+  special: SpecialTerms | null = null,
 ): MissionOffer {
   const timings = pricedTimings(template, grade, speedPercent, ramp, walkMinutes);
+  // The Uplink's percent goes on last, inside the caps cut, in the order the return pays it.
   const paid = (percent: number) =>
     withMissionCaps(
-      scaledSpoils(missionRewards(template, 'success', timings.totalMinutes, grade), percent),
+      scaledSpoils(
+        scaledSpoils(missionRewards(template, 'success', timings.totalMinutes, grade), percent),
+        special?.percent ?? 0,
+      ),
       capsPercent,
     );
   const rewards = paid(payPercent);
-  const xp = missionXp(template, timings.totalMinutes, grade);
+  const xp = specialXp(missionXp(template, timings.totalMinutes, grade), special);
   return {
     templateId: template.id,
     boardKey,
@@ -151,6 +158,7 @@ export function offerFor(
     // The Bounty Wall's gold is dealt by the economy lane (`golden.ts`), over this bare quote.
     golden: false,
     goldenPercent: 0,
+    ...(special !== null && { special: true, specialPercent: special.percent }),
   };
 }
 
@@ -205,6 +213,8 @@ export function projectAreas(
     ramp?: EarlyRampBand | null;
     /** The Bounty Walls the crew holds, by district (`goldenJobsByDistrict`): see `golden.ts`. */
     goldenJobs?: TerritoryEffects['goldenJobsByDistrict'];
+    /** The Annexe Uplink's terms (`special.ts`): its percent and level, 0 with none held. */
+    uplink?: Pick<TerritoryEffects, 'specialJobPercent' | 'specialJobLevel'>;
   } = {},
 ): MissionArea[] {
   const runningIn = new Map(active.map((stored) => [stored.mission.areaId, stored.mission.id]));
@@ -249,6 +259,13 @@ export function projectAreas(
                   standing.capsPercent ?? 0,
                   standing.xpBonusPercent ?? 0,
                   standing.leadLootPercent ?? 0,
+                  specialTermsFor(
+                    standing.uplink ?? { specialJobPercent: 0, specialJobLevel: 0 },
+                    crew.id,
+                    id,
+                    key,
+                    job.template.id,
+                  ),
                 ),
                 goldenPercentFor(
                   { goldenJobsByDistrict: standing.goldenJobs ?? {} },

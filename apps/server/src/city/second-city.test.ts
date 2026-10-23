@@ -1,8 +1,10 @@
 import {
+  EVERY_LOCATION,
   ALL_DISTRICTS,
   STARTING_RESOURCES,
   TERMINUS_CITY_ID,
-  UNIT_SLOTS_PER_LOCATION,
+  findDistrict,
+  unitSlotsForHolding,
   applyHoldBonus,
   bonusesAt,
   districtsOfCity,
@@ -66,10 +68,11 @@ const AWAY_HOME: District = districtsOfCity(TERMINUS_CITY_ID).find(
 /**
  * A Terminus location that houses nobody of its own.
  *
- * Picked so the beds a hold is worth are exactly `UNIT_SLOTS_PER_LOCATION`, the flat 20 every held
- * block pays (§A1), with nothing from the location's own card on top. A block that also pays
- * `unit_slots` would make the expected figure a sum of two catalogue readings, and then the test
- * would be checking the catalogue rather than checking that the fold reached the second city.
+ * Picked so the beds a hold is worth are exactly `unitSlotsForHolding`, what every held block
+ * pays for its district's difficulty (§A1), with nothing from the location's own card on top. A
+ * block that also pays `unit_slots` would make the expected figure a sum of two catalogue
+ * readings, and then the test would be checking the catalogue rather than checking that the fold
+ * reached the second city.
  */
 const PLAIN: Location = ALL_DISTRICTS.flatMap((district) => district.locations).find(
   (location) =>
@@ -112,15 +115,13 @@ const AWAY_UNLOCKS: Location = findLocation('bonded-row-kennels')!;
 const HOUNDS = findUnit('cyber_dogs')!;
 
 /**
- * A block that takes something off a muster bill, for the breakdown's ground lines: an Ashfall
- * armoury, read off what the location itself pays. Terminus has none since 2026-10-13, when its two
- * armouries were reworked, so the crew that holds this one lives in Terminus (`TERMINUS_HOME`).
+ * A block that takes something off a muster bill, for the breakdown's ground lines, read off what
+ * the location itself pays. Arca's Hiring Hall since both Ashfall armouries stopped cutting musters
+ * (batches A10 and A11): the crew that holds it lives in Ashfall, so the block is abroad.
  */
-const AWAY_MUSTER: Location = districtsOfCity('ashfall')
+const AWAY_MUSTER: Location = districtsOfCity('arca')
   .flatMap((district) => district.locations)
   .find((location) => bonusesAt(location, 1).some((bonus) => bonus.kind === 'muster_cost'))!;
-/** A plot in Terminus, for a crew whose ground abroad is in Ashfall. */
-const TERMINUS_HOME = 'carriage';
 
 function stack(districtId = 'neon-docks'): { repos: Repositories; base: Base } {
   const db = openDatabase(':memory:');
@@ -226,9 +227,9 @@ describe('a Terminus location is ground the world knows about', () => {
 describe('ground held in the second city pays the crew that holds it', () => {
   /**
    * `territoryEffectsFor` was handed Ashfall's sixty, so a crew that marched across and took a
-   * platform was paid nothing for it. `UNIT_SLOTS_PER_LOCATION` is the flat 20 beds every held
-   * block is worth (§A1) and it is the cleanest of the channels to pin: it does not depend on
-   * which location was taken.
+   * platform was paid nothing for it. `unitSlotsForHolding` is the beds every held block is worth
+   * (§A1) and it is the cleanest of the channels to pin: within one district it does not depend
+   * on which location was taken.
    */
   it('pays unit slots for a location held abroad', () => {
     const { repos, base } = stack();
@@ -238,7 +239,7 @@ describe('ground held in the second city pays the crew that holds it', () => {
     repos.city.put({ ...control, holder: { kind: 'crew', baseId: base.id }, garrison: {} });
 
     const after = standingEffectsFor(repos, base, new Date(HOUR)).unitSlotBonus;
-    expect(after - before).toBe(UNIT_SLOTS_PER_LOCATION);
+    expect(after - before).toBe(unitSlotsForHolding(findDistrict(PLAIN.districtId)!));
   });
 
   it('carries those beds through to the district`s capacity', () => {
@@ -248,7 +249,9 @@ describe('ground held in the second city pays the crew that holds it', () => {
     const control = repos.city.control(PLAIN.id)!;
     repos.city.put({ ...control, holder: { kind: 'crew', baseId: base.id }, garrison: {} });
 
-    expect(districtUnitSlots(repos, base).capacity - before).toBe(UNIT_SLOTS_PER_LOCATION);
+    expect(districtUnitSlots(repos, base).capacity - before).toBe(
+      unitSlotsForHolding(findDistrict(PLAIN.districtId)!),
+    );
   });
 
   /**
@@ -378,13 +381,25 @@ describe('the roster and the file read the second city too', () => {
   /**
    * The hover card that says where a muster discount came from. It walked one city, so a crew
    * paying less because of an armoury it holds in Terminus was shown a total with no line under it.
+   *
+   * No ground anywhere pays a crew-wide muster cut since both Ashfall armouries stopped (batches A10
+   * and A11), so there is no block abroad left to name. What is left to pin is the other half of
+   * the rule: the Hiring Hall's cut is on one tier, which is that unit's own line, and holding it
+   * abroad puts nothing on the crew-wide chip.
    */
-  it('names a block held abroad in the muster breakdown', () => {
-    const { repos, base } = stack(TERMINUS_HOME);
+  it('keeps a tier cut held abroad off the crew-wide muster breakdown', () => {
+    expect(
+      EVERY_LOCATION.some((location) =>
+        bonusesAt(location, 1).some(
+          (bonus) => bonus.kind === 'muster_cost' && bonus.tier === undefined,
+        ),
+      ),
+    ).toBe(false);
+    const { repos, base } = stack();
     take(repos, base.id, AWAY_MUSTER);
 
     const lines = musterBreakdownFor(repos, base, new Date(HOUR)).cost;
-    expect(lines.map((line) => line.source)).toContain(AWAY_MUSTER.name);
+    expect(lines.map((line) => line.source)).not.toContain(AWAY_MUSTER.name);
   });
 
   /** "Where is everybody right now" has to answer for people standing in a second city. */

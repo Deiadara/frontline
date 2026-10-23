@@ -14,7 +14,6 @@ import {
   garrisonSize,
   isDistrictRaidable,
   isHeldBy,
-  locationDefense,
   openSpyTiers,
   travelMinutesBetween,
   unifiedBonusFor,
@@ -34,21 +33,25 @@ import {
   bonusesAt,
   upgradeCost,
   upgradeNote,
+  heldLevel,
   groundStateOf,
   tollingTowerNoise,
   PAMPHLET_SWAP_CAPS,
   RESOURCE_KEYS,
   TROPHY_PAY,
   TROPHY_PAY_SCALE,
+  trophyXpFor,
   type FactionMark,
   type PartialResources,
   type EnvLabel,
   LAMPS_COOLDOWN_MS,
   lampsLit,
+  powerOn,
   lampsReach,
   locationGroundLabels,
   isCombatUnit,
   reactorChangesAt,
+  UNIT_TIER_LABELS,
   unlockedUnits,
 } from '@frontline/shared';
 import { standingEffectsFor } from '../crew/standing.js';
@@ -62,6 +65,7 @@ import {
 } from './ground.js';
 import { spyPointsFor } from '../spying/spying.js';
 import { upgradeSeconds, upgradingSince } from './upgrade.js';
+import { choicePurposeOf, STATUE_TIERS, type ChoicePurpose } from './ground.js';
 import type { Repositories } from '../db/repos/index.js';
 import { unlockContextFor } from '../units/muster.js';
 import { isClosedPlot } from '../battle/ground.js';
@@ -294,7 +298,8 @@ function projectLocation(
   return {
     location,
     holder: control.holder,
-    level: control.level,
+    // 1 on ground with no levels (a Signal Source), whatever an old row says (batch A12).
+    level: heldLevel(location, control.level),
     upgradingUntil: control.upgradingUntil,
     // The whole upgrade offer in one object, priced and worded here rather than on the client:
     // the screen showing what a level costs and the route charging for it read the same function.
@@ -320,13 +325,11 @@ function projectLocation(
     upgradingSince: upgradingSince(location, control, admin),
     /*
      * Nothing about somebody else's garrison is free any more (maintainer, 2026-09-22). The
-     * count used to be blurred by their counter-intel and served anyway; now the defence figure
-     * on their ground is the ground alone, the count is null, and what the crew
-     * knows is whatever its last spy report on the place said. Ours, we know exactly.
+     * count used to be blurred by their counter-intel and served anyway; now the count is null,
+     * and what the crew knows is whatever its last spy report on the place said. Ours, we know
+     * exactly. A "ground defence" figure sat beside it until 2026-10-18, when ground stopped
+     * defending anybody.
      */
-    defense: mine
-      ? locationDefense(location, control)
-      : locationDefense(location, { ...control, garrison: {} }),
     garrisonSize: mine ? garrisonSize(control) : null,
     garrison: mine ? control.garrison : null,
     latestSpyReport: mine ? null : context.latestSpyReport(location.id),
@@ -370,12 +373,27 @@ function projectLocation(
           ...lampsReach(control.level),
         }
       : null,
-    // The Reactor Shed: the unit named is public; the lock and the list are the holder's.
-    reactor: bonuses.some((bonus) => bonus.kind === 'reactor_choice')
+    // The Undergrid Substation (2026-10-19): on or off is public, the cooldown the holder's.
+    power: bonuses.some((bonus) => bonus.kind === 'power_switch')
       ? {
+          on: powerOn(control),
+          changesAt: mine ? switchChangesAt(ground, now, LAMPS_COOLDOWN_MS) : null,
+          ...lampsReach(control.level),
+        }
+      : null,
+    // The Reactor Shed: the unit named is public; the lock and the list are the holder's. The
+    // Shift Canteen names its Rabble on the same picker (2026-10-17), from the Rabble alone, and
+    // the Berm at level 5 a unit type to fight with GUARD, from the sheets without it.
+    // The Statue of the Revolutionary (2026-10-18) names a tier on the same picker: its options
+    // are the tiers, not the units, under the same 12-hour lock as every other choice.
+    reactor: namesAUnit(location, control.level)
+      ? {
+          purpose: PICKER_PURPOSE[choicePurposeOf(location)],
           unitId: ground.reactorUnit,
           changesAt: mine ? reactorChangesAt(ground.reactorChosenAt, now) : null,
-          options: mine ? (context.fieldable?.() ?? []) : [],
+          options: mine
+            ? pickerOptions(choicePurposeOf(location), () => context.fieldable?.() ?? [])
+            : [],
         }
       : null,
     // The pins are public (they say who fights the holder at a discount); the locks are the holder's.
@@ -390,7 +408,15 @@ function projectLocation(
       : null,
     trophies:
       mine && bonuses.some((bonus) => bonus.kind === 'trophies')
-        ? { counted: ground.trophies, perDay: trophyPayFor(ground.trophies, control.level) }
+        ? {
+            counted: ground.trophies,
+            perDay: trophyPayFor(ground.trophies, control.level),
+            // 250 to 1500 XP a type on the wall, by level (2026-10-19).
+            xpPerDay: trophyXpFor(
+              Object.values(ground.trophies).filter((count) => count > 0).length,
+              control.level,
+            ),
+          }
         : null,
     door: doorUnit
       ? {
@@ -404,7 +430,7 @@ function projectLocation(
 }
 
 /**
- * What a Trophy Hall pays a day (maintainer, 2026-10-06): for every unit type killed at least
+ * What a trophy hall (the Trophy Hall or the Courtroom) pays a day (maintainer, 2026-10-06): for every unit type killed at least
  * once while held, `TROPHY_PAY` scaled by the hall's level. The daily grant (lane B2) pays the
  * same figure; this is the sheet's quote of it.
  */
@@ -533,7 +559,14 @@ export function projectDistrict(
     spyPoints: district.id === base.districtId ? spyPointsFor(repos, base, now) : undefined,
     // The Combine legendary over this ground, dead or alive: public, like the seat-of-power tag.
     combineLeader: combineLeaderView(district, [...context.controls.values()]),
-    unified: unified ? { title: unified.title, effect: describeHoldBonus(unified.bonus) } : null,
+    unified: unified
+      ? {
+          title: unified.title,
+          effect: [unified.bonus, ...(unified.also ? [unified.also] : [])]
+            .map((bonus) => describeHoldBonus(bonus))
+            .join('; '),
+        }
+      : null,
     base: district.kind === 'residential' ? resident : null,
     residentBuildings: district.kind === 'residential' ? residentBuildings : [],
     closed,
@@ -558,4 +591,39 @@ export function projectDistrict(
         : (repos.spying.latestFor(base.id, { kind: 'gate', districtId: district.id }) ?? null),
     serverNow: now.toISOString(),
   };
+}
+
+/** The picker's wire name for each place that names a unit (`api.ts`, `reactor.purpose`). */
+const PICKER_PURPOSE = {
+  reactor: 'radioactive',
+  canteen: 'canteen',
+  tier: 'tier',
+} as const satisfies Record<ChoicePurpose, string>;
+
+/** What the holder may name: the tiers at the Statue, otherwise the units this place takes. */
+function pickerOptions(
+  purpose: ChoicePurpose,
+  fieldable: () => readonly { id: string; name: string }[],
+): { id: string; name: string }[] {
+  if (purpose === 'tier') {
+    return STATUE_TIERS.map((tier) => ({ id: tier, name: UNIT_TIER_LABELS[tier] }));
+  }
+  return fieldable().filter((option) => choiceOffers(purpose, option.id));
+}
+
+/** Whether this place names a unit at this level: the shed and the canteen always, the Berm at 5. */
+function namesAUnit(location: Location, level: number): boolean {
+  return bonusesAt(location, level).some(
+    (bonus) =>
+      bonus.kind === 'reactor_choice' ||
+      bonus.kind === 'canteen_choice' ||
+      bonus.kind === 'tier_morale_choice',
+  );
+}
+
+/** Whether a unit may be named here: any fighting unit, Rabble at the canteen, no GUARD twice. */
+function choiceOffers(purpose: ChoicePurpose, unitId: string): boolean {
+  const unit = findUnit(unitId);
+  if (purpose === 'canteen') return unit?.tier === 'rabble';
+  return true;
 }

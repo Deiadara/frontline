@@ -25,16 +25,34 @@ export function ruleTone(rule: { id: string; tone?: string }): RuleTone {
   return tone === 'negative' ? 'negative' : 'positive';
 }
 
-/** The mark chip, by tone. Brass is the chrome for a mechanism; oxblood is the one for a refusal. */
+/**
+ * The three tag colours (maintainer, 2026-10-19): gold for every tag that has nothing to do with
+ * the ground, blue for a ground advantage, red for a ground disadvantage. A rule that takes
+ * something away (the Colossus cannot ride) stays red with the bad.
+ */
+export const TAG_CHIP = {
+  gold: 'border-ember-100 bg-ember-100/15 text-ember-100 shadow-[0_0_0_1px_rgba(255,209,102,0.6)]',
+  blue: 'border-hextech-500/60 bg-hextech-700/25 text-hextech-100',
+  red: 'border-oxblood-500/60 bg-oxblood-500/15 text-oxblood-300',
+} as const;
+
+/** The same three, as ink for a tag's name in its hover. */
+export const TAG_INK = {
+  gold: 'text-ember-100',
+  blue: 'text-hextech-100',
+  red: 'text-oxblood-300',
+} as const;
+
+/** The mark chip, by tone: gold for what a unit can do, red for what it cannot. */
 export const RULE_CHIP: Record<RuleTone, string> = {
-  positive: 'border-brass-300/70 bg-brass-300/20 text-brass-100',
-  negative: 'border-oxblood-500/70 bg-oxblood-500/20 text-oxblood-300',
+  positive: TAG_CHIP.gold,
+  negative: TAG_CHIP.red,
 };
 
 /** The same two, as ink for a rule's name in a list. */
 export const RULE_INK: Record<RuleTone, string> = {
-  positive: 'text-brass-100',
-  negative: 'text-oxblood-300',
+  positive: TAG_INK.gold,
+  negative: TAG_INK.red,
 };
 
 /**

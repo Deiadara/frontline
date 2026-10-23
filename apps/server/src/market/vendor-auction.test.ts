@@ -1,7 +1,6 @@
 import {
   DEFAULT_CITY_ID,
   ITEM_CATALOG,
-  MAX_LOCATION_LEVEL,
   discountedCaps,
   instantAtHourInZone,
   nextLotBid,
@@ -23,6 +22,7 @@ import { latestLotResultsFor, placeVendorBid, settleVendorAuctions } from './auc
 import { marketRefusalText, projectMarket } from './board.js';
 import { chooseOverseer, pinOverseer } from '../testing/overseer.js';
 import { openDoors } from '../testing/doors.js';
+import { grantMarketDiscount } from '../testing/market-discount.js';
 import { snapshotFor } from '../feats/project.js';
 
 /**
@@ -468,21 +468,16 @@ describe('the close', () => {
     const app = await makeApp();
     const ana = await signIn(app, 'ana');
     const bex = await signIn(app, 'bex');
-    const control = app.repos.city.control('chrome-row-exchange');
-    if (!control) throw new Error('fixture: no control row for the Downtown Market');
-    app.repos.city.put({
-      ...control,
-      holder: { kind: 'crew', baseId: ana.baseId },
-      level: MAX_LOCATION_LEVEL,
-      garrison: {},
-    });
+    // No ground cuts market prices since the Exchange became the Courtroom (2026-10-18); the
+    // Trader's Forward Buying is the same channel.
+    grantMarketDiscount(app.repos, ana.baseId);
 
     const day = aDayWhere(() => true);
     const line = vendorStockFor(day)[0]!;
     const now = duringVisit(day, 0);
     const percent = standingEffectsFor(app.repos, baseOf(app, ana), now).marketDiscountPercent;
     // The fixture actually handed over a floor, or the assertion below measures nothing.
-    expect(percent, 'holding the Exchange bought no discount').toBeGreaterThan(0);
+    expect(percent, 'Forward Buying bought no discount').toBeGreaterThan(0);
 
     bid(app, ana, { lineId: line.id, amount: line.price, now });
     settleVendorAuctions(app.repos, afterVisit(day, 0));
@@ -504,18 +499,13 @@ describe('the close', () => {
   it('quotes a bid ceiling past the purse for a crew whose ground cuts the charge', async () => {
     const app = await makeApp();
     const ana = await signIn(app, 'ana', 1_000);
-    const control = app.repos.city.control('chrome-row-exchange');
-    if (!control) throw new Error('fixture: no control row for the Downtown Market');
-    app.repos.city.put({
-      ...control,
-      holder: { kind: 'crew', baseId: ana.baseId },
-      level: MAX_LOCATION_LEVEL,
-      garrison: {},
-    });
+    // No ground cuts market prices since the Exchange became the Courtroom (2026-10-18); the
+    // Trader's Forward Buying is the same channel.
+    grantMarketDiscount(app.repos, ana.baseId);
     const day = aDayWhere((lines) => lines.some((candidate) => candidate.price <= 1_000));
     const now = duringVisit(day, 0);
     const percent = standingEffectsFor(app.repos, baseOf(app, ana), now).marketDiscountPercent;
-    expect(percent, 'holding the Exchange bought no discount').toBeGreaterThan(0);
+    expect(percent, 'Forward Buying bought no discount').toBeGreaterThan(0);
 
     const ceiling = projectMarket(app.repos, baseOf(app, ana), now).bidCeiling ?? 0;
     expect(ceiling).toBeGreaterThan(1_000);

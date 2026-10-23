@@ -160,11 +160,214 @@ on `cityAsked`, which wants ground already held in the city; the map cannot, bec
 city is how a player decides to take something in it. Any city with districts in the atlas is
 readable. A city nobody has drawn ground for (`redline`, `deepcut`) is `404`.
 
+### Ashfall rework, batches A1 to A12 (maintainer, 2026-10-17 to 2026-10-23)
+
+- **Batch A12, the Signal Sources and the CCS.**
+  - `signal_source` counts held Sources into `signalSources`. `SIGNAL_SOURCE_IDS`
+    (`city/signal-sources.ts`, a written list, tested against the bonus) names the eight; the new
+    Steelbelt location `steelbelt-outpost` is one. The Cyphon (`UNIT_CATALOG`'s last entry, so no
+    art seed moves) needs any of them held and keeps fifty a Source (`capPerHold`); SIGNAL adds
+    `SIGNAL_EVASION_PER_SOURCE` evasion a Source in `effectiveStats`, and CROWD CONTROL reads the
+    enemy's fielding slots (`UnitFightContext.enemySlots`, passed by `buildStacks`). The roster
+    prints SIGNAL's sentence at the crew's own count (`signalRuleText`).
+  - Retired with what the Sources did before: `location_upgrade_time` and
+    `locationUpgradeTimePercent` (`upgradeSeconds` and `gateRaiseSeconds` lost their cut),
+    `build_queue_slot`, `buildQueueSlotsExtra`, `buildSlotsFor` and `/me`'s `buildQueueSlots`
+    (`MAX_BUILD_QUEUE` is five again), the Six on Order feat and `builds_sixth_in_line`, and
+    `guard_choice` with its picker purpose, standing fold, tally and the two GUARD feats.
+  - `unit_door_double` (the Ascension Clinic) lands in `doorDoubleLevels`; `doorPerksFor(unit,
+door, double)` pays the better of the door and twice the door at the doubling level, flagging
+    `doubled` so `doorUnit` writes every rule it hands over at II. TAUNT II and BLOWOUT II are in
+    `TAG_FIGURES` (`tauntWeight`, `blowoutCover`) and `TAGS_WITH_LEVEL_II`.
+  - A Signal Source has no levels: authored with no `upgradeCost` and no `upgrades` (the schema
+    makes both optional, and `assertPlayable` allows that for a Source and nothing else).
+    `isUpgradable` and `heldLevel` (1 for a Source, whatever its row says) are read by
+    `upgradeCost`/`upgradeNote` (null, so the route refuses and the sheet offers nothing), the
+    beds in `territoryEffectsFor`, the city view's `level` and the `location_level_held` feat.
+  - `martyr_infamy` (the Martyrs' Ground, 0.5 to 1) lands in `martyrInfamyPerSlot`, paid on each
+    side's own combat dead by unit slot inside the declared fight's floored infamy, and floored on
+    a battle job. The Chosen Chapel pays caps and `unit_morale` on written ladders.
+  - The Unfinished Wing pays `unit_slots` 125 to 375; Ironsides muster on 480 seconds.
+  - Feats: Signal Sources held (`signal_sources_held`, 1, 4 and all eight) and Cyphons mustered.
+
+- **Batch A11, the Blacksite whole and the CCS.**
+  - The Blacksite whole pays `gate_assault` (5) into `gateAssaultPercent`. The settle adds it to
+    the principal attacker's `unitOffensePercent` when the target is a gate (`situational`), and
+    `alliesFor(..., assaultingGate)` hands an attacking ally's own figure to the engine as the
+    column's `offensePercent`, which the engine weighs per unit id like `fightPercent` and reads as
+    `allyOffensePercent` on damage alone.
+  - The Command Uplink pays `seat_card_boost` (30 to 50). `seatCardBoostFor` (`city/seat-boost.ts`)
+    folds the boosting ground alone for each seat in `cardsAtTable`, so the table deal never folds
+    a member's whole standing. `DealtCard.boost` lifts `cardValue(card, mark, percent)` in
+    `factionCardBonuses` and the muster breakdown, and `FactionMember.cardBoost` carries it to the
+    room. Onboarding holds it back as before.
+  - The Combine Armory pays `modification_armor` 5 at every level and the new
+    `modification_vitality_flat` (50 to 100) into `modificationVitalityFlat`, points on the sheet
+    per card fitted before the percentages.
+  - The Household Barricade pays `gate_fight` 10 to 20; its defence and the Ironsides' `stalwart`
+    grant are gone.
+
+- **Batch A10, the Blacksite.**
+  - Armory: `unit_stat_flat` armour on `damageType: 'ballistic'`, 10 to 20.
+  - Outer Berm: the first Ironsides muster ground. `city/ironsides-ground.ts` holds the one
+    definition: `IRONSIDES_MUSTER_GROUNDS` (ids, read by the Ironsides' `place` clause) and
+    `IRONSIDES_MUSTER_GROUND` (the bonuses every such ground spreads: the 75 to 450 vitality ladder
+    and `unit_mark` stalwart, II through `tagSources` when two places grant it).
+  - Watchtower: `intel` and `spy_defence`, 50 to 100 each.
+  - Robot Pit: `wonder_infamy` into `wonderInfamyPercent`, paid on `kills.*.wonders` (see
+    BATTLE-ENGINE.md). `intimidated_infamy` and `intimidatedInfamyPercent` are gone, and so is
+    `MissionBattle.intimidatedKills`; `missionInfamySurcharge(battle, wonderInfamyPercent)`.
+  - Motor Pool `vehicle_capacity` 10 to 20; Drill Hall `training_sessions` 1, 1, 1, 1, 2 and
+    `officer_group` physical 1, 2, 3, 3, 5; Pile four per-hour ladders.
+  - Psychic Ward: the Hollow Men's ground (`place('blacksite-blackward')`, the 50/30 ladders and
+    Terror at 5), taken whole from Arch Nineteen. No `battle_stims` from ground; the Stim Chemist
+    perk is the only source.
+  - Arch Nineteen is the Viaduct Workshop (`viaduct-workshop`, was `viaduct-archnineteen`): four
+    officer skills, 5 to 10.
+  - Feats: the Ironsides muster chain (`ironsides_1` at 10, `ironsides_2` at 100).
+  - The Bounty Wall's premium is persisted: migration 0160 adds `missions.golden_percent`, so a
+    golden job's `goldenPercent` reaches the return and is paid. It was dropped on insert before.
+
+- **Batch A9.**
+  - The Annexe Uplink's `special_missions` folds into `specialJobPercent` and `specialJobLevel`.
+    `missions/special.ts` rolls each Miscellaneous job off the crew, the board key and the
+    template (`SPECIAL_JOB_CHANCE_PERCENT`, 20). `offerFor` quotes a find with the percent on its
+    resources (inside the Cap Counter's cut) and its XP, and marks `special`/`specialPercent`.
+    The launch (route and Right Hand) freezes `specialPercent` and `specialPageRow` (row 1, row 2
+    at level 5) onto the run; migration 0159 adds the two columns. The return pays the percent and
+    a page through `drawDailyPage` (never one the crew holds), in place of the card's own prize
+    roll, and a won find bumps `uplink_jobs_won`.
+  - ROOFTOP is gone: `fromTheRoof`, `outOfTheAmbush`, `ROOFTOP_REACH`, the rule, its tag figures
+    and the Repeater Mast's grant.
+  - SCARECROW (`UnitSpec.scarecrow`, granted by `unit_mark`): `simulate` lays Eerie on the
+    battlefield it is handed through `withScarecrow`, merged at the higher tier.
+  - One Terror at 40 (`golden_terror` removed). The Specter joins `UNITS_PENDING_AN_AREA`; the
+    Twins leave it for `place('annexes-ward')`.
+  - "The" is back on six establishments' names (ids unchanged).
+  - Nine Roofs is the Umbral Hideout (`annexes-umbral`, was `annexes-loft`): the Ghosts need
+    `place('annexes-umbral')`, their sheet stealth is 75, the Hideout pays them flat stealth
+    0, 5, 10, 15, 15 and damage 50 to 200, and FOCUS by `unit_mark` at level 5.
+  - The Unfinished Faculty's sixth build slot (`build_queue_slot`) lived until batch A12 and went
+    with its feat, Six on Order; see the A12 notes.
+  - The Annexes held whole pay `stealth_strength` (10) into `stealthStrengthPercent`; see
+    BATTLE-ENGINE.md.
+  - The Sleepers' rule reads INFILTRATION (the `sleeper` id stays); the Crimson Dancer lost TERROR.
+
+- **Batch A8.**
+  - `research_cost_cut` (the Undergrid held whole, 20) lands in `researchCostCutPercent`; `priceOf`
+    takes it as a plain share after the Lab's cut, for the Lab page's quote and the start's charge.
+  - `steelbelt-bonefield` is `steelbelt-junkyard` (control row orphaned, pre-launch). The Colossus
+    needs `place('steelbelt-junkyard')` (the scaffolds' `location` clause went) on top of the
+    blueprint clause `units/unlocks.ts` synthesises from `bp_the_colossus`, the Gauntlet at 15 and
+    the Scrapyard at 18. SQUASH is a `vs_slow` modifier handed over golden at level 5.
+  - The Faculty Annexe pays `daily_page` (counts 1, 1, 1, 1, 2; odds 1, 2, 3, 4, 4) through the
+    existing daily grant.
+  - Armour Piercing, `vs_armor` and `ARMORED_THRESHOLD` are gone.
+  - No location name starts with "The" (ids unchanged: every slug already left it out).
+
+- **Batch A7.**
+  - The Undergrid Substation's `power_switch`: `POST /city/power` (`{ locationId, on }`), holder only,
+    the lamps' 6-hour cooldown, the state in the control row's switch fields (thrown is off, so a
+    capture hands it over on). `powerCutLabels` lays Dark, and Cold on a day whose weather carries
+    Cold, at `lampsReach(level)` through `mergeLabels`. The view carries `power`.
+  - Every source that adds a label keeps max(existing tier, added tier): `mergeLabels` for the
+    district and power layers, and `withLamps` for the lamps out, which raised by the level before.
+    The lamps lit still lower. Loud (a unit's Noisy on its enemy) is a separate field penalty and
+    was left alone.
+  - `undergrid-vault9` is `undergrid-frankenstein` and `undergrid-reagent` is `undergrid-camp`;
+    their control rows are orphaned, not migrated (pre-launch).
+  - UNDEAD (`UnitSpec.undead`, `UNIT_RULES.undead`, granted by `unit_mark`): `settle` raises a wiped
+    stack at half vitality and damage until under `UNDEAD_FLOOR`; `Stack.risen`, `RoundRecord.rose`,
+    a log line, and `SkirmishOutcome.risen` feeding `battles_won_undead`.
+  - `unit_stat_flat` may scope to `rule: 'tunnel_rat'` (an UNDERGROUND advantage).
+  - `mission_travel` with `moves: true` also lands in `moveTravelPercentByCity`, which `journeyLegs`
+    adds to a unit move's road when both ends are in that city.
+  - Trophy XP is per unit type on a hall's wall: `trophyXpFor(kinds, level)` (250 to 1500 a type).
+  - Ground tags: `UnitSpec.affinities` are `+1`/`-1` at `GROUND_AFFINITY_PERCENT` (10) a tier; the
+    five context modifiers are 10 and flagged `ground`; AMBUSH is `affects: 'opening'` at 0%. The
+    roster and the client card both build their rows through `modifierRow` and
+    `groundAffinityRows` (`units/ground-tags.ts`).
+  - The Twins join the Loose End in `UNITS_PENDING_AN_AREA`.
+
+- **Batch A6.**
+  - The Exchange is the Courtroom (`chrome-row-courtroom`), paying `trophies` exactly as the
+    Trophy Hall does. Its old control row is left orphaned, not migrated (pre-launch). No location
+    pays `market_discount` now; research and perks still do.
+  - Trophy halls pay per hall: `grantDaily` walks every held hall with at least one kind on its
+    wall, pays `trophyPayFor(its kinds, its level)` and `trophyXpFor(its kinds, its level)` (250, 500, 750, 1000, 1500 a type since 2026-10-19), and
+    records both per hall in `DailyGrant.trophyHalls`, with the sums in
+    `trophyPay` and `trophyXp`. The XP goes through `awardPlayerXp` as source `trophyHall`, so the
+    crew's XP bonus applies. A hall with an empty wall pays nothing, XP included. The sheet quotes
+    it as `trophies.xpPerDay`.
+  - `officer_healing` lands in `officerHealingPercent`; the settler stamps an injured officer's
+    `injuredUntil` at `officerRecoveryAt(now, percent)`, a plain share off the twelve hours, read
+    off the owner's standing at the settle.
+  - Cathode Tower and the Overlook pay `officer_skill` and tier-scoped `unit_stat_flat` only; Saint
+    Ferrous pays `officer_healing` and `stitcher_vitality` (explicit 1 to 5), which adds to the
+    Cold Store's in `stitcherVitality`.
+  - The Statue of the Revolutionary's `tier_morale_choice` names a tier on `POST /city/reactor`
+    (`purpose: 'tier'`, the tier id in `unitId` and in the row's `reactorUnit`; Carriers and
+    anything that is not a tier refused). The fold lists the statue in `tierMoraleChoices` and
+    `standingEffectsFor` adds its figure to `unitTierMoraleFlat`. Each choice bumps the
+    `tier_choices` measure.
+  - One lock on every location choice (maintainer, 2026-10-18): `LOCATION_CHOICE_LOCK_MS`, 12
+    hours (`city/choice-lock.ts`), read by `reactorChangesAt` for the Reactor Shed, the Shift
+    Canteen, the Berm's GUARD pick and the Statue, and by `PAMPHLET_SWAP_COOLDOWN_MS`.
+  - Chrome Row held whole pays `feat_reward` 20 (`featRewardPercent`): the claim and Collect All
+    pay `liftedFeatReward`, 20% more of each resource and of the XP, rounded; items, units, boosts
+    and pages as written. The waste quote measures the lifted reward and `GET /feats` carries
+    `rewardPercent`.
+  - The Regal pays four `officer_skill` lines, the Cracked Anvil `modification_armor` (5 to 10 per
+    modification fitted) and Coin-Op Row caps alone (70, 100, 130, 160, 220).
+
+- **Batch A5.**
+  - `storage_resource` lands in `storagePercentByResource`; `storageCapacityFor` takes it as a
+    fourth argument, and `storeCeilingsOf`, the production settle, the supply board and `/me`'s
+    `productionYield` all pass it.
+  - `supply_discount` may name a `resource`, landing in `supplyDiscountByResource`; the board, the
+    till and the Broker's caps guard add it to the general cut for that line.
+  - The Berm's `guard_choice` (level 5) named a unit to GUARD until batch A12 took it out.
+  - `muster_supplies_cut` lands in `musterSuppliesCutPercent`; `musterCost`'s sixth argument is now
+    `suppliesCutPercent`, a plain share off the supplies line after its taper, 100 dropping the line
+    (a free Carrier on the Steelbelt held whole), sent per unit as `UnitOption.suppliesCutPercent`.
+  - A `place` clause may name `orLocationIds` (the Breakers: the Mess Room or the Long Ladle).
+  - `UNITS_PENDING_AN_AREA` lists the Loose End, whose `location` clause names no place: she is
+    unobtainable and her clause reads "No place trains it yet".
+  - Only GOOD BOY, DRUNK and HOLDS THE LINE reach II (`TAGS_WITH_LEVEL_II`); GOOD BOY II also
+    doubles the slots each dog covers.
+  - Units: Fish (Rabble, GUARD, Gauntlet 5) is appended last in `UNIT_CATALOG` so no art seed
+    moves; the Condemned are named "Condemned" (id `the_condemned` kept); the Sluggers and the
+    Stitchers lost GUARD.
+
+- **Tags held twice.** `applyHoldBonus` counts each held location handing a unit a tag in
+  `tagSources` (unit id, then rule id or `modifierTagKey`); the Reactor Shed's RADIOACTIVE is
+  counted in `standingEffectsFor`. `markedUnit` stamps `ruleLevels` (2 at two sources) and lists a
+  doubled modifier twice; the engine reads every doubled figure through `tagFigure`
+  (`units/tag-levels.ts`), and the roster labels the rule "II". A perk's mark is never counted.
+- **The Shift Canteen** names its Rabble on `POST /city/reactor`: `chooseReactor` serves both a
+  `reactor_choice` and a `canteen_choice` place, refuses a non-Rabble unit for the canteen, and
+  stores the name on the same control-row fields (`reactorUnit`, `reactorChosenAt`, 12-hour lock).
+  The standing fold turns each held canteen's named unit into two `unitStatFlats` lines. The view's
+  `reactor` carries `purpose` (`radioactive` or `canteen`) and, for the canteen, Rabble options only.
+- **Furnace Row Pumps at level 5** (`build_boost_extra`): `buildBoostPercentFor` is 30 rather than
+  25, and the burn's re-time, `orderSeconds`, `gateRaiseSeconds`, the refusal text and `/me`'s
+  `buildBoostPercent` all read it.
+- **The Steelbelt held whole**: `tier_supplies_free` makes `ratesForUnit` set `suppliesFree` for
+  Carrier-tier units, which `musterCost` answers by dropping the supplies line; `tier_loot` lands in
+  `lootPercentByTier`, passed to `lootCapacityOf` and `missionCarry` by every raid, job and
+  automation settle and sent as `CrewStandingResponse.lootPercentByTier`.
+
 ### `POST /api/city/upgrade` (auth)
 
 Body: `UpgradeLocationRequestSchema` `{locationId}`. Works a location you hold up one level
 (GDD §A4). Charged up front, a clock on the control row, banked by `settleLocationUpgrades` on the
 next read of the city.
+
+`upgradeSeconds(location, level)` is the one function the city view quotes and `startUpgrade`
+charges; Crane Site took a share off it from 2026-10-17 until batch A12. The clock a running upgrade
+was given is kept on the row (`location_control.upgrade_seconds`, migration 0157), so its start,
+progress and cancel window stay where they were whatever the crew's ground does mid-job; a row from
+before the column derives the start off the bare clock.
 
 A location can be worked to `MAX_LOCATION_LEVEL` (10). Each level pays more (`LEVEL_SCALE`, linear
 at +0.5 of the level-1 value per level) and each upgrade costs more than the last
@@ -180,8 +383,11 @@ part of it: working ground up is building work, and a crew eats supplies rather 
 with them.
 
 Each level
-above the first also adds `UNIT_SLOTS_PER_LOCATION_LEVEL` (3) unit slots on top of the flat
-`UNIT_SLOTS_PER_LOCATION` (20) every held location pays, and takes
+above the first also adds `UNIT_SLOTS_PER_LOCATION_LEVEL` (7) unit slots on top of what
+`unitSlotsForHolding` pays for holding the block at all, which since 2026-10-23 is
+`UNIT_SLOTS_PER_DIFFICULTY` (10) for each point of the district's difficulty rather than a flat 20:
+ten beds a block on the Docks and a hundred inside the CCS compound, never scaled by the location's
+own level. Each level also takes
 `MUSTER_COST_PER_LOCATION_LEVEL` (1%) off the price and `MUSTER_SPEED_PER_LOCATION_LEVEL` (3%) off
 the clock of any unit that location unlocks (`homeMusterBonus`).
 
@@ -465,7 +671,20 @@ stock count is now how many more visits a line can go on.
   refreshed board; every refusal is `409 MARKET_REFUSED`, in this order: he is not in the district,
   the line is not on today's barrow, the city has cleared the line out, the crew is already the
   highest bid, the bid is under `nextLotBid` (the message carries both figures), the crew cannot
-  cover it with its caps plus what its own earlier bid on the lot is holding.
+  cover it with its caps plus what its own earlier bid on the lot is holding. A lot a buy-now took
+  this visit is refused as cleared out.
+- `POST /api/market/buy-now`: `{lineId}`. The Tideline Market's buy-now (Ashfall rework,
+  2026-10-17): once a game day (the Runner's day, `marketDay`), a crew whose standing fold carries
+  `runnerBuyNows` takes one lot at its opening price, less its market ground as a won bid is
+  charged, there and then. Settles first, then `buyRunnerLotNow`: every hold on the lot goes back
+  to its bidder (the buyer's own included), the buyer pays and takes the item, the line's sale is
+  recorded, and the lot's result row is written at once with `bought_now = 1` (migration 0158), so
+  the close never settles it again and other bidders read the lot as `lost`. Refusals are
+  `409 MARKET_REFUSED`, in this order: he is not in, the line is not on today's barrow, the crew
+  holds no Tideline (`no_buy_now`), today's buy is spent (`buy_now_used`), the lot is cleared out or
+  already bought, the caps do not cover it. Each lot on the board carries `buyNow`
+  (`{price, refusal}`, null for a crew without the market), worded as the route words it. Counted
+  on the `runner_buy_nows` feats measure.
 
 The reserve is the line's price with **no** crew discount on it: two crews bidding against each
 other have to be bidding against the same floor. §A4's `marketDiscountPercent` comes off what the
@@ -805,9 +1024,9 @@ called by nothing: the missions screen reads its automation state off another pa
 
 ## Spying (maintainer, 2026-09-22)
 
-Nothing about somebody else's garrison is free. The city read serves `garrisonSize: null` and a
-`defense` figure of the ground alone on every location the caller does not hold,
-and the battle board's `enemySize` is null unless the caller has a spy report on that ground. The
+Nothing about somebody else's garrison is free. The city read serves `garrisonSize: null` on every
+location the caller does not hold (the `defense` figure that sat beside it went with ground defence,
+2026-10-18), and the battle board's `enemySize` is null unless the caller has a spy report on that ground. The
 old blur (their counter-intel against your intel, coarsened) is gone with `battle/intel.ts`; the
 `intel` bonus is spy points now and `intel_resistance` counter-spy points.
 
@@ -1347,7 +1566,7 @@ back on the row exactly as he was found.
 
 **Sunday night at midnight, the instant before Monday begins**, every plot the Combine or the
 looters still hold is put back to `startingGarrison`, which is the authored strength for that
-district's difficulty and that location's `baseDefense`. Ground a crew holds is untouched: that
+district's difficulty and that location's `weight`. Ground a crew holds is untouched: that
 garrison is theirs. A legendary is a body in his plot's garrison, so he comes back under the same
 condition and no other. Nothing ever hands a taken plot back to the regime (maintainer, 2026-09-29):
 another crew can take it, a crew that lets it go leaves it empty, and a leader whose plot fell is

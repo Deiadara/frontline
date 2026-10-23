@@ -88,6 +88,14 @@ export const GATE_MARK: Readonly<Record<string, Mark>> = {
   // The Blockhouse's way in is the green-lit arch at the left that the train runs under. The sign
   // stands on the wall to its right rather than over the arch.
   blockhouse: { x: 0.26, y: 0.655 },
+  // Candlemarket's way in is the stone gate closing the bottom of the painting, an arch with a
+  // lantern hung in it, left of centre. The sign stands on the wet paving below the arch rather
+  // than across it, and no lower: the bottom tenth is under the nav at the worst band.
+  candlemarket: { x: 0.42, y: 0.84 },
+  // Gravefields' gate is the arched iron gate at the lower left, a hooded stone mourner either
+  // side of it and a hearse cart waiting outside. The sign stands on the paving right of the
+  // arch, clear of the statues, and no lower than the Candlemarket's for the same reason.
+  gravefields: { x: 0.21, y: 0.83 },
 };
 
 export const LOCATION_MARKS: Readonly<Record<string, Mark>> = {
@@ -119,7 +127,7 @@ export const LOCATION_MARKS: Readonly<Record<string, Mark>> = {
    * the Slag Bowl rather than under the gantry, because everything under the gantry is a machine.
    */
   'steelbelt-press': { x: 0.16, y: 0.395 },
-  'steelbelt-bonefield': { x: 0.545, y: 0.36 },
+  'steelbelt-junkyard': { x: 0.545, y: 0.36 },
   // Up and to the left of the shop, on the open ground inside the palisade, so it stands clear of
   // the District Gate sign below it rather than sitting on the gate arch.
   'steelbelt-pawn': { x: 0.245, y: 0.6 },
@@ -132,6 +140,10 @@ export const LOCATION_MARKS: Readonly<Record<string, Mark>> = {
   'steelbelt-pumps': { x: 0.7, y: 0.86 },
   'steelbelt-kennels': { x: 0.885, y: 0.66, side: 'left' },
   'steelbelt-canteen': { x: 0.87, y: 0.31, side: 'left' },
+  // The Scrap Outpost (batch A12, 2026-10-23): the watchtower at the palisade's corner, left of the
+  // Press House. The sign stands above its cabin and a little to the right, grown rightwards so the
+  // frame's left edge cannot clip it.
+  'steelbelt-outpost': { x: 0.045, y: 0.19, side: 'right' },
 
   /*
    * Chrome Row, read off the 3780x1800 delivery against a twentieth grid. No labelled copy was
@@ -140,7 +152,7 @@ export const LOCATION_MARKS: Readonly<Record<string, Mark>> = {
    * forecourt, the hospital's lower wall, the lookout platform, the pawn shop's front, the arcade
    * row's roof, the tavern's roof.
    */
-  'chrome-row-exchange': { x: 0.222, y: 0.25 },
+  'chrome-row-courtroom': { x: 0.222, y: 0.25 },
   'chrome-row-cathode': { x: 0.405, y: 0.46 },
   // On the roof at the tower's foot rather than on its deck (y 0.12): at 1280x720 the deck sat
   // under the ground box's toggle, which floats over the plate's top-right corner and took the
@@ -157,7 +169,7 @@ export const LOCATION_MARKS: Readonly<Record<string, Mark>> = {
    * 2026-09-11). Each sign sits on the platform or the floor under the thing it names, on open
    * ground: the substation's scaffold deck, the walkway below the customs tunnel, the vault's
    * platform, the junction's footbridge, the depot's forecourt, the stair tower's foot, and the
-   * floor in front of the reagent tanks. The stair is the one that would run off the right edge.
+   * camp's shacks. The stair is the one that would run off the right edge.
    */
   'undergrid-substation': { x: 0.245, y: 0.5 },
   'undergrid-customs': { x: 0.53, y: 0.215 },
@@ -166,11 +178,13 @@ export const LOCATION_MARKS: Readonly<Record<string, Mark>> = {
   // the vault's own deck now, at the right-hand end of the housing. The depot's sat under the
   // reagent tanks rather than under the tram, and has come back up the steps to the platform it
   // names.
-  'undergrid-vault9': { x: 0.8, y: 0.205 },
+  'undergrid-frankenstein': { x: 0.8, y: 0.205 },
   'undergrid-junction': { x: 0.49, y: 0.51 },
   'undergrid-depot': { x: 0.715, y: 0.49 },
   'undergrid-lair': { x: 0.935, y: 0.5, side: 'left' },
-  'undergrid-reagent': { x: 0.855, y: 0.78 },
+  // The Underground Camp (was the Reagent Works, 2026-10-19), placed by the maintainer: right below
+  // the makeshift huts left of the gate, where the washing hangs to dry.
+  'undergrid-camp': { x: 0.33, y: 0.79 },
 
   /*
    * The Annexes, read off the plate against a twentieth grid (2026-09-11). The board's labelled
@@ -184,7 +198,7 @@ export const LOCATION_MARKS: Readonly<Record<string, Mark>> = {
   'annexes-orrery': { x: 0.55, y: 0.29 },
   'annexes-coldrow': { x: 0.725, y: 0.35 },
   'annexes-faculty': { x: 0.275, y: 0.635 },
-  'annexes-loft': { x: 0.585, y: 0.615 },
+  'annexes-umbral': { x: 0.585, y: 0.615 },
   'annexes-scaffold': { x: 0.77, y: 0.73 },
 
   /*
@@ -422,7 +436,7 @@ export const LOCATION_MARKS: Readonly<Record<string, Mark>> = {
   // second arch to the right of the Parapet's sign (maintainer).
   'viaduct-camp': { x: 0.775, y: 0.25 },
   // The floor of the lab down the stair, lower left, below its screens.
-  'viaduct-archnineteen': { x: 0.235, y: 0.8 },
+  'viaduct-workshop': { x: 0.235, y: 0.8 },
   // The pier below the two furnaces burning at the right.
   'viaduct-pierworks': { x: 0.74, y: 0.66 },
   // The yard in front of the blue-lit armoury, lower centre.
@@ -472,6 +486,48 @@ export const LOCATION_MARKS: Readonly<Record<string, Mark>> = {
   'blockhouse-reactor': { x: 0.72, y: 0.77 },
   // On the lattice tower under its lit cabin, at the right edge, growing left.
   'blockhouse-towerbox': { x: 0.93, y: 0.5, side: 'left' },
+
+  /*
+   * Candlemarket (`plate-district-candlemarket`, 3780x1800, 2026-10-19), Arca's first painted
+   * district: a candle-lit market square under a cathedral, a bronze saint in the middle of it.
+   *
+   * No labelled copy came with it, so these are placed by eye against a twentieth grid, the way
+   * Ironmouth's were, and checked at 1280x720. The Night Watch hangs on the roofs below its tower
+   * rather than beside the cabin, which keeps it clear of the header strip at the worst band.
+   */
+  // The paving below the canvas-roofed stalls, left of the square.
+  'candlemarket-waxstalls': { x: 0.3, y: 0.64 },
+  // The lane of lean-tos and washing lines right of the saint, where the crowd sleeps.
+  'candlemarket-hostels': { x: 0.62, y: 0.75 },
+  // The yard under the iron vats and the smoking chimney at the right edge.
+  'candlemarket-chandlery': { x: 0.845, y: 0.61 },
+  // The foot of the saint's plinth, in the middle of the square.
+  'candlemarket-plinth': { x: 0.505, y: 0.67 },
+  // The roofs below the bell tower and its cabin, top left.
+  'candlemarket-nightwatch': { x: 0.235, y: 0.215 },
+  // The building under the radio mast above the stalls, top centre.
+  'candlemarket-loft': { x: 0.445, y: 0.29 },
+  // The steps below the domed guild tomb, top right.
+  'candlemarket-tomb': { x: 0.835, y: 0.355 },
+
+  /*
+   * Gravefields (`plate-district-gravefields`, 3780x1800, 2026-10-19), Arca's second painted
+   * district: a terraced cemetery under a viaduct, a great domed mausoleum in the middle of it.
+   * Placed the same way as Candlemarket's. The Stonecutters' Shed stands at the right edge and
+   * grows left so its sign is not clipped by the frame.
+   */
+  // The terrace below the market stalls, left of centre.
+  'gravefields-bonemarket': { x: 0.28, y: 0.63 },
+  // The counters under lamps along the bottom terrace, right of centre.
+  'gravefields-mourners': { x: 0.8, y: 0.84 },
+  // The paving in front of the long lit hall, centre right.
+  'gravefields-wakehouse': { x: 0.625, y: 0.8 },
+  // The steps below the great domed mausoleum, top centre.
+  'gravefields-mausoleums': { x: 0.445, y: 0.41 },
+  // The yard under the crane at the lower right, growing left from the edge.
+  'gravefields-stonecutters': { x: 0.9, y: 0.62, side: 'left' },
+  // The terraces of red-lamped tombs climbing the right half of the frame.
+  'gravefields-cemetery': { x: 0.74, y: 0.53 },
 };
 
 /**

@@ -69,6 +69,7 @@ import {
   setNotificationSettings,
   upgradeLocation,
   throwLamps,
+  throwPower,
   chooseReactor,
   throwSwitch,
   breakDownComponent,
@@ -105,6 +106,7 @@ import {
   getCrewStanding,
   getMarket,
   placeVendorBid,
+  buyRunnerLotNow,
   unlockBlueprint,
   reimagine,
   barterResources,
@@ -967,6 +969,10 @@ export const useThrowSwitch = (baseId: string | undefined, districtId: string | 
 export const useThrowLamps = (baseId: string | undefined, districtId: string | undefined) =>
   useCityWrite(throwLamps, baseId, () => districtId ?? null, [['district']]);
 
+/** The Undergrid Substation (2026-10-19): its dark reaches other districts, so all are re-read. */
+export const useThrowPower = (baseId: string | undefined, districtId: string | undefined) =>
+  useCityWrite(throwPower, baseId, () => districtId ?? null, [['district']]);
+
 /** The Reactor Shed (2026-10-14): the roster's cards carry the mark, so they are re-read too. */
 export const useChooseReactor = (baseId: string | undefined, districtId: string | undefined) =>
   useCityWrite(chooseReactor, baseId, () => districtId ?? null, [queryKeys.units]);
@@ -1247,6 +1253,27 @@ export function usePlaceVendorBid() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: placeVendorBid,
+    onSuccess: (response) => {
+      setBoard(queryClient, queryKeys.market, response.market);
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.me });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.market });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.scrapyard });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.units });
+    },
+  });
+}
+
+/**
+ * The Tideline Market's buy-now. Shaped as the bid is, `onSettled` included, for the same reason:
+ * the route closes every finished visit before it decides anything, so a refusal can still have
+ * moved caps and goods.
+ */
+export function useBuyRunnerLotNow() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: buyRunnerLotNow,
     onSuccess: (response) => {
       setBoard(queryClient, queryKeys.market, response.market);
     },

@@ -303,7 +303,13 @@ export function FeatsPage() {
           data-blocks={shown.length}
         >
           <FeatsSidebar blocks={shown} selected={open.key} onSelect={setOpenKey} />
-          <FeatLadder key={open.key} block={open} claiming={claiming} onClaim={pressClaim} />
+          <FeatLadder
+            key={open.key}
+            block={open}
+            claiming={claiming}
+            onClaim={pressClaim}
+            rewardPercent={query.data?.rewardPercent ?? 0}
+          />
         </div>
       )}
 

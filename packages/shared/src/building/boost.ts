@@ -84,9 +84,17 @@ export function buildBoostRemainingMs(until: string | null, now: Date): number {
   return Math.max(0, Date.parse(until) - now.getTime());
 }
 
-/** Percentage points off a build ordered at `now`: the burn's, or nothing. */
-export function buildBoostPercent(until: string | null, now: Date): number {
-  return buildBoostActive(until, now) ? BUILD_BOOST_PERCENT : 0;
+/**
+ * Percentage points off a build ordered at `now`: the burn's, or nothing. `extra` is the ground's
+ * deeper burn (`buildBoostExtraPercent`, Furnace Row Pumps at level 5, 2026-10-17).
+ */
+export function buildBoostPercent(until: string | null, now: Date, extra = 0): number {
+  return buildBoostActive(until, now) ? burnPercent(extra) : 0;
+}
+
+/** What one burn takes off the queue for a crew whose ground adds `extra` points: 25, or 30. */
+export function burnPercent(extra = 0): number {
+  return BUILD_BOOST_PERCENT + Math.max(0, extra);
 }
 
 /** Why a burn cannot be bought. Ordered as they are checked, most structural first. */

@@ -73,11 +73,15 @@ describe('combat width', () => {
   /**
    * The ordering, not the three numbers.
    *
-   * Frontage is the context's width narrowed (or widened) by how Crammed or Open the ground is
-   * labelled: a smugglers' tunnel is `Crammed III` and gets *narrower* than bare `underground`, which
-   * is the point of reading the label into the width at all. Pinning the raw constants made this
-   * a restatement of `FRONTAGE_BY_CONTEXT` that could not see the label doing anything; what has
-   * to hold is that a tunnel takes fewer units than a room and a room fewer than a yard.
+   * Frontage is the context's width narrowed by how Crammed the ground is labelled: a smugglers'
+   * tunnel is `Crammed III` and gets *narrower* than bare `underground`, which is the point of
+   * reading the label into the width at all. Pinning the raw constants made this a restatement of
+   * `FRONTAGE_BY_CONTEXT` that could not see the label doing anything; what has to hold is that a
+   * tunnel takes fewer units than a room and a room fewer than a yard.
+   *
+   * Nothing widens any more (2026-10-23). `Open` paid 10% of the width a tier and went with the
+   * label, so a yard is exactly its context's 48 and a yard with no Crammed on it cannot exceed
+   * that. Only the narrowing half of the rule is still a rule.
    */
   it('is narrowest where the ground is narrowest', () => {
     const tunnel = field('tunnel').frontage;
@@ -87,8 +91,8 @@ describe('combat width', () => {
     expect(room).toBeLessThan(yard);
     // And the labels genuinely bite: a `Crammed III` tunnel is tighter than bare underground.
     expect(tunnel).toBeLessThan(FRONTAGE_BY_CONTEXT.underground ?? 0);
-    // A rail yard is `Open III`, so it takes more than open ground alone would.
-    expect(yard).toBeGreaterThan(FRONTAGE_BY_CONTEXT.open_ground ?? 0);
+    // An unlabelled yard is its context and no more: the width of open ground, exactly.
+    expect(yard).toBe(FRONTAGE_BY_CONTEXT.open_ground ?? 0);
   });
 
   it('takes the narrowest of the contexts that apply', () => {
@@ -97,7 +101,8 @@ describe('combat width', () => {
   });
 
   it('falls back to a default for ground with nothing to say about its shape', () => {
-    expect(frontageFor(['dark'])).toBe(DEFAULT_FRONTAGE);
+    // `defending` is a context no ground has a width for: it is decided by the fight, not the map.
+    expect(frontageFor(['defending'])).toBe(DEFAULT_FRONTAGE);
     expect(frontageFor([])).toBe(DEFAULT_FRONTAGE);
   });
 
@@ -227,37 +232,38 @@ describe('the opening strike', () => {
    * a weighted mean, so the weight cancels exactly for any force whose stacks are marked the same
    * way, and the share came out at the bare rating either way.
    *
-   * Cyber Dogs carry the mark and Netrunners do not, and both sheets read 55 stealth, so the mark
-   * is the only thing that differs. `units.test.ts` holds the catalogue's shape; if that pairing
-   * is ever retuned apart this test should be re-pointed rather than deleted.
-   *
-   * `ambushShare` reads the sides as the fight left them, so the fixture has to leave both runs
-   * in the same shape or the *enemy* is what differs: a stack that broke is skipped entirely, and
-   * `watchfulness` is the enemy's own mean stealth, which is zero once the enemy is gone. Two
-   * hundred against four Sparks settles both the same way, and the defender count is asserted
-   * below rather than assumed.
+   * Since 2026-10-19 no two sheets share a stealth rating with the mark on one and not the other
+   * (the Cyberhounds lost AMBUSH), so the comparison is one fight read twice: the Ghosts' own side
+   * as the fight left it, and the same side with the mark taken off its sheet. The mark is then
+   * the only thing that differs, enemy included.
    */
   it('is worth more to a marked force than to an unmarked one of the same stealth', () => {
-    expect(findUnit('cyber_dogs')?.modifiers).toContain('ambush');
-    expect(findUnit('netrunners')?.modifiers ?? []).not.toContain('ambush');
-    expect(findUnit('cyber_dogs')?.stats.stealth).toBe(findUnit('netrunners')?.stats.stealth);
+    expect(findUnit('ghosts')?.modifiers).toContain('ambush');
+    const [fight] = run({ ghosts: 40 }, { sparks: 4 }, bareBattlefield(), 1).simulations;
+    expect(fight).toBeTruthy();
+    if (!fight) return;
+    expect(fight.attacker.stacks[0]?.brokeAt, 'a broken stack is skipped entirely').toBeNull();
+    const unmarked = {
+      ...fight.attacker,
+      stacks: fight.attacker.stacks.map((stack) => ({
+        ...stack,
+        unit: { ...stack.unit, modifiers: stack.unit.modifiers.filter((id) => id !== 'ambush') },
+      })),
+    };
 
-    const [marked] = run({ cyber_dogs: 200 }, { sparks: 4 }, bareBattlefield(), 1).simulations;
-    const [plain] = run({ netrunners: 200 }, { sparks: 4 }, bareBattlefield(), 1).simulations;
-    expect(marked && plain).toBeTruthy();
-    if (!marked || !plain) return;
-
-    const standing = (side: Simulation['defender']): number =>
-      side.stacks.reduce((total, stack) => total + stack.alive, 0);
-    expect(
-      standing(marked.defender),
-      'the two runs left different enemies standing, so the watchfulness differs too',
-    ).toBe(standing(plain.defender));
-    expect(marked.attacker.stacks[0]?.brokeAt, 'a broken stack is skipped entirely').toBeNull();
-    expect(plain.attacker.stacks[0]?.brokeAt).toBeNull();
-
-    const withMark = ambushShare(marked.attacker, marked.defender);
-    const without = ambushShare(plain.attacker, plain.defender);
+    // The enemy as it lined up (the fight killed it), seeing well enough to keep the share under
+    // the knee, so the curve does not bend the ratio (`AMBUSH_KNEE`).
+    const lined = {
+      ...fight.defender,
+      stacks: fight.defender.stacks.map((stack) => ({
+        ...stack,
+        alive: stack.started,
+        brokeAt: null,
+      })),
+    };
+    const watched = seeing(lined, 60);
+    const withMark = ambushShare(fight.attacker, watched);
+    const without = ambushShare(unmarked, watched);
     expect(without, 'an unmarked force should still get something').toBeGreaterThan(0);
     expect(withMark, 'the mark bought nothing at all').toBeGreaterThan(without);
     // ...and by the weight, not by a rounding: an unmarked body hides at `STEALTH_UNTAGGED_SHARE`.

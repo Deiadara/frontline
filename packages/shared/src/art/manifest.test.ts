@@ -263,6 +263,9 @@ const EXPECTED: readonly (readonly [key: string, file: string, seed: number])[] 
   ['plate-district-last-platform', 'plate-district-last-platform.webp', 130024],
   ['plate-district-blockhouse', 'plate-district-blockhouse.webp', 130025],
   ['plate-city-arca', 'plate-city-arca.webp', 130026],
+  // Candlemarket and Gravefields (2026-10-19), Arca's first two painted districts.
+  ['plate-district-candlemarket', 'plate-district-candlemarket.webp', 130027],
+  ['plate-district-gravefields', 'plate-district-gravefields.webp', 130028],
   ['unit-razors', 'unit-razors.webp', 145001],
   ['unit-anodics', 'unit-anodics.webp', 145002],
   ['unit-sparks', 'unit-sparks.webp', 145003],
@@ -310,6 +313,8 @@ const EXPECTED: readonly (readonly [key: string, file: string, seed: number])[] 
   // The Geppetto and his robots (2026-10-09), last so no seed above moves.
   ['unit-the-geppetto', 'unit-the-geppetto.webp', 145043],
   ['unit-ad-hoc-army', 'unit-ad-hoc-army.webp', 145044],
+  ['unit-fish', 'unit-fish.webp', 145045],
+  ['unit-cyphon', 'unit-cyphon.webp', 145046],
   ['ui-frame-panel', 'ui-frame-panel.png', 150001],
   ['ui-frame-modal', 'ui-frame-modal.png', 150002],
   ['ui-frame-hud', 'ui-frame-hud.png', 150003],
@@ -473,8 +478,10 @@ describe('ART_MANIFEST', () => {
     // 351: the seven location icons the rest of Arca needed (2026-10-07).
     // 354: the Curate, the Blood Priest and the Hierarch, Arca's Combine command (2026-10-07).
     // 355: Arca's own map, the day the city opened (2026-10-07).
-    // 357: the Geppetto and his Ad Hoc Army (2026-10-09).
-    expect(ART_MANIFEST).toHaveLength(357);
+    // 357: the Geppetto and his Ad Hoc Army (2026-10-09). 358: Fish (2026-10-17).
+    // 360: Candlemarket and Gravefields, Arca's first two painted districts (2026-10-19).
+    // 361: the Cyphon's portrait, Ashfall's Signal Source unit (2026-10-23).
+    expect(ART_MANIFEST).toHaveLength(361);
   });
 
   it.each(ART_MANIFEST.map((spec) => [spec.key, spec] as const))(
@@ -595,6 +602,10 @@ describe('ART_MANIFEST', () => {
     'plate-district-last-platform': { width: 3780, height: 1800, aspect: '21:10' },
     'plate-district-blockhouse': { width: 3780, height: 1800, aspect: '21:10' },
     'plate-city-arca': { width: 3780, height: 1800, aspect: '21:10' },
+    // Candlemarket and Gravefields, delivered together on 2026-10-19 and measured at the full
+    // 3780x1800: seven signs and a gate stand on the first, six and a gate on the second.
+    'plate-district-candlemarket': { width: 3780, height: 1800, aspect: '21:10' },
+    'plate-district-gravefields': { width: 3780, height: 1800, aspect: '21:10' },
   };
 
   it('matches the ART-BIBLE §6 resolution and aspect table per class', () => {

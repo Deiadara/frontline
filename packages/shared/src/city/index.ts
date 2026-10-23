@@ -13,4 +13,8 @@ export * from './ground-labels.js';
 export * from './combine.js';
 export * from './gates.js';
 export * from './arca.js';
+export * from './choice-lock.js';
 export * from './level-tags.js';
+export * from './ironsides-ground.js';
+export * from './seat-boost.js';
+export * from './signal-sources.js';

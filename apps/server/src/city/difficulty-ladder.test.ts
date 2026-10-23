@@ -31,7 +31,7 @@
  * | ----------------- | ------------------ | ----------------------------- | ------ |
  * | Neon Docks        | Combine, 1         | `neon-docks-cranegate`        | 10     |
  * | Coldwater Halt    | looters, 1         | `coldwater-halt-signal`       | 14     |
- * | Steelbelt         | Combine, 2         | `steelbelt-bonefield`         | 20     |
+ * | Steelbelt         | Combine, 2         | `steelbelt-junkyard`         | 20     |
  * | Ironmouth         | looters, 2         | `ironmouth-arches`            | 20     |
  * | Glasshouse Fields | Combine, 3         | `glasshouse-fields-berm`      | 24     |
  * | Marshalling Yards | looters, 3         | `marshalling-yards-signalbox` | 34     |
@@ -40,7 +40,7 @@
  * | Undergrid         | looters, 5         | `undergrid-lair`              | 68     |
  * | Telemetry Hill    | Combine, 6         | `telemetry-hill-array`        | 114    |
  * | Annexes           | Combine, 6         | `annexes-scaffold`            | 114    |
- * | Viaduct           | Combine, 7         | `viaduct-archnineteen`        | 228    |
+ * | Viaduct           | Combine, 7         | `viaduct-workshop`            | 228    |
  * | Blacksite         | Combine, 8         | `blacksite-pile`              | 272    |
  * | Last Platform     | Combine, 9         | `last-platform-armoury`       | 272    |
  * | Blockhouse        | Combine, 10        | `blockhouse-chapel`           | 384    |
@@ -148,7 +148,7 @@ afterAll(() => {
   db.close();
 });
 
-const baseDefense = (location: Location) => location.baseDefense;
+const weight = (location: Location) => location.weight;
 
 /** The hardest plot the district's own garrison stands on, leaving out a leader's. */
 function hardestPlot(district: District): Location | undefined {
@@ -158,7 +158,7 @@ function hardestPlot(district: District): Location | undefined {
         startingControl(location, district).holder.kind !== 'unoccupied' &&
         !combineLeaderAt(location.id),
     )
-    .sort((a, b) => baseDefense(b) - baseDefense(a) || a.id.localeCompare(b.id))[0];
+    .sort((a, b) => weight(b) - weight(a) || a.id.localeCompare(b.id))[0];
 }
 
 /** One real fight on a freshly garrisoned plot: whether `razors` took it. */

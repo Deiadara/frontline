@@ -1,7 +1,7 @@
 import {
   BUILD_BOOST_MS,
-  BUILD_BOOST_PERCENT,
   boostedQueue,
+  burnPercent,
   buildBoostActive,
   buildBoostOilCost,
   canAfford,
@@ -23,6 +23,19 @@ export function buildBoostOilFor(repos: Repositories, base: Base, now: Date = ne
     base.buildings,
     standingEffectsFor(repos, base, now).buildBoostOilPercent,
   );
+}
+
+/**
+ * What one burn takes off this crew's build queue: 25%, or 30% with Furnace Row Pumps at level 5
+ * (2026-10-17). The figure the purchase re-times with, `/me` hands the dialog and the notice
+ * prints, so the three cannot disagree.
+ */
+export function buildBoostPercentFor(
+  repos: Repositories,
+  base: Base,
+  now: Date = new Date(),
+): number {
+  return burnPercent(standingEffectsFor(repos, base, now).buildBoostExtraPercent);
 }
 
 /**
@@ -63,7 +76,8 @@ export function buyBuildBoost(
     resources: spendResources(base.resources, price),
     // Re-timed once, here. Every later read of the queue sees ordinary frozen durations, so
     // nothing else in the game has to learn that a burn exists.
-    buildQueue: boostedQueue(base.buildQueue, now, BUILD_BOOST_PERCENT),
+    // Deeper for a crew holding Furnace Row Pumps at level 5 (`buildBoostExtraPercent`).
+    buildQueue: boostedQueue(base.buildQueue, now, buildBoostPercentFor(repos, base, now)),
     economy: {
       ...base.economy,
       buildBoostUntil: new Date(now.getTime() + BUILD_BOOST_MS).toISOString(),

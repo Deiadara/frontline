@@ -37,7 +37,7 @@ function projectMember(
   rank: FactionMember['rank'],
   joinedAt: string,
   infamyEarned: number,
-): Omit<FactionMember, 'card' | 'cardMark' | 'onboardingUntil'> | null {
+): Omit<FactionMember, 'card' | 'cardMark' | 'onboardingUntil' | 'cardBoost'> | null {
   const user = repos.users.findById(userId);
   const base = repos.bases.findByOwnerId(userId);
   // A member with no district cannot happen in play (an Overseer is chosen before anything else),
@@ -80,6 +80,7 @@ export function membersOf(repos: Repositories, factionId: string): FactionMember
         card: held.card,
         cardMark: held.mark,
         onboardingUntil: held.onboardingUntil,
+        ...(held.boost && { cardBoost: held.boost }),
       },
     ];
   });

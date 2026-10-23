@@ -487,7 +487,9 @@ function BrokerPanel({ market }: { market: MarketResponse }) {
     market.marketDiscountPercent,
     market.traderPoints ?? null,
     give,
-    market.supplyCutPercent ?? 0,
+    // The run's cut on the goods side, the Fieldgate Market's supplies included (2026-10-17).
+    (market.supplyCutPercent ?? 0) +
+      (market.supplyCutByResource?.[give === 'caps' ? want : give] ?? 0),
   );
   const quote = barterQuote(give, want, amount, rate);
   // The shelf the server measures the trade against, which the supply board already carries per

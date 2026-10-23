@@ -1,8 +1,10 @@
 import type { TerritoryEffects } from '../city/locations.js';
-import { doorLevelOf, doorPerks, doorUnit } from './doors.js';
+import { doorLevelOf, doorPerksFor, doorUnit } from './doors.js';
 import {
   findUnit,
   isCombatUnit,
+  modifierTagKey,
+  TAGS_WITH_LEVEL_II,
   type Army,
   type UnitRuleId,
   type UnitSpec,
@@ -26,7 +28,9 @@ import {
  * context has. Every real caller passes a `CrewEffects`, which satisfies it.
  */
 export type LineRules = Pick<TerritoryEffects, 'carriersFight' | 'unitMarks'> &
-  Partial<Pick<TerritoryEffects, 'unitModifiers' | 'doorLevels'>>;
+  Partial<
+    Pick<TerritoryEffects, 'unitModifiers' | 'doorLevels' | 'doorDoubleLevels' | 'tagSources'>
+  >;
 
 /** Nothing granted and nobody promoted: what a fight with no holdings behind it reads. */
 export const bareLineRules = (): LineRules => ({ carriersFight: false, unitMarks: {} });
@@ -63,7 +67,11 @@ export function standsInLine(unit: UnitSpec, rules: LineRules): boolean {
 export function fieldedUnit(unit: UnitSpec, rules: LineRules): UnitSpec {
   return doorUnit(
     markedUnit(unit, rules),
-    doorPerks(unit.id, doorLevelOf(rules.doorLevels, unit.id)),
+    doorPerksFor(
+      unit.id,
+      doorLevelOf(rules.doorLevels, unit.id),
+      doorLevelOf(rules.doorDoubleLevels, unit.id),
+    ),
   );
 }
 
@@ -74,13 +82,29 @@ export function markedUnit(unit: UnitSpec, rules: LineRules): UnitSpec {
     (one) => !unit.modifiers.includes(one.modifier),
   );
   if (granted.length === 0 && handed.length === 0) return unit;
+  // A tag two held locations grant is held at level II (maintainer, 2026-10-17).
+  const sources = rules.tagSources?.[unit.id] ?? {};
+  // Only the tags the maintainer has opened at II (`TAGS_WITH_LEVEL_II`, 2026-10-17).
+  const twice = (key: string): boolean => TAGS_WITH_LEVEL_II.has(key) && (sources[key] ?? 0) >= 2;
   const marks = Object.fromEntries(granted.map((mark: UnitRuleId) => [mark, true]));
-  if (handed.length === 0) return { ...unit, ...marks };
+  const doubled = granted.filter((mark) => twice(mark));
+  const levels =
+    doubled.length > 0
+      ? { ruleLevels: { ...unit.ruleLevels, ...Object.fromEntries(doubled.map((m) => [m, 2])) } }
+      : {};
+  if (handed.length === 0) return { ...unit, ...marks, ...levels };
   const golden = handed.filter((one) => one.golden === true).map((one) => one.modifier);
   return {
     ...unit,
     ...marks,
-    modifiers: [...unit.modifiers, ...handed.map((one) => one.modifier)],
+    ...levels,
+    // A modifier held twice is counted twice: its percentage doubles (`units/tag-levels.ts`).
+    modifiers: [
+      ...unit.modifiers,
+      ...handed.flatMap((one) =>
+        twice(modifierTagKey(one.modifier)) ? [one.modifier, one.modifier] : [one.modifier],
+      ),
+    ],
     ...(golden.length > 0 ? { goldenModifiers: [...(unit.goldenModifiers ?? []), ...golden] } : {}),
   };
 }

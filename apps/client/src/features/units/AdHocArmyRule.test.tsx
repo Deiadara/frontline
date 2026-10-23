@@ -32,7 +32,9 @@ describe('the AD HOC ARMY hover', () => {
     // Level 4: 200 + 300 vitality and 50 + 60 damage on the base sheet.
     expect(robot.textContent).toContain('500');
     expect(robot.textContent).toContain('110');
-    expect(robot.textContent).toContain('The Geppetto');
+    // The tier alone under the name (2026-10-17): where a unit comes from left that line.
+    expect(robot.textContent).toContain('Wonders of Engineering');
+    expect(robot.textContent).not.toContain('The Geppetto');
     // The robot's rule as a line of its own: TAUNT, and what it does (2026-10-13).
     expect(card.textContent).toMatch(/Taunt:\s*Draws the enemy/);
     const words = within(card).getByText('Starts the fight with a robot beside him.');

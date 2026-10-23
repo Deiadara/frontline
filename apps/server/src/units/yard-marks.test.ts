@@ -55,7 +55,10 @@ describe('the Marshalling Yards on the cards', () => {
     const golden = units.units.flatMap((unit) =>
       unit.modifiers.filter((one) => one.golden === true).map((one) => `${unit.id}:${one.label}`),
     );
-    expect(golden).toEqual(['breakers:Breaching']);
+    // The Breakers' Breaching is the yards' own; the rest are the sheets' signatures elsewhere
+    // (TERROR on the Abomination, AMBUSH on its three carriers, 2026-10-19).
+    expect(golden.filter((one) => one.startsWith('breakers:'))).toEqual(['breakers:Breaching']);
+    expect(golden.filter((one) => one.endsWith(':Breaching'))).toEqual(['breakers:Breaching']);
   });
 
   it('puts SAFE DISTANCE and DRUNK on the cards at level 5, and not before', async () => {

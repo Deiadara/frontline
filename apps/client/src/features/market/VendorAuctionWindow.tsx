@@ -9,7 +9,8 @@ import {
 import { Button } from '../../components/ui/Button';
 import { Icon } from '../../components/ui/Icon';
 import { Modal } from '../../components/ui/Modal';
-import { useMe, usePlaceVendorBid } from '../../lib/queries';
+import { PressError } from '../../components/ui/PressError';
+import { useBuyRunnerLotNow, useMe, usePlaceVendorBid } from '../../lib/queries';
 import { RarityTag } from '../../lib/rarity';
 import { ItemGlyph } from '../inventory/ItemGlyph';
 import { LotBidPanel, LotClock, LotHistory, LotStanding } from './LotParts';
@@ -113,6 +114,9 @@ export function VendorAuctionWindow({
             now={now}
             atLotCap={atLotCap}
           />
+          {offer.buyNow && (
+            <BuyNowPanel lineId={auction.lineId} name={name} buyNow={offer.buyNow} />
+          )}
           <LotHistory auction={auction} zone={zone} />
         </div>
       </div>
@@ -199,5 +203,47 @@ function BarrowBidPanel({
       payFor={(amount) => discountedCaps(amount, discountPercent)}
       onPlace={(amount) => bid.mutate({ lineId: auction.lineId, amount })}
     />
+  );
+}
+
+/**
+ * The Tideline Market's buy-now (Ashfall rework, 2026-10-17), for a crew holding the market.
+ *
+ * Once a game day: the lot at its opening price, there and then, and off the auction. The price is
+ * the server's quote (the reserve, less the crew's market ground), and a press it would refuse,
+ * the day's buy spent or the caps short, is greyed with its reason on hover. What slips past, a
+ * race with another tab, comes back as a pop-up beside the button.
+ */
+function BuyNowPanel({
+  lineId,
+  name,
+  buyNow,
+}: {
+  lineId: string;
+  name: string;
+  buyNow: NonNullable<VendorOffer['buyNow']>;
+}) {
+  const buy = useBuyRunnerLotNow();
+  const price = buyNow.price.toLocaleString('en-US');
+  return (
+    <div
+      className="flex flex-col gap-2 rounded-sm border border-surface-700 bg-surface-950/60 p-2.5"
+      data-testid="buy-now"
+    >
+      <p className="font-body text-[12px] leading-relaxed text-ink-300">
+        The Tideline Market: once a day, take {name} now at the opening price. Every bid on it goes
+        back to its bidder.
+      </p>
+      <Button
+        size="sm"
+        refusal={buyNow.refusal}
+        disabled={buy.isPending}
+        onClick={() => buy.mutate({ lineId })}
+        data-testid="buy-now-button"
+      >
+        Buy now at {price}
+      </Button>
+      {buy.error && <PressError onDismiss={buy.reset}>{buy.error.message}</PressError>}
+    </div>
   );
 }

@@ -43,15 +43,16 @@ describe('a level tag on the unit card', () => {
     expect(marks.querySelector('[data-locked]')).toBeNull();
   });
 
-  it('greys the second rung of AD HOC ARMY until the ring is at 5', () => {
+  // One chip, upgraded in place (maintainer, 2026-10-17): never a greyed II beside it.
+  it('draws AD HOC ARMY as one chip that reads II at a level-5 ring, with nothing greyed', () => {
     const geppetto = findUnit('the_geppetto')!;
     const { unmount } = draw(
       <UnitCard unit={catalogueOption(geppetto)} garrisoned={0} abroad={0} />,
     );
-    const locked = within(screen.getByTestId('marks-the_geppetto'))
-      .getByText('Ad Hoc Army II')
-      .closest('[data-locked]');
-    expect(locked).not.toBeNull();
+    const band = () => screen.getByTestId('marks-the_geppetto');
+    expect(within(band()).getAllByText(/^Ad Hoc Army/)).toHaveLength(1);
+    expect(within(band()).queryByText('Ad Hoc Army II')).toBeNull();
+    expect(band().querySelector('[data-locked]')).toBeNull();
     unmount();
     const fifth = catalogueOption(geppetto);
     draw(
@@ -66,7 +67,9 @@ describe('a level tag on the unit card', () => {
         abroad={0}
       />,
     );
-    expect(screen.getByTestId('marks-the_geppetto').querySelector('[data-locked]')).toBeNull();
+    expect(within(band()).getAllByText(/^Ad Hoc Army/)).toHaveLength(1);
+    expect(within(band()).getByText('Ad Hoc Army II')).toBeInTheDocument();
+    expect(band().querySelector('[data-locked]')).toBeNull();
   });
 });
 
@@ -85,7 +88,7 @@ describe("a door's rule on the unit card", () => {
       expect(chip?.getAttribute('data-locked'), label).toBe('yes');
     }
     fireEvent.mouseEnter(within(marks).getByText('Papercut'));
-    expect(screen.getByText(/Hold The Crimson Stage at level 5/)).toBeTruthy();
+    expect(screen.getByText(/Hold Crimson Stage at level 5/)).toBeTruthy();
   });
 
   it('draws them as ordinary rules once the roster carries them', () => {

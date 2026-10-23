@@ -33,6 +33,7 @@ export function LampsSwitch({
     waitMs > 0 ? `Changed recently, ${formatRemaining(waitMs)} before they change again` : null;
   const where = lamps.wholeCity ? 'every location in the city' : 'every location in the district';
   const tiers = `${lamps.tiers} tier${lamps.tiers === 1 ? '' : 's'}`;
+  const tier = ['I', 'II', 'III', 'IV'][lamps.tiers - 1] ?? 'IV';
   return (
     <div
       className="flex flex-wrap items-center gap-3 rounded-sm border border-brass-500/30 bg-brass-300/5 p-2.5"
@@ -42,9 +43,10 @@ export function LampsSwitch({
         {lamps.lit ? 'The lamps are lit' : 'The lamps are out'}
       </span>
       <p className={cn(NOTE, 'min-w-0 flex-1')}>
+        {/* Out means "at least" since 2026-10-19: a label already heavier keeps its tier. */}
         {lamps.lit
-          ? `Dark and Foggy are ${tiers} lighter on ${where}. Put them out and they are ${tiers} heavier.`
-          : `Dark and Foggy are ${tiers} heavier on ${where}. Light them and they are ${tiers} lighter.`}
+          ? `Dark and Foggy are ${tiers} lighter on ${where}. Put them out and ${where} is at least Dark ${tier} and Foggy ${tier}.`
+          : `At least Dark ${tier} and Foggy ${tier} on ${where}. Light them and Dark and Foggy are ${tiers} lighter.`}
       </p>
       <Button
         size="sm"

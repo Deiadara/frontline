@@ -16,6 +16,7 @@ import {
   damageTypeMultiplier,
   engagementEdge,
   engagementMultiplier,
+  targetBonusPercent,
   EVASION_PER_MISS,
   EVASION_VS_REACH,
   exchange,
@@ -533,11 +534,38 @@ describe('GUARD makes a unit harder to kill and harder to be hit by, when it hol
   });
 
   it('leaves an attack modifier on attack', () => {
-    // Demolishers carry `armor_piercing` alone: a context bonus that never touches hit points.
-    const unit = findUnit('demolishers')!;
+    // Razors carry URBAN alone: a context bonus that never touches hit points. (The Demolishers'
+    // Armour Piercing was this test's subject until it left the game, 2026-10-19.)
+    const unit = findUnit('razors')!;
     expect(unit.modifiers).not.toContain('guard');
-    const bonus = contextBonusPercent(unit, ['vs_armor']);
+    const bonus = contextBonusPercent(unit, ['urban']);
     expect(bonus.percent).toBeGreaterThan(0);
     expect(bonus.toughness).toBe(0);
+  });
+});
+
+// SQUASH (the Junkyard at level 5, 2026-10-19): double damage on anything with speed under 40.
+describe('SQUASH', () => {
+  const target = (speed: number) =>
+    effectiveStats(
+      { ...findUnit('razors')!, stats: { ...findUnit('razors')!.stats, speed } },
+      bareBattlefield(),
+      { defending: true, outnumbered: 0 },
+      noTerritoryEffects(),
+    );
+
+  it('doubles the damage on a target under 40 speed, and nothing at 40 or over', () => {
+    expect(UNIT_MODIFIERS.squash.percent).toBe(100);
+    expect(targetBonusPercent(['squash'], target(39), 100)).toBe(100);
+    expect(targetBonusPercent(['squash'], target(40), 100)).toBe(0);
+    expect(targetBonusPercent([], target(10), 100)).toBe(0);
+  });
+
+  it('is gone from every sheet as Armour Piercing is gone from the game', () => {
+    expect(Object.keys(UNIT_MODIFIERS)).not.toContain('armor_piercing');
+    for (const unit of UNIT_CATALOG) expect(unit.modifiers, unit.id).not.toContain('squash');
+    for (const id of ['demolishers', 'juggernauts', 'the_colossus', 'sluggers']) {
+      expect(findUnit(id)!.stats.penetration, id).toBe(45);
+    }
   });
 });

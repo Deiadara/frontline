@@ -81,6 +81,8 @@ export const FEAT_MEASURES = [
   'rail_stations_held',
   // Arca (opened 2026-10-07): the tombs, which are the city's one trait as the line is Terminus's.
   'mausoleums_held',
+  // Ashfall's Signal Sources (batch A12, 2026-10-23), the city's trait as the tombs are Arca's.
+  'signal_sources_held',
   // P8-C (2026-10-02): the best-worked holding this crew stands on.
   'location_level_held',
   'faction_infamy',
@@ -113,9 +115,19 @@ export const FEAT_MEASURES = [
   'battles_won_abroad',
   'rail_journeys',
   'lamps_thrown',
+  // The Undergrid Substation's power, switched (Ashfall rework, 2026-10-19).
+  'power_thrown',
+  // Jobs the Annexe Uplink found, won (Ashfall rework, 2026-10-19).
+  'uplink_jobs_won',
+  // A win the Abomination died in and rose from (UNDEAD, Ashfall rework, 2026-10-19).
+  'battles_won_undead',
   'robots_made',
   'drill_bonus_points',
   'reactor_choices',
+  // The Shift Canteen's Rabble, named (Ashfall rework, 2026-10-17).
+  'canteen_choices',
+  // The Statue's tier, named (Ashfall rework, 2026-10-18).
+  'tier_choices',
   'components_broken_down',
   'components_delivered',
   'pages_delivered',
@@ -158,6 +170,8 @@ export const FEAT_MEASURES = [
   'infamy_earned',
   'market_sales',
   'market_buys',
+  // The Tideline Market's daily buy at the Runner (Ashfall rework, 2026-10-17).
+  'runner_buy_nows',
   'contraband_taken',
   'spy_reports',
   'spy_jobs_returned',
@@ -280,6 +294,12 @@ export const FEAT_MEASURE_SPECS: Readonly<Record<FeatMeasure, FeatMeasureSpec>> 
    * thirty vitality on each of them and lets the crew keep fifty more.
    */
   mausoleums_held: { source: 'crew', scoped: false, unit: 'tombs' },
+  /**
+   * Ashfall's Signal Sources held right now (`SIGNAL_SOURCE_IDS`, batch A12): one in each of the
+   * eight contested districts. One opens the Cyphon, and every one lets a crew keep fifty more and
+   * gives each of them five more evasion.
+   */
+  signal_sources_held: { source: 'crew', scoped: false, unit: 'sources' },
   /** The highest level among the locations this crew holds right now. */
   location_level_held: { source: 'crew', scoped: false, unit: 'levels' },
   faction_infamy: { source: 'crew', scoped: false, unit: 'infamy' },
@@ -354,17 +374,22 @@ export const FEAT_MEASURE_SPECS: Readonly<Record<FeatMeasure, FeatMeasureSpec>> 
    * maintainer 2026-10-09). Six hours apart at the fastest, so a ladder on it is a habit.
    */
   lamps_thrown: { source: 'tally', scoped: false, unit: 'changes' },
+  power_thrown: { source: 'tally', scoped: false, unit: 'changes' },
+  uplink_jobs_won: { source: 'tally', scoped: false, unit: 'jobs' },
+  battles_won_undead: { source: 'tally', scoped: false, unit: 'battles' },
   /** Robots the crew's Geppetto made in its fights, declared or on a job (AD HOC ARMY, 2026-10-09). */
   robots_made: { source: 'tally', scoped: false, unit: 'units' },
   /** Extra attribute points the Technicians' Bunkroom paid off finished drills (2026-10-09). */
   drill_bonus_points: { source: 'tally', scoped: false, unit: 'points' },
   /** Unit types named RADIOACTIVE at a Reactor Shed the crew holds (2026-10-14). */
   reactor_choices: { source: 'tally', scoped: false, unit: 'changes' },
+  canteen_choices: { source: 'tally', scoped: false, unit: 'changes' },
+  tier_choices: { source: 'tally', scoped: false, unit: 'changes' },
   /** Components broken down at the Scrapyard into HQ metal and scrap (2026-10-09). */
   components_broken_down: { source: 'tally', scoped: false, unit: 'components' },
   /**
-   * Components the ground handed over at the day's turn: the Chop Shop's and the Wagon
-   * Breakers' (`city/daily.ts`, 2026-10-09).
+   * Components the ground handed over at the day's turn: the Chop Shop's, the Wagon Breakers'
+   * (`city/daily.ts`, 2026-10-09) and the Breaker's Yard's (2026-10-17).
    */
   components_delivered: { source: 'tally', scoped: false, unit: 'components' },
   /** Blueprint pages the ground handed over at the day's turn: the Scriptorium's and the Office's. */
@@ -488,6 +513,8 @@ export const FEAT_MEASURE_SPECS: Readonly<Record<FeatMeasure, FeatMeasureSpec>> 
   infamy_earned: { source: 'tally', scoped: false, unit: 'infamy' },
   market_sales: { source: 'tally', scoped: false, unit: 'deals' },
   market_buys: { source: 'tally', scoped: false, unit: 'deals' },
+  /** Lots taken off the Runner at the opening price by the Tideline Market's buy-now. */
+  runner_buy_nows: { source: 'tally', scoped: false, unit: 'buys' },
   contraband_taken: { source: 'tally', scoped: false, unit: 'takes' },
   /** A spy report that stood and named somebody: see `settleSpying`. */
   spy_reports: { source: 'tally', scoped: false, unit: 'reports' },

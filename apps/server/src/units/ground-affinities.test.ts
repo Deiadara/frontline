@@ -32,7 +32,7 @@ afterEach(async () => {
   }
 });
 
-/** Netrunners dislike an eerie room by four points a tier and are immune to nothing. */
+/** Netrunners have an Eerie disadvantage, 10 a tier like every affinity (2026-10-19), and no immunity. */
 const SUBJECT = 'netrunners';
 const LABEL = 'eerie';
 
@@ -82,32 +82,33 @@ const rowFor = (units: UnitsResponse, unitId: string, id: string) =>
  * The clause a modifier tag prints after "Counts" (bug pass, 2026-09-19).
  *
  * It is the context's, which is right for every entry whose only effect is the percentage. One
- * entry does two things: `ambush` carries a +25% in urban ground *and* drives the opening
- * exchange in `battle/engine.ts`, which fires on any ground at all, only for the attacker, and
- * in proportion to how far the side out-stealths the people it is walking into. The card printed
- * a description about that exchange with "Counts in urban ground" under it, so the one line a
- * player reads gave the wrong condition for half of what the tag does.
+ * entry is not about its context at all: `ambush` is the opening exchange in `battle/engine.ts`
+ * alone since 2026-10-19 (its +25% in urban ground went), which fires on any ground, only for the
+ * attacker, so its clause is its own.
  */
 describe('what a modifier tag says it counts in', () => {
   const tagFor = (units: UnitsResponse, unitId: string, label: string) =>
     units.units.find((unit) => unit.id === unitId)?.modifiers.find((row) => row.label === label);
 
   it('takes the context clause for an ordinary modifier', async () => {
-    expect(tagFor(await roster(), 'razors', 'Urban Bonus')?.when).toBe('in urban ground');
+    // URBAN since 2026-10-19, named after the context it reads.
+    const tag = tagFor(await roster(), 'razors', 'Urban');
+    expect(tag?.when).toBe('in urban ground');
+    expect(tag?.ground).toBe(true);
   });
 
-  it('takes the entry own clause for the one that does two things', async () => {
-    const tag = tagFor(await roster(), 'scrapers', 'Ambush');
+  it('takes the entry own clause for the one that is not about its context', async () => {
+    const tag = tagFor(await roster(), 'ghosts', 'Ambush');
     // Not the bare context clause, which would be a promise the opening exchange does not keep.
-    expect(tag?.when).not.toBe('in urban ground');
-    expect(tag?.when).toBe('in urban ground, and on any ground at all for the opening exchange');
+    expect(tag?.when).toBe('when attacking, on any ground');
+    expect(tag?.ground).toBeUndefined();
   });
 });
 
 describe('the ground chips on a unit card', () => {
   it('prints an affinity on its own as a rate, coloured by its sign', async () => {
     const row = rowFor(await roster(), SUBJECT, LABEL);
-    expect(row?.note).toBe('-4% per tier');
+    expect(row?.note).toBe('-10% per tier');
     expect(row?.good).toBe(false);
   });
 
@@ -121,7 +122,7 @@ describe('the ground chips on a unit card', () => {
   it('prints both when a sheet carries both, and lets the affinity pick the colour', async () => {
     const row = await withImmunity([LABEL], async () => rowFor(await roster(), SUBJECT, LABEL));
     // The baseline is off and the sheet's own dislike is not, so the chip has to say both.
-    expect(row?.note).toBe('Immune, -4% per tier');
+    expect(row?.note).toBe('Immune, -10% per tier');
     // ...and it is not a good place to stand. Green here was the half that did real damage.
     expect(row?.good).toBe(false);
   });
@@ -130,7 +131,7 @@ describe('the ground chips on a unit card', () => {
     const row = await withImmunity(['crammed'], async () =>
       rowFor(await roster(), SUBJECT, 'crammed'),
     );
-    expect(row?.note).toBe('Immune, +5% per tier');
+    expect(row?.note).toBe('Immune, +10% per tier');
     expect(row?.good).toBe(true);
   });
 });

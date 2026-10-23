@@ -415,6 +415,7 @@ export function BattlePage() {
           loadouts={loadouts}
           bagPercent={standing.data?.haulPercent ?? 0}
           carrierFlat={standing.data?.carrierFlat ?? 0}
+          tierLoot={standing.data?.lootPercentByTier ?? {}}
           mode={deploying.mode}
           pending={deploy.isPending}
           error={deploy.error}
@@ -696,13 +697,11 @@ function BattleDetail({
             )}
             data-testid="battle-characteristics"
           />
-          {/* The two figures the ground is worth on its own, said in words rather than left in the
-              chips: a narrow front and an armoured one are different problems. */}
+          {/* The one figure the ground is worth on its own, said in words rather than left in the
+              chips. It used to say what armour the ground gave its holder as well, until ground
+              stopped defending anybody (2026-10-18). */}
           <p className="mt-1.5 font-body text-[12px] leading-snug text-ink-300">
-            {view.battlefield.locationName} holds {view.battlefield.frontage} across the front
-            {view.battlefield.baseDefense > 0 &&
-              `, and is worth ${view.battlefield.baseDefense} armour to whoever stands on it`}
-            .
+            {view.battlefield.locationName} holds {view.battlefield.frontage} across the front.
           </p>
         </div>
 

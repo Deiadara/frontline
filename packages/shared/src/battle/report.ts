@@ -346,6 +346,12 @@ export function narrate(simulation: Simulation, findings: readonly BattleFinding
   if (ground) log.push(ground.text);
 
   for (const record of simulation.rounds) {
+    // UNDEAD (2026-10-19): a death that did not take.
+    for (const { name, vitality } of record.rose ?? []) {
+      log.push(
+        `Round ${record.round}: ${name} fell and rose again, with ${Math.round(vitality)} vitality.`,
+      );
+    }
     const broke = [...record.attackerBroke, ...record.defenderBroke];
     if (broke.length > 0) log.push(`Round ${record.round}: ${broke.join(' and ')} broke.`);
   }

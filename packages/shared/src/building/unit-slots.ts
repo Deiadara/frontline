@@ -1,3 +1,4 @@
+import type { District } from '../city/districts.js';
 import type { TerritoryEffects } from '../city/locations.js';
 import {
   findUnit,
@@ -47,16 +48,37 @@ import type { Building } from './state.js';
  * district being an ocean of Razors.
  */
 
-/** Unit slots every held location adds, whatever it is. Ground you hold is ground people live on. */
-export const UNIT_SLOTS_PER_LOCATION = 20;
+/**
+ * Beds a held location adds for each point of its district's difficulty (maintainer, 2026-10-23).
+ *
+ * It was a flat 20 wherever you stood, which said that a shack on the Docks houses as many people
+ * as a block inside the Combine's own compound. Hard ground is bigger ground: the Nave at
+ * difficulty 10 is worth 100 beds a location and Candlemarket at 1 is worth 10, so the ladder a
+ * crew climbs through a city pays for itself in room as well as in what each place produces.
+ *
+ * Not scaled by the location's level, for the same reason the flat 20 was not: what houses people
+ * is the block, not how well the press in it runs.
+ */
+export const UNIT_SLOTS_PER_DIFFICULTY = 10;
 
 /**
- * §A4: beds each *upgrade* adds, on top of the flat {@link UNIT_SLOTS_PER_LOCATION}.
+ * What holding one location is worth in beds, before anything it pays as a bonus.
+ *
+ * A district with no difficulty is a residential plot, which holds no locations at all
+ * (`districts.ts`), so the zero is unreachable rather than a silent default.
+ */
+export function unitSlotsForHolding(district: Pick<District, 'kind'> & { difficulty?: number }) {
+  return district.kind === 'contested' ? UNIT_SLOTS_PER_DIFFICULTY * (district.difficulty ?? 0) : 0;
+}
+
+/**
+ * §A4: beds each *upgrade* adds, on top of what {@link unitSlotsForHolding} pays.
  *
  * Three separate terms, and they are separate because they answer separate questions.
  *
- *   1. {@link UNIT_SLOTS_PER_LOCATION}, flat 20, for holding the block at all. Not scaled by
- *      level, deliberately: what houses people is the block, not how well the press in it runs.
+ *   1. {@link unitSlotsForHolding}, ten a point of the district's difficulty, for holding the
+ *      block at all. Not scaled by level, deliberately: what houses people is the block, not how
+ *      well the press in it runs.
  *   2. This, 7 a level above the first, because a place that has been worked up is a place more
  *      people can live and work. Charged per level rather than per location, so it is the ladder
  *      that pays it and holding forty fresh locations does not. Seven, from three, when the
@@ -77,7 +99,7 @@ export const UNIT_SLOTS_PER_LOCATION_LEVEL = 7;
  * What the district can house: the structures, plus the ground.
  *
  * `unitSlotCapacity` is the Quarters; `effects.unitSlotBonus` is what the map adds, which is
- * `UNIT_SLOTS_PER_LOCATION` for every location held plus whatever the handful of locations that
+ * `unitSlotsForHolding` for every location held plus whatever the handful of locations that
  * house people explicitly give on top.
  */
 export function districtUnitSlotCapacity(

@@ -73,12 +73,19 @@ function read(
   spy: Parameters<typeof spyScore>[0],
   counter: CounterStrength,
   army: Record<string, number>,
+  fielded: (unitId: string) => number = stealthOf,
 ) {
   const budget = spyScore(spy) - counterScore(counter);
-  return expose({ forces: [{ army, stealthOf }], visible, budget });
+  return expose({ forces: [{ army, stealthOf: fielded }], visible, budget });
 }
 
-const LOOTER_CAMP: CounterStrength = { kind: 'looters', districtDifficulty: 2, baseDefense: 30 };
+/**
+ * Ghosts as a crew holding the Umbral Hideout at level 3 fields them: 85, what their bare sheet
+ * read until batch A9 (2026-10-19) took it to 75 and gave the rest to the Hideout.
+ */
+const withHideout = (unitId: string): number => stealthOf(unitId) + (unitId === 'ghosts' ? 10 : 0);
+
+const LOOTER_CAMP: CounterStrength = { kind: 'looters', districtDifficulty: 2 };
 const EARLY_RIVAL: CounterStrength = {
   kind: 'crew',
   whispersChairPoints: 45,
@@ -198,10 +205,12 @@ describe('the report', () => {
 describe('the anchors', () => {
   const early = (tier: SpyTier) => ({ chairPoints: 25, intelPercent: 4, tier });
 
-  it('early, cheapest tier, bad chair: about a third of a looter camp', () => {
+  it('early, cheapest tier, bad chair: a third to a half of a looter camp', () => {
+    // The band was 0.2 to 0.42 while the camp fixture carried a `baseDefense` of 30, ten times
+    // any real location; the ground left the counter on 2026-10-18 and the real-scale read is 0.45.
     const out = read(early('loose_ears'), LOOTER_CAMP, CAMP);
     expect(out.accuracy, `read ${out.accuracy}`).toBeGreaterThanOrEqual(0.2);
-    expect(out.accuracy, `read ${out.accuracy}`).toBeLessThanOrEqual(0.42);
+    expect(out.accuracy, `read ${out.accuracy}`).toBeLessThanOrEqual(0.5);
   });
 
   it('early, cheapest tier: nothing against real counter-intelligence', () => {
@@ -258,6 +267,8 @@ describe('the anchors', () => {
       { chairPoints: 85, intelPercent: 10, tier: 'network_compromise' },
       GOOD_RIVAL,
       QUIET_LINE,
+      // Good stealth is a crew that holds the Hideout. Bare Ghosts at 75 are read whole.
+      withHideout,
     );
     expect(out.accuracy, `read ${out.accuracy}`).toBeGreaterThanOrEqual(0.93);
     expect(out.accuracy, `read ${out.accuracy}`).toBeLessThan(1);
@@ -300,16 +311,8 @@ describe('the anchors', () => {
     // a shallow Combine district whole, and a test of "harder" needs a read that is not full.
     const chosen = { chairPoints: 60, intelPercent: 8, tier: 'paid_whisper' as const };
     const camp = read(chosen, LOOTER_CAMP, MID_LINE).accuracy;
-    const shallow = read(
-      chosen,
-      { kind: 'government', districtDifficulty: 2, baseDefense: 30 },
-      MID_LINE,
-    ).accuracy;
-    const deep = read(
-      chosen,
-      { kind: 'government', districtDifficulty: 9, baseDefense: 60 },
-      MID_LINE,
-    ).accuracy;
+    const shallow = read(chosen, { kind: 'government', districtDifficulty: 2 }, MID_LINE).accuracy;
+    const deep = read(chosen, { kind: 'government', districtDifficulty: 9 }, MID_LINE).accuracy;
     expect(shallow).toBeLessThan(camp);
     expect(deep).toBeLessThan(shallow);
   });

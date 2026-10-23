@@ -94,6 +94,8 @@ export interface BattleFeatFacts {
    * makes the ladder worth climbing.
    */
   readonly loud: boolean;
+  /** UNDEAD (2026-10-19): times this crew's units rose again in the fight. Absent means none. */
+  readonly risen?: number;
 }
 
 /**
@@ -133,6 +135,8 @@ export function battleFeatsEarned(facts: BattleFeatFacts): FeatMeasure[] {
    * coming off, and the ladder would otherwise be a measure of how much of the map is unheld.
    */
   if (contested && facts.planted) earned.push('battles_won_planted');
+  // UNDEAD: a win something of this crew's died in and came back from (2026-10-19).
+  if (contested && (facts.risen ?? 0) > 0) earned.push('battles_won_undead');
   /*
    * §A5: a win fought on ground this crew made unbearable.
    *

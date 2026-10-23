@@ -299,16 +299,12 @@ export function breakOut(input: BreakoutInput, _next: () => number): Breakout {
   }
 
   /*
-   * The ring stands *outside* the works, so it does not get to stand behind them.
-   *
-   * `defending: true` reads `battlefield.baseDefense` as armour (`battle/effects.ts`), and the
-   * ground's defensibility belongs to whoever is standing behind it. When the attacker won, their
-   * ring was being handed the cover of the location they had just taken, which is the defender's
-   * wall protecting the people who breached it. A breakout happens on the road out, so neither ring
-   * is behind anything: both fight on the ground's terms with the cover taken off. What a crew's own perks and held places are worth still applies,
-   * through `guards.territory`.
+   * The ring stands *outside* the works, on the road out, so both sides fight on the ground's
+   * terms: its contexts, labels and frontage. The ground itself is worth no armour to anybody
+   * since 2026-10-18, so there is no cover to take off here any more. What a crew's own perks and
+   * held places are worth still applies, through `guards.territory`.
    */
-  const ground = input.battlefield ? { ...input.battlefield, baseDefense: 0 } : undefined;
+  const ground = input.battlefield;
 
   // The runners attack, because they are the ones who need to be somewhere else, and the ring
   // defends, because it chose this ground before the first fight started.

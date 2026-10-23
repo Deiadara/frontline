@@ -1514,7 +1514,7 @@ the market audible one arch away. Three figures under an awning, out of the rain
 
 ---
 
-## 3. Map plates and parallax planes: 19 assets
+## 3. Map plates and parallax planes: 21 assets
 
 **Class framing:**
 
@@ -1552,6 +1552,8 @@ and the readable action sits on top of it.
 | `plate-district-last-platform`     | `130024` | opaque                  |
 | `plate-district-blockhouse`        | `130025` | opaque                  |
 | `plate-city-arca`                  | `130026` | opaque                  |
+| `plate-district-candlemarket`      | `130027` | opaque                  |
+| `plate-district-gravefields`       | `130028` | opaque                  |
 
 ### 3.1 `plate-city`: the map base plate (plane 2)
 
@@ -1937,6 +1939,40 @@ twelve distinguishable quarters across the frame, separated by the walls, the ca
 viaduct, with quiet clearings for tags to stand in.
 ```
 
+### 3.27 `plate-district-candlemarket`: Candlemarket, walked into (§A4)
+
+```
+SUBJECT: Candlemarket from above and slightly forward, the same camera as the other contested
+plates and **no sky**: a night street market in the shadow of a cathedral, strings of bulbs over
+everything, white stone gone grey under candle smoke. Seven places a player can stand, each
+recognisable at a glance: a bell tower with the bell sold and a lit timber cabin built in its place
+at top left, a bronze saint on a plinth draped in crimson in the middle of the square with candles
+heaped at its foot, rows of canvas-roofed market stalls crowded with candles to its left, a lane of
+lean-tos, washing lines and sleeping pilgrims to its right, a tallow works of iron vats, pipes and a
+smoking chimney at the right edge, a domed white guild tomb with statues at its door and a lamp lit
+inside at top right, a loft with a radio mast above the stalls at top centre, and a stone gate with
+an arch and a lantern closing the bottom of the frame. Warm candlelight on wet paving against cold
+grey stone and the cathedral's lit windows above; emissives small and at head height. Painted
+signage is part of the street; nothing that reads as a label for a game object.
+```
+
+### 3.28 `plate-district-gravefields`: Gravefields, walked into (§A4)
+
+```
+SUBJECT: Gravefields from above and slightly forward, the same camera as the other contested plates
+and **no sky**: a terraced cemetery outside the city walls, white stone gone grey, a red lamp on
+every tomb and a viaduct of lit arches across the top. Six places a player can stand, each
+recognisable at a glance: a great domed mausoleum with statues on its steps and a shrine lit inside
+at top centre, a market of canvas stalls selling bones and salvage on the terrace below it to the
+left, a long timber-roofed hall with its ground floor lit and people drinking at tables at centre
+right, terraces of family tombs with red lamps climbing the right half of the frame, a
+stonecutter's yard with a crane and a workshop at the lower right, grave-goods counters under lamps
+along the bottom terrace, and an arched iron gate flanked by hooded stone mourners with a hearse
+cart beside it at the lower left. Lamplight and red votive glow on wet stone against cold fog;
+emissives small and at head height. Painted signage is part of the street; nothing that reads as a
+label for a game object.
+```
+
 ---
 
 ## 4. District building sprites: 12 assets
@@ -2198,7 +2234,7 @@ Ids are the kebab-cased `UnitSpec.id` in `@frontline/shared` (`road_reavers` →
 | `unit-cyber-dogs`         | Cyberhounds        | Wonders of Engineering | `145017` |
 | `unit-juggernauts`        | Juggernauts        | Heavy                  | `145018` |
 | `unit-hollow-men`         | Hollow Men         | Wonders of Engineering | `145019` |
-| `unit-the-condemned`      | The Condemned      | Rabble                 | `145020` |
+| `unit-the-condemned`      | Condemned          | Rabble                 | `145020` |
 | `unit-the-specter`        | The Specter        | Legendary              | `145021` |
 | `unit-the-abomination`    | The Abomination    | Legendary              | `145022` |
 | `unit-the-colossus`       | The Colossus       | Legendary              | `145023` |
@@ -2223,6 +2259,8 @@ Ids are the kebab-cased `UnitSpec.id` in `@frontline/shared` (`road_reavers` →
 | `unit-hierarch`           | The Hierarch       | Legendary              | `145042` |
 | `unit-the-geppetto`       | The Geppetto       | Legendary              | `145043` |
 | `unit-ad-hoc-army`        | Ad Hoc Army        | Wonders of Engineering | `145044` |
+| `unit-fish`               | Fish               | Rabble                 | `145045` |
+| `unit-cyphon`             | Cyphon             | Wonders of Engineering | `145046` |
 
 ### 7.1 `unit-razors`
 
@@ -2486,6 +2524,18 @@ SUBJECT: A frail old toymaker in a leather workshop apron and half-moon spectacl
 
 ```
 SUBJECT: A clumsy robot built from whatever was lying around: a stove for a chest, a pram's wheels, a mannequin's arm on one side and a pipe wrench on the other, a painted toy face. It stands square with its arms out as if shielding someone behind it. Dusty light in a crate yard.
+```
+
+### 7.45 `unit-fish`
+
+```
+SUBJECT: A line of dock workers in cracked oilskins over salvaged steel plate, shoulder to shoulder on an open quay at dawn, rifles levelled over a low wall of stacked crates. Grey sea light behind, cold wet sheen on the plate, nets and floats piled at their feet.
+```
+
+### 7.46 `unit-cyphon`
+
+```
+SUBJECT: A tall three-legged walking machine on a rooftop at night, no cockpit and nobody inside, a relay mast for a head and a rack of charges where a chest would be. One leg mid-step over a parapet, a thin signal light blinking at the top of the mast. Cold blue key from the sky, warm sparks from the charge rack.
 ```
 
 ## 8. Consistency protocol

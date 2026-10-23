@@ -22,9 +22,19 @@ import {
   type DamageType,
   type UnitModifierId,
 } from '../units/stats.js';
-import { ENV_LABEL_CATALOG, MAX_LABEL_TIER, type EnvLabel, type EnvLabelId } from './labels.js';
+import {
+  ENV_LABEL_CATALOG,
+  MAX_LABEL_TIER,
+  tierNumeral,
+  type EnvLabel,
+  type EnvLabelId,
+} from './labels.js';
+import { trophyXpPerType } from './arca.js';
+import { LOCATION_CHOICE_LOCK_MS } from './choice-lock.js';
 import { ITEM_RARITY_LABELS, type ItemRarity } from '../items/rarity.js';
 import { UNIT_RULES, type GrantableUnitMark, type UnitRuleId } from '../units/rules.js';
+import { modifierTagKey } from '../units/tag-levels.js';
+import { BUILD_BOOST_PERCENT } from '../building/boost.js';
 import { timeSavingPercent, musterSpeedAfterTaper } from '../time/speed.js';
 
 /**
@@ -253,7 +263,12 @@ export type HoldBonusCore =
    * `missionTravelPercentByCity` and is summed into the road's own cuts at launch, so it bends
    * with them (`travelSpeedCut`).
    */
-  | { kind: 'mission_travel'; percent: number }
+  /**
+   * `moves` also takes it off the road of a unit move between the crew's places when both ends
+   * are in that city (the Old Customs Run, 2026-10-19), into `moveTravelPercentByCity`. Battle
+   * columns never.
+   */
+  | { kind: 'mission_travel'; percent: number; moves?: true }
   /** Off every price the traders quote. */
   | { kind: 'market_discount'; percent: number }
   /**
@@ -277,7 +292,11 @@ export type HoldBonusCore =
   /** Off the oil the Generator's paid burn costs (Shaft Nine, maintainer 2026-10-09). */
   | { kind: 'boost_oil'; percent: number }
   /** Off what the supply run charges, after every other cut (the Long Bond, 2026-10-09). */
-  | { kind: 'supply_discount'; percent: number }
+  /**
+   * Off the supply run. `resource` narrows it to one material's line (the Fieldgate Market's
+   * supplies, 2026-10-17), landing in `supplyDiscountByResource` beside the general cut.
+   */
+  | { kind: 'supply_discount'; percent: number; resource?: ResourceKey }
   /** Damage and vitality on every unit of one tier (the Marshalling Yards held whole, 2026-10-09). */
   | { kind: 'tier_strength'; tier: UnitTier; percent: number }
   /**
@@ -328,11 +347,20 @@ export type HoldBonusCore =
     }
   /**
    * Lampman's Row (maintainer, 2026-10-09): a switch the holder throws between the lamps lit and
-   * the lamps out. Lit, the district's Dark and Foggy come down a tier per level; out, they go up
-   * as far. At level 5 it reaches every location in the city, four tiers. The state lives on the
+   * the lamps out. Lit, the district's Dark and Foggy come down a tier per level; out, every
+   * location there is at least Dark and Foggy at that tier, never lowered (the 2026-10-19 rule for
+   * every source that adds a label). At level 5 it reaches every location in the city, four tiers. The state lives on the
    * control row and the labels are worked out in `city/ground-labels.ts`; nothing is folded.
    */
   | { kind: 'lamps_switch' }
+  /**
+   * The Undergrid Substation (maintainer, 2026-10-19): the city's generator, a switch the holder
+   * throws ON or OFF. ON changes nothing. OFF puts Dark, and on a cold day Cold, on every location
+   * in the district at the level's tier (levels 1 to 4), or on every location in the city at IV at
+   * level 5, never lowering a tier already there. The state lives on the control row, like the
+   * lamps'; the labels are worked out in `city/ground-labels.ts`.
+   */
+  | { kind: 'power_switch' }
   /**
    * Player XP for every press at the Scrapyard that builds something: a structure card, a unit
    * card or a trap (the Spoil Heap, maintainer 2026-10-09). Paid through `awardPlayerXp`.
@@ -355,7 +383,8 @@ export type HoldBonusCore =
    */
   | { kind: 'officer_skill'; attribute: AttributeName; flat: number }
   /**
-   * §A1: beds, on top of the flat {@link UNIT_SLOTS_PER_LOCATION} every held location gives.
+   * §A1: beds, on top of what `unitSlotsForHolding` pays for the block (ten a point of the
+   * district's difficulty, 2026-10-23).
    *
    * For the handful of locations that are somewhere people actually live or eat. A camp at the
    * green belt fence houses hundreds; a Cinema houses nobody, however much they like it there.
@@ -389,9 +418,9 @@ export type HoldBonusCore =
    */
   | { kind: 'unit_mark'; unitId: string; mark: GrantableUnitMark }
   /**
-   * A modifier handed to one unit, drawn in gold where `golden` says so (Arch Nineteen's Terror for
-   * the Hollow Men at level 5, 2026-10-13). Lands in `unitModifiers`; `markedUnit` puts it on the
-   * sheet the engine and the card both read.
+   * A modifier handed to one unit, drawn in gold where `golden` says so (the Psychic Ward's Terror
+   * for the Hollow Men at level 5, batch A10). Lands in `unitModifiers`; `markedUnit` puts it on
+   * the sheet the engine and the card both read.
    */
   | { kind: 'unit_modifier'; unitId: string; modifier: UnitModifierId; golden?: true }
   /**
@@ -423,8 +452,62 @@ export type HoldBonusCore =
   /** Off every location upgrade's bill (the Records Office, 2026-10-14). */
   | { kind: 'location_upgrade_discount'; percent: number }
   /**
+   * The Tideline Market (2026-10-17): once a game day the holder may take one of the Runner's lots
+   * at its opening price, there and then, and the lot leaves the auction (`buyRunnerLotNow`). A
+   * rule rather than a quantity, the same at every level; it lands in `runnerBuyNows`.
+   */
+  | { kind: 'runner_buy_now' }
+  /**
+   * Furnace Row Pumps at level 5 (2026-10-17): points more off the build queue's clock while the
+   * Generator's paid burn runs, on top of its own `BUILD_BOOST_PERCENT`. Lands in
+   * `buildBoostExtraPercent`, which the burn, the order clock and the quote all read.
+   */
+  | { kind: 'build_boost_extra'; percent: number }
+  /**
+   * The Shift Canteen (2026-10-17): the holder names one Rabble unit type, which gets `flat` damage
+   * and `flat` vitality, locked for `LOCATION_CHOICE_LOCK_MS` once named. The Reactor Shed's picker, route
+   * and fields on the control row; the fold lists the canteen and its figure in `canteens`.
+   */
+  | { kind: 'canteen_choice'; flat: number }
+  /**
+   * The Statue of the Revolutionary (2026-10-18): the holder names one unit tier, never the
+   * Carriers, and every unit of it takes `flat` morale. The Reactor Shed's picker, route and fields
+   * on the control row (the tier in `reactorUnit`), locked for `LOCATION_CHOICE_LOCK_MS`; the fold lists
+   * the statue and its figure in `tierMoraleChoices`.
+   */
+  | { kind: 'tier_morale_choice'; flat: number }
+  /**
+   * Chrome Row held whole (2026-10-18): every feat collected pays this much more of its resources
+   * and its XP (`liftedFeatReward`). Lands in `featRewardPercent`.
+   */
+  | { kind: 'feat_reward'; percent: number }
+  /**
+   * The Undergrid held whole (2026-10-19): a plain share off every research rung's price, after the
+   * Lab's cut. Lands in `researchCostCutPercent`.
+   */
+  | { kind: 'research_cost_cut'; percent: number }
+  /** One tier's units muster with no supplies on the bill (Steelbelt held whole, 2026-10-17). */
+  | { kind: 'tier_supplies_free'; tier: UnitTier }
+  /** One tier's units carry this much more loot (Steelbelt held whole, 2026-10-17). */
+  | { kind: 'tier_loot'; tier: UnitTier; percent: number }
+  /**
+   * One resource's store ceiling, this much bigger (the Glasshouse Intake's supplies and planks,
+   * 2026-10-17). Lands in `storagePercentByResource`, read where every ceiling is.
+   */
+  | { kind: 'storage_resource'; resource: ResourceKey; percent: number }
+  /**
+   * A plain share off every unit's supplies line at the muster (Glasshouse Fields held whole,
+   * 2026-10-17), after the line's taper. Lands in `musterSuppliesCutPercent`.
+   */
+  | { kind: 'muster_supplies_cut'; percent: number }
+  /**
+   * Saint Ferrous (2026-10-18): an officer laid up in a fight is back that much sooner, a plain
+   * share off `OFFICER_INJURY_HOURS` stamped when they are hurt. Lands in `officerHealingPercent`.
+   */
+  | { kind: 'officer_healing'; percent: number }
+  /**
    * The Reactor Shed (2026-10-14): the holder names one unit type to carry RADIOACTIVE, locked for
-   * `REACTOR_LOCK_MS` once named. The choice lives on the control row; the fold lists the shed in
+   * `LOCATION_CHOICE_LOCK_MS` once named. The choice lives on the control row; the fold lists the shed in
    * `reactorSheds` and the standing fold turns its choice into a granted mark.
    */
   | { kind: 'reactor_choice' }
@@ -487,7 +570,8 @@ export type HoldBonusCore =
       flat: number;
       tier?: UnitTier;
       damageType?: DamageType;
-      rule?: 'guard';
+      /** Units carrying this modifier: GUARD, or the UNDERGROUND tag (2026-10-19). */
+      rule?: 'guard' | 'tunnel_rat';
       /** One unit by id: Box Nine's Snipers, the Mess Room's Breakers (2026-10-09). */
       unitId?: string;
     }
@@ -517,6 +601,12 @@ export type HoldBonusCore =
    * door level, which `units/catalog.ts` spells out as `doorSteps`.
    */
   | { kind: 'unit_door'; unitId: string }
+  /**
+   * A ground that doubles a unit's door (the Ascension Clinic for the Juggernauts, batch A12,
+   * 2026-10-23): twice what the unit's door pays at the same level, every rule it hands over at II.
+   * Lands in `doorDoubleLevels`, by level, read beside `doorLevels` (`doorPerksFor`).
+   */
+  | { kind: 'unit_door_double'; unitId: string }
   /** Off every drill's clock. */
   | { kind: 'training_time'; percent: number }
   /**
@@ -524,14 +614,66 @@ export type HoldBonusCore =
    * golden, and a golden job pays `rewardPercent` more.
    */
   | { kind: 'golden_jobs'; chancePercent: number; rewardPercent: number }
+  /**
+   * The Annexe Uplink (2026-10-19): each job dealt on the holder's Miscellaneous board has
+   * `SPECIAL_JOB_CHANCE_PERCENT` of being found by the Uplink, and such a job pays `percent` more
+   * resources and XP and is sure of a blueprint page the crew does not hold. Lands in
+   * `specialJobPercent` and `specialJobLevel` (the level picks the page's odds row).
+   */
+  | { kind: 'special_missions'; percent: number }
+  /**
+   * The Annexes held whole (2026-10-19): every unit whose stealth in the fight is above
+   * `STEALTH_STRENGTH_THRESHOLD` takes `percent` more damage and vitality. Lands in
+   * `stealthStrengthPercent`.
+   */
+  | { kind: 'stealth_strength'; percent: number }
+  /**
+   * The Robot Pit (batch A10, 2026-10-22): the enemy dead your Wonders of Engineering are credited
+   * with in a fight pay `percent` more infamy, on top of the ordinary figure. Lands in
+   * `wonderInfamyPercent`.
+   */
+  | { kind: 'wonder_infamy'; percent: number }
+  /**
+   * The Blacksite held whole (batch A11, 2026-10-23): `percent` more damage on every unit in a
+   * fight at a district gate where the crew attacks, as the principal or as an attacking ally.
+   * Lands in `gateAssaultPercent`.
+   */
+  | { kind: 'gate_assault'; percent: number }
+  /**
+   * The Command Uplink (batch A11, 2026-10-23): the card the holder's Overseer holds at the faction
+   * table pays `percent` more, and the whole table is paid the boosted figure. Lands in
+   * `seatCardBoostPercent`, read by the server's table deal (`factions/cards.ts`).
+   */
+  | { kind: 'seat_card_boost'; percent: number }
+  /**
+   * The Combine Armory (batch A11, 2026-10-23): flat vitality on each unit for every modification
+   * fitted to it, before the percentages. Lands in `modificationVitalityFlat`.
+   */
+  | { kind: 'modification_vitality_flat'; flat: number }
+  /**
+   * A Signal Source (batch A12, 2026-10-23), Ashfall's own trait: holding any opens the Cyphon, and
+   * each one held raises their cap by fifty and their evasion by five. Counted, like `faith`, into
+   * `signalSources`. `SIGNAL_SOURCE_IDS` lists them.
+   */
+  | { kind: 'signal_source' }
   /** Components a day, at rarities set by the level. */
   /**
    * Components a day. Their rarity is rolled off the level (`RARITY_ODDS_BY_LEVEL`, the Chop Shop),
-   * or fixed per level where `rarities` names one for each of the five (the Wagon Breakers,
-   * maintainer 2026-10-09).
+   * or off row `odds` of it where that names a row for each of the five (the Breaker's Yard, the
+   * Seized Goods Office's approach, maintainer 2026-10-17), or fixed per level where `rarities`
+   * names one for each of the five (the Wagon Breakers, maintainer 2026-10-09).
    */
-  | { kind: 'daily_component'; count: number; rarities?: readonly ItemRarity[] }
-  /** The Trophy Hall: a daily pay per unit type killed while it is held. */
+  | {
+      kind: 'daily_component';
+      count: number;
+      rarities?: readonly ItemRarity[];
+      odds?: readonly number[];
+    }
+  /**
+   * A trophy hall (the Trophy Hall, and the Courtroom since 2026-10-18): a daily pay and XP per
+   * unit type killed while it is held, by level (`TROPHY_PAY_SCALE`, `TROPHY_XP_PER_TYPE`). Each
+   * hall pays off its own wall.
+   */
   | { kind: 'trophies' }
   /** Points spies must beat to read this crew. */
   | { kind: 'spy_defence'; percent: number }
@@ -547,6 +689,12 @@ export type HoldBonusCore =
   | { kind: 'mission_caps'; percent: number }
   /** Player XP for each unit slot of the crew's own dead. */
   | { kind: 'xp_per_loss'; perSlot: number }
+  /**
+   * The Martyrs' Ground (batch A12, 2026-10-23), "Remember the martyrs": `perSlot` infamy for every
+   * unit slot of the crew's own units that dies in combat, in declared fights and battle jobs, the
+   * fight's total rounded down. Lands in `martyrInfamyPerSlot`.
+   */
+  | { kind: 'martyr_infamy'; perSlot: number }
   /** Armour per modification fitted on a unit, stacking inside the cap. */
   | { kind: 'modification_armor'; flat: number }
   /** A bigger payroll book. */
@@ -559,9 +707,7 @@ export type HoldBonusCore =
       amount: number;
     }
   /** One level of ANTI-COMBINE on every unit: +10% offense and vitality against the Combine. */
-  | { kind: 'anti_combine' }
-  /** Enemy units that were intimidated pay this much more infamy when they die. */
-  | { kind: 'intimidated_infamy'; percent: number };
+  | { kind: 'anti_combine' };
 
 /**
  * How far a location can be worked up, and what each level is worth.
@@ -656,9 +802,9 @@ export function isStation(location: Pick<Location, 'bonuses'>): boolean {
 export const LEVEL_SCALE: readonly number[] = LEVEL_STEPS.map((step) => 1 + step);
 
 /**
- * Lampman's Row (maintainer, 2026-10-09): how far the lamps reach at a level. Levels 1 to 4 move
- * Dark and Foggy that many tiers on every location in the district; level 5 moves them the whole
- * scale, four tiers, on every location in the city.
+ * Lampman's Row (maintainer, 2026-10-09) and the Undergrid Substation (2026-10-19): how far a
+ * switch reaches at a level. Levels 1 to 4 work at that many tiers on every location in the
+ * district; level 5 works at the whole scale, four tiers, on every location in the city.
  */
 export function lampsReach(level: number): { tiers: number; wholeCity: boolean } {
   const at = clampLevel(level);
@@ -670,16 +816,30 @@ export function lampsReach(level: number): { tiers: number; wholeCity: boolean }
 /** The labels the lamps move. */
 export const LAMP_LABELS: readonly EnvLabelId[] = ['dark', 'foggy'];
 
+/** The stealth a unit must have above, in the fight, for `stealth_strength` (2026-10-19). */
+export const STEALTH_STRENGTH_THRESHOLD = 50;
+
+/** The chance an Uplink holder's Miscellaneous job is found by the Uplink (2026-10-19). */
+export const SPECIAL_JOB_CHANCE_PERCENT = 20;
+
+/**
+ * The `RARITY_ODDS_BY_LEVEL` row an Uplink job's guaranteed page is drawn on: row 1, and the next
+ * row up at level 5 (maintainer, 2026-10-19: "the odds go up a little").
+ */
+export function specialPageRow(uplinkLevel: number): number {
+  return uplinkLevel >= MAX_LOCATION_LEVEL ? 2 : 1;
+}
+
 /** How long after a throw of the lamps they may be thrown again. */
 export const LAMPS_COOLDOWN_MS = 6 * 3_600_000;
 
-/** How long a Reactor Shed's choice of unit is locked once made (maintainer, 2026-10-14). */
-export const REACTOR_LOCK_MS = 12 * 3_600_000;
-
-/** When the shed's choice may next be changed, or null when it may be changed now. */
+/**
+ * When a picker's choice may next be changed, or null when it may be changed now: the one location
+ * choice lock (`LOCATION_CHOICE_LOCK_MS`), whichever place the picker belongs to.
+ */
 export function reactorChangesAt(chosenAt: string | null, now: Date): string | null {
   if (chosenAt === null) return null;
-  const at = Date.parse(chosenAt) + REACTOR_LOCK_MS;
+  const at = Date.parse(chosenAt) + LOCATION_CHOICE_LOCK_MS;
   return at > now.getTime() ? new Date(at).toISOString() : null;
 }
 
@@ -821,6 +981,7 @@ export function scaledBonus(
     case 'unit_stat_flat':
     case 'carrier_loot_flat':
     case 'modification_armor':
+    case 'modification_vitality_flat':
     case 'scrapyard_xp':
       return { ...bonus, flat: grow(bonus.flat) };
     case 'pamphlets':
@@ -832,11 +993,15 @@ export function scaledBonus(
     case 'daily_page':
     case 'trophies':
     case 'unit_door':
+    case 'unit_door_double':
     case 'rail_link':
+    case 'signal_source':
     case 'lamps_switch':
+    case 'power_switch':
     case 'ad_hoc_army':
       return { ...bonus, level: at };
     case 'xp_per_loss':
+    case 'martyr_infamy':
       return { ...bonus, perSlot: grow(bonus.perSlot) };
     case 'legend_aura':
       return { ...bonus, amount: grow(bonus.amount) };
@@ -862,7 +1027,12 @@ export function scaledBonus(
     case 'faith':
     case 'noise_switch':
     case 'anti_combine':
+    case 'runner_buy_now':
+    case 'tier_supplies_free':
       return bonus;
+    case 'canteen_choice':
+    case 'tier_morale_choice':
+      return { ...bonus, flat: grow(bonus.flat) };
     default:
       return { ...bonus, percent: grow(bonus.percent) };
   }
@@ -883,6 +1053,7 @@ function withLadderFigure(bonus: HoldBonus, figure: number): HoldBonus {
     case 'unit_stat_flat':
     case 'carrier_loot_flat':
     case 'modification_armor':
+    case 'modification_vitality_flat':
     case 'scrapyard_xp':
     case 'stitcher_vitality':
       return { ...bonus, flat: figure };
@@ -893,6 +1064,7 @@ function withLadderFigure(bonus: HoldBonus, figure: number): HoldBonus {
     case 'daily_component':
       return { ...bonus, count: figure };
     case 'xp_per_loss':
+    case 'martyr_infamy':
       return { ...bonus, perSlot: figure };
     case 'legend_aura':
       return { ...bonus, amount: figure };
@@ -911,10 +1083,18 @@ function withLadderFigure(bonus: HoldBonus, figure: number): HoldBonus {
     case 'daily_page':
     case 'trophies':
     case 'unit_door':
+    case 'unit_door_double':
+    case 'signal_source':
     case 'anti_combine':
     case 'lamps_switch':
+    case 'power_switch':
     case 'ad_hoc_army':
+    case 'runner_buy_now':
+    case 'tier_supplies_free':
       return bonus;
+    case 'canteen_choice':
+    case 'tier_morale_choice':
+      return { ...bonus, flat: figure };
     default:
       return { ...bonus, percent: figure };
   }
@@ -965,7 +1145,7 @@ export function upgradeCost(
   discountPercent = 0,
 ): PartialResources | null {
   const from = clampLevel(level);
-  if (from >= MAX_LOCATION_LEVEL) return null;
+  if (from >= MAX_LOCATION_LEVEL || location.upgradeCost === undefined) return null;
   const scale = UPGRADE_COST_SCALE[from - 1] as number;
   const engineer =
     1 - Math.max(0, Math.min(CHAIR_PASSIVE_CAP.building_cost, engineerPercent)) / 100;
@@ -1000,10 +1180,42 @@ export const LATE_UPGRADE_NOTES: readonly [string] = [
  */
 export const AUTHORED_UPGRADE_NOTES: number = 3;
 
+/**
+ * Whether this ground can be worked up at all. A Signal Source cannot (batch A12, 2026-10-23): it
+ * is authored with no upgrade price and no notes, and holding it is all there is.
+ */
+export function isUpgradable(location: Pick<Location, 'upgradeCost'>): boolean {
+  return location.upgradeCost !== undefined;
+}
+
+/**
+ * Ground that is never worked up: a city's trait, held rather than built.
+ *
+ * Two kinds, and the pair is the whole list: Ashfall's Signal Sources (batch A12) and Arca's
+ * Mausoleums (maintainer, 2026-10-23). What makes them fixed is the same thing in both cases.
+ * What they are worth is *how many* you hold, so a ladder on one would be a second axis nobody
+ * asked for, and the obvious play would be to work up the first tomb rather than go and take the
+ * second, which is the opposite of what a trait is for.
+ *
+ * Asked of the bonuses rather than of a list of ids, so the atlas cannot author one of these and
+ * leave an upgrade price on it: `assertPlayable` holds the two to each other at load.
+ */
+export function isFixedGround(location: Pick<Location, 'bonuses'>): boolean {
+  return location.bonuses.some((bonus) => bonus.kind === 'signal_source' || bonus.kind === 'faith');
+}
+
+/**
+ * The level a holding counts at: its row's, clamped, or 1 on ground that has no levels. A saved
+ * row on a Signal Source from before batch A12 may carry a level; it is read as 1 everywhere.
+ */
+export function heldLevel(location: Pick<Location, 'upgradeCost'>, level: number): number {
+  return isUpgradable(location) ? clampLevel(level) : 1;
+}
+
 /** What the next level actually *is*, in the player's words, or `null` at the ceiling. */
 export function upgradeNote(location: Pick<Location, 'upgrades'>, level: number): string | null {
   const from = clampLevel(level);
-  if (from >= MAX_LOCATION_LEVEL) return null;
+  if (from >= MAX_LOCATION_LEVEL || location.upgrades === undefined) return null;
   const authored = location.upgrades[from - 1];
   return authored ?? (LATE_UPGRADE_NOTES[from - 1 - AUTHORED_UPGRADE_NOTES] as string);
 }
@@ -1038,22 +1250,33 @@ export const LocationSchema = z.object({
    */
   contexts: z.custom<readonly CombatContext[]>((value) => Array.isArray(value)),
   /**
-   * How hard it is to take, on the same 1..10 scale district difficulty uses. Multiplied by the
-   * holder's own strength when the skirmish is resolved.
+   * How heavily the regime sits on it and how big a job it is to work up, on the same 1..10 scale
+   * district difficulty uses. Never shown to the player: it reaches them only as the size of the
+   * Combine or looter garrison standing here (`combineSlotBudget`), as the upgrade clock
+   * (`upgradeSeconds`) and as which spots the squatters pick (`startingHolder`). It was
+   * `baseDefense` and bought every defender armour until the maintainer took ground out of defence
+   * (2026-10-18): a location makes nobody harder to kill unless a hold bonus on it says so.
    */
-  baseDefense: z.number().min(0),
+  weight: z.number().min(0),
   /**
    * Planks for the first upgrade, and through {@link UPGRADE_MIX} the whole of its bill. Every
    * later level scales by {@link UPGRADE_COST_SCALE} and {@link LOCATION_UPGRADE_PRICE_RISE}.
+   *
+   * Absent on ground that cannot be worked up at all (a Signal Source, batch A12, 2026-10-23):
+   * holding it is the whole of it, it has no levels, and a level on its saved row is read as 1
+   * ({@link heldLevel}). See {@link isUpgradable}.
    */
-  upgradeCost: z.number().int().positive(),
+  upgradeCost: z.number().int().positive().optional(),
   /**
    * What the first three upgrades actually *are*, in three short lines: level 2, 3 and 4. The last
    * level reads {@link LATE_UPGRADE_NOTES} instead, one line true of any ground held a long time.
+   * Absent with {@link upgradeCost} on ground that cannot be worked up.
    */
-  upgrades: z.custom<readonly [string, string, string]>(
-    (value) => Array.isArray(value) && value.length === 3,
-  ),
+  upgrades: z
+    .custom<readonly [string, string, string]>(
+      (value) => Array.isArray(value) && value.length === 3,
+    )
+    .optional(),
   /** Its own ladder over the five levels where {@link LEVEL_SCALE} would make its top too strong. */
   levelScale: z.custom<readonly number[]>((value) => Array.isArray(value)).optional(),
   /** A one-off infamy payment the moment it changes hands. Almost nothing has one. */
@@ -1115,6 +1338,8 @@ export interface TerritoryEffects {
   /** Mission speed on every job in one city, by city id. See `mission_speed` with `inCity`. */
   missionSpeedPercentByCity: Record<string, number>;
   missionTravelPercentByCity: Record<string, number>;
+  /** Off a unit move's road inside a city, by city id. See `mission_travel` with `moves`. */
+  moveTravelPercentByCity: Record<string, number>;
   marketDiscountPercent: number;
   /** More worth back from the Broker on every trade. See the `broker_rate` bonus. */
   brokerRatePercent: number;
@@ -1168,7 +1393,7 @@ export interface TerritoryEffects {
   /**
    * §A1: beds the map adds to the district's own.
    *
-   * `UNIT_SLOTS_PER_LOCATION` for every location held, plus whatever the locations that house
+   * `unitSlotsForHolding` for every location held, plus whatever the locations that house
    * people give on top. Folded in `territoryEffectsFor`, because the flat-per-location part is a
    * fact about *how many* you hold rather than about any one of them.
    */
@@ -1184,6 +1409,12 @@ export interface TerritoryEffects {
   unitMarks: Record<string, readonly UnitRuleId[]>;
   /** Modifiers handed to units by id, gold or not. See `unit_modifier`. */
   unitModifiers: Record<string, readonly GrantedModifier[]>;
+  /**
+   * How many held locations hand each unit each tag, by unit id and then by rule id (or
+   * `modifierTagKey` for a modifier). Two is level II, the effect doubled (maintainer,
+   * 2026-10-17; `units/tag-levels.ts`). Counted only off held ground: a perk's mark is not a place.
+   */
+  tagSources: Record<string, Partial<Record<string, number>>>;
   /** Vitality percent per modification fitted. See `modification_vitality`. */
   modificationVitalityPercent: number;
   /** Damage percent against units of a tier, by the target's tier. See `offense_vs_tier`. */
@@ -1198,6 +1429,46 @@ export interface TerritoryEffects {
   labelImmunitySources: Partial<Record<EnvLabelId, string>>;
   /** Off every location upgrade's bill. See `location_upgrade_discount`. */
   locationUpgradeDiscountPercent: number;
+  /** Buy-nows at the Runner a game day: held Tideline Markets. See `runner_buy_now`. */
+  runnerBuyNows: number;
+  /** Points more off the build queue under the Generator's burn. See `build_boost_extra`. */
+  buildBoostExtraPercent: number;
+  /** Canteens held, each with the figure its level pays the named unit. See `canteen_choice`. */
+  canteens: { locationId: string; flat: number }[];
+  /** Statues held, each with the morale its level pays the named tier. See `tier_morale_choice`. */
+  tierMoraleChoices: { locationId: string; flat: number }[];
+  /** Tiers that muster with no supplies on the bill, counted. See `tier_supplies_free`. */
+  musterSuppliesFreeByTier: Partial<Record<UnitTier, number>>;
+  /** More loot carried, by tier. See `tier_loot`. */
+  lootPercentByTier: Partial<Record<UnitTier, number>>;
+  /** Bigger store ceilings, by resource. See `storage_resource`. */
+  storagePercentByResource: PartialResources;
+  /** The supply run's cut on one material's line, by resource. See `supply_discount`. */
+  supplyDiscountByResource: PartialResources;
+  /** A plain share off every unit's supplies line. See `muster_supplies_cut`. */
+  musterSuppliesCutPercent: number;
+  /** A plain share off an injured officer's time laid up. See `officer_healing`. */
+  officerHealingPercent: number;
+  /** More resources and XP off every feat collected. See `feat_reward`. */
+  featRewardPercent: number;
+  /** A plain share off every research price. See `research_cost_cut`. */
+  researchCostCutPercent: number;
+  /** What an Uplink-found job pays on top, 0 with no Uplink held. See `special_missions`. */
+  specialJobPercent: number;
+  /** The held Uplink's level, 0 with none: it picks the guaranteed page's odds row. */
+  specialJobLevel: number;
+  /** Damage and vitality on the stealthy. See `stealth_strength`. */
+  stealthStrengthPercent: number;
+  /** More infamy for the dead your Wonders kill. See `wonder_infamy`. */
+  wonderInfamyPercent: number;
+  /** Damage when attacking at a gate. See `gate_assault`. */
+  gateAssaultPercent: number;
+  /** How much more the Overseer's faction card pays. See `seat_card_boost`. */
+  seatCardBoostPercent: number;
+  /** Vitality points per modification fitted. See `modification_vitality_flat`. */
+  modificationVitalityFlat: number;
+  /** Signal Sources held. See `signal_source`. */
+  signalSources: number;
   /** The Reactor Sheds held, by location id. See `reactor_choice`. */
   reactorSheds: string[];
   /** Resources a dead body of yours is worth after a fight. See `death_salvage`. */
@@ -1236,6 +1507,8 @@ export interface TerritoryEffects {
   dailyStimPercent: number;
   /** Points on the Infirmary's recovery of the crew's own casualties. */
   casualtyRecoveryPercent: number;
+  /** The highest doubling ground this crew holds for each unit. See `unit_door_double`. */
+  doorDoubleLevels: Record<string, number>;
   /** The highest level of a door this crew holds for each unit it opens. See `unit_door`. */
   doorLevels: Record<string, number>;
   /** Off every drill's clock. */
@@ -1261,6 +1534,8 @@ export interface TerritoryEffects {
   missionCapsPercent: number;
   /** Player XP per unit slot of the crew's own dead. */
   xpPerSlotLost: number;
+  /** Infamy per unit slot of the crew's own combat dead. See `martyr_infamy`. */
+  martyrInfamyPerSlot: number;
   /** Armour per modification fitted on a unit. */
   modificationArmorFlat: number;
   /** A bigger payroll book. */
@@ -1269,8 +1544,6 @@ export interface TerritoryEffects {
   legendAuras: LegendAura[];
   /** Levels of ANTI-COMBINE, one per final district held: +10% each against the Combine. */
   antiCombineLevels: number;
-  /** Enemy units that were intimidated pay this much more infamy when they die. */
-  intimidatedInfamyPercent: number;
 }
 
 /** One flat point bonus on a unit stat, with the scope it was authored with. */
@@ -1294,7 +1567,7 @@ export interface UnitStatFlat {
   flat: number;
   tier?: UnitTier;
   damageType?: DamageType;
-  rule?: 'guard';
+  rule?: 'guard' | 'tunnel_rat';
   unitId?: string;
   /** The plot paying it, for the battle report's reasons and the unit card (2026-10-13). */
   source?: string;
@@ -1371,6 +1644,7 @@ export function noTerritoryEffects(): TerritoryEffects {
     missionSpoilsPercent: 0,
     missionSpoilsPercentByCity: {},
     missionTravelPercentByCity: {},
+    moveTravelPercentByCity: {},
     missionSpeedPercentByCity: {},
     marketDiscountPercent: 0,
     brokerRatePercent: 0,
@@ -1400,6 +1674,7 @@ export function noTerritoryEffects(): TerritoryEffects {
     unitSlotBonus: 0,
     carriersFight: false,
     unitMarks: {},
+    tagSources: {},
     unitModifiers: {},
     modificationVitalityPercent: 0,
     offenseVsTierPercent: {},
@@ -1408,6 +1683,26 @@ export function noTerritoryEffects(): TerritoryEffects {
     labelImmunities: [],
     labelImmunitySources: {},
     locationUpgradeDiscountPercent: 0,
+    runnerBuyNows: 0,
+    buildBoostExtraPercent: 0,
+    canteens: [],
+    tierMoraleChoices: [],
+    musterSuppliesFreeByTier: {},
+    lootPercentByTier: {},
+    storagePercentByResource: {},
+    supplyDiscountByResource: {},
+    musterSuppliesCutPercent: 0,
+    officerHealingPercent: 0,
+    featRewardPercent: 0,
+    researchCostCutPercent: 0,
+    specialJobPercent: 0,
+    specialJobLevel: 0,
+    stealthStrengthPercent: 0,
+    wonderInfamyPercent: 0,
+    gateAssaultPercent: 0,
+    seatCardBoostPercent: 0,
+    modificationVitalityFlat: 0,
+    signalSources: 0,
     reactorSheds: [],
     deathSalvagePerBody: {},
     steadyNerve: false,
@@ -1420,6 +1715,7 @@ export function noTerritoryEffects(): TerritoryEffects {
     missionSpeedPercentByDistrict: {},
     dailyStimPercent: 0,
     casualtyRecoveryPercent: 0,
+    doorDoubleLevels: {},
     doorLevels: {},
     trainingTimePercent: 0,
     goldenJobsByDistrict: {},
@@ -1431,11 +1727,11 @@ export function noTerritoryEffects(): TerritoryEffects {
     allyFightPercent: 0,
     missionCapsPercent: 0,
     xpPerSlotLost: 0,
+    martyrInfamyPerSlot: 0,
     modificationArmorFlat: 0,
     payrollPercent: 0,
     legendAuras: [],
     antiCombineLevels: 0,
-    intimidatedInfamyPercent: 0,
   };
 }
 
@@ -1458,6 +1754,12 @@ export interface BonusGround {
  * nothing rather than paying everywhere. Reduce through a lambda: handed over point-free, the
  * reduce's index would arrive as the ground.
  */
+/** One more held location handing `unitId` the tag `key`. See `TerritoryEffects.tagSources`. */
+export function countTagSource(into: TerritoryEffects, unitId: string, key: string): void {
+  const unit = into.tagSources[unitId] ?? {};
+  into.tagSources = { ...into.tagSources, [unitId]: { ...unit, [key]: (unit[key] ?? 0) + 1 } };
+}
+
 export function applyHoldBonus(
   into: TerritoryEffects,
   bonus: HoldBonus,
@@ -1592,7 +1894,36 @@ export function applyHoldBonus(
       into.buildBoostOilPercent += bonus.percent;
       return into;
     case 'supply_discount':
-      into.supplyDiscountPercent += bonus.percent;
+      if (bonus.resource === undefined) into.supplyDiscountPercent += bonus.percent;
+      else {
+        into.supplyDiscountByResource = {
+          ...into.supplyDiscountByResource,
+          [bonus.resource]: (into.supplyDiscountByResource[bonus.resource] ?? 0) + bonus.percent,
+        };
+      }
+      return into;
+    case 'storage_resource':
+      into.storagePercentByResource = {
+        ...into.storagePercentByResource,
+        [bonus.resource]: (into.storagePercentByResource[bonus.resource] ?? 0) + bonus.percent,
+      };
+      return into;
+    case 'muster_supplies_cut':
+      into.musterSuppliesCutPercent += bonus.percent;
+      return into;
+    case 'officer_healing':
+      into.officerHealingPercent += bonus.percent;
+      return into;
+    case 'feat_reward':
+      into.featRewardPercent += bonus.percent;
+      return into;
+    case 'research_cost_cut':
+      into.researchCostCutPercent += bonus.percent;
+      return into;
+    // The best Uplink held, not a sum: there is one board it finds jobs on, and one finder.
+    case 'special_missions':
+      into.specialJobPercent = Math.max(into.specialJobPercent, bonus.percent);
+      into.specialJobLevel = Math.max(into.specialJobLevel, bonus.level ?? 1);
       return into;
     case 'tier_strength': {
       const tier = into.unitTierPercent[bonus.tier] ?? {};
@@ -1654,6 +1985,7 @@ export function applyHoldBonus(
     }
     // On the control row and in the labels (`city/ground-labels.ts`), not in a crew's totals.
     case 'lamps_switch':
+    case 'power_switch':
       return into;
     case 'scrapyard_xp':
       into.scrapyardXp += bonus.flat;
@@ -1664,6 +1996,12 @@ export function applyHoldBonus(
           ...into.missionTravelPercentByCity,
           [cityId]: (into.missionTravelPercentByCity[cityId] ?? 0) + bonus.percent,
         };
+        if (bonus.moves === true) {
+          into.moveTravelPercentByCity = {
+            ...into.moveTravelPercentByCity,
+            [cityId]: (into.moveTravelPercentByCity[cityId] ?? 0) + bonus.percent,
+          };
+        }
       }
       return into;
     case 'training_sessions':
@@ -1704,6 +2042,9 @@ export function applyHoldBonus(
       return into;
     case 'unit_modifier': {
       const held = into.unitModifiers[bonus.unitId] ?? [];
+      if (locationId !== undefined) {
+        countTagSource(into, bonus.unitId, modifierTagKey(bonus.modifier));
+      }
       if (held.some((one) => one.modifier === bonus.modifier)) return into;
       const granted: GrantedModifier = {
         modifier: bonus.modifier,
@@ -1723,6 +2064,53 @@ export function applyHoldBonus(
       return into;
     case 'location_upgrade_discount':
       into.locationUpgradeDiscountPercent += bonus.percent;
+      return into;
+    case 'runner_buy_now':
+      into.runnerBuyNows += 1;
+      return into;
+    case 'stealth_strength':
+      into.stealthStrengthPercent += bonus.percent;
+      return into;
+    case 'wonder_infamy':
+      into.wonderInfamyPercent += bonus.percent;
+      return into;
+    case 'gate_assault':
+      into.gateAssaultPercent += bonus.percent;
+      return into;
+    case 'seat_card_boost':
+      into.seatCardBoostPercent += bonus.percent;
+      return into;
+    case 'modification_vitality_flat':
+      into.modificationVitalityFlat += bonus.flat;
+      return into;
+    // Counted, not switched: the second Source is worth as much again as the first.
+    case 'signal_source':
+      into.signalSources += 1;
+      return into;
+    case 'build_boost_extra':
+      into.buildBoostExtraPercent += bonus.percent;
+      return into;
+    case 'canteen_choice':
+      if (locationId !== undefined) {
+        into.canteens = [...into.canteens, { locationId, flat: bonus.flat }];
+      }
+      return into;
+    case 'tier_morale_choice':
+      if (locationId !== undefined) {
+        into.tierMoraleChoices = [...into.tierMoraleChoices, { locationId, flat: bonus.flat }];
+      }
+      return into;
+    case 'tier_supplies_free':
+      into.musterSuppliesFreeByTier = {
+        ...into.musterSuppliesFreeByTier,
+        [bonus.tier]: (into.musterSuppliesFreeByTier[bonus.tier] ?? 0) + 1,
+      };
+      return into;
+    case 'tier_loot':
+      into.lootPercentByTier = {
+        ...into.lootPercentByTier,
+        [bonus.tier]: (into.lootPercentByTier[bonus.tier] ?? 0) + bonus.percent,
+      };
       return into;
     case 'reactor_choice':
       if (locationId !== undefined && !into.reactorSheds.includes(locationId)) {
@@ -1756,6 +2144,7 @@ export function applyHoldBonus(
       into.unitMarks = held.includes(bonus.mark)
         ? into.unitMarks
         : { ...into.unitMarks, [bonus.unitId]: [...held, bonus.mark] };
+      if (locationId !== undefined) countTagSource(into, bonus.unitId, bonus.mark);
       return into;
     }
     case 'rail_link':
@@ -1806,6 +2195,12 @@ export function applyHoldBonus(
         [bonus.unitId]: Math.max(into.doorLevels[bonus.unitId] ?? 0, bonus.level ?? 1),
       };
       return into;
+    case 'unit_door_double':
+      into.doorDoubleLevels = {
+        ...into.doorDoubleLevels,
+        [bonus.unitId]: Math.max(into.doorDoubleLevels[bonus.unitId] ?? 0, bonus.level ?? 1),
+      };
+      return into;
     case 'training_time':
       into.trainingTimePercent += bonus.percent;
       return into;
@@ -1829,7 +2224,8 @@ export function applyHoldBonus(
         ...into.dailyComponents,
         {
           count: bonus.count,
-          level: bonus.level ?? 1,
+          // The odds row the ground names for its level, else the level's own row.
+          level: bonus.odds?.[(bonus.level ?? 1) - 1] ?? bonus.level ?? 1,
           ...(locationId === undefined ? {} : { locationId }),
           ...fixedRarity(bonus),
         },
@@ -1860,6 +2256,9 @@ export function applyHoldBonus(
     case 'xp_per_loss':
       into.xpPerSlotLost += bonus.perSlot;
       return into;
+    case 'martyr_infamy':
+      into.martyrInfamyPerSlot += bonus.perSlot;
+      return into;
     case 'modification_armor':
       into.modificationArmorFlat += bonus.flat;
       return into;
@@ -1874,9 +2273,6 @@ export function applyHoldBonus(
       return into;
     case 'anti_combine':
       into.antiCombineLevels += 1;
-      return into;
-    case 'intimidated_infamy':
-      into.intimidatedInfamyPercent += bonus.percent;
       return into;
   }
 }
@@ -1983,7 +2379,21 @@ export function describeHoldBonus(bonus: HoldBonus, unitName: UnitNamer = spellO
     case 'boost_oil':
       return `-${bonus.percent}% oil on the Generator's burn`;
     case 'supply_discount':
-      return `-${bonus.percent}% on resources bought on the supply run`;
+      return bonus.resource === undefined
+        ? `-${bonus.percent}% on resources bought on the supply run`
+        : `-${bonus.percent}% on ${RESOURCE_LABELS[bonus.resource]} bought on the supply run`;
+    case 'storage_resource':
+      return `+${bonus.percent}% ${RESOURCE_LABELS[bonus.resource]} storage`;
+    case 'muster_supplies_cut':
+      return `units cost ${bonus.percent}% less supplies to muster`;
+    case 'officer_healing':
+      return `injured officers heal ${bonus.percent}% faster`;
+    case 'feat_reward':
+      return `+${bonus.percent}% resources and XP from every feat you collect`;
+    case 'research_cost_cut':
+      return `research costs ${bonus.percent}% less`;
+    case 'special_missions':
+      return `special missions: each Miscellaneous job has a ${SPECIAL_JOB_CHANCE_PERCENT}% chance to be found by the Uplink, paying ${bonus.percent}% more resources and XP and a sure blueprint page`;
     case 'tier_strength':
       return `+${bonus.percent}% damage and vitality for ${UNIT_TIER_LABELS[bonus.tier]} units`;
     case 'vehicle_capacity':
@@ -2016,14 +2426,20 @@ export function describeHoldBonus(bonus: HoldBonus, unitName: UnitNamer = spellO
       return (bonus.level ?? 1) >= 5
         ? 'Opens The Geppetto; his robots fight at this level, two made a round'
         : 'Opens The Geppetto; his robots fight at this level';
+    case 'power_switch': {
+      const reach = lampsReach(bonus.level ?? 1);
+      return `Power: off, every location in the ${reach.wholeCity ? 'city' : 'district'} is at least Dark ${tierNumeral(reach.tiers)}, and Cold ${tierNumeral(reach.tiers)} on a cold day; on, nothing changes`;
+    }
     case 'lamps_switch': {
       const reach = lampsReach(bonus.level ?? 1);
-      return `Lamps: lit, Dark and Foggy fall ${reach.tiers} tier${reach.tiers === 1 ? '' : 's'} on every location in the ${reach.wholeCity ? 'city' : 'district'}; out, they rise as far`;
+      return `Lamps: lit, Dark and Foggy fall ${reach.tiers} tier${reach.tiers === 1 ? '' : 's'} on every location in the ${reach.wholeCity ? 'city' : 'district'}; out, every location there is at least Dark ${tierNumeral(reach.tiers)} and Foggy ${tierNumeral(reach.tiers)}`;
     }
     case 'scrapyard_xp':
       return `+${bonus.flat} player XP for everything built at the Scrapyard`;
     case 'mission_travel':
-      return `-${bonus.percent}% mission travel time in this city ${TAPERS}`;
+      return bonus.moves === true
+        ? `-${bonus.percent}% travel time in this city, on missions and on unit moves between your places ${TAPERS}`
+        : `-${bonus.percent}% mission travel time in this city ${TAPERS}`;
     case 'training_sessions':
       return `+${bonus.flat} training session${bonus.flat === 1 ? '' : 's'}/day`;
     case 'battle_stims':
@@ -2062,6 +2478,30 @@ export function describeHoldBonus(bonus: HoldBonus, unitName: UnitNamer = spellO
       return `+${bonus.percent}% infamy from fights`;
     case 'location_upgrade_discount':
       return `-${bonus.percent}% on every location upgrade`;
+    case 'runner_buy_now':
+      return "once a day, buy one of the Runner's lots at its opening price, there and then";
+    case 'stealth_strength':
+      return `units with stealth above ${STEALTH_STRENGTH_THRESHOLD} are ${bonus.percent}% stronger: +${bonus.percent}% damage and vitality`;
+    case 'wonder_infamy':
+      return `+${bonus.percent}% infamy for the enemy your Wonders of Engineering kill`;
+    case 'gate_assault':
+      return `+${bonus.percent}% damage on every unit when attacking a gate`;
+    case 'seat_card_boost':
+      return `your Overseer's faction card pays ${bonus.percent}% more, to the whole table`;
+    case 'modification_vitality_flat':
+      return `+${bonus.flat} vitality on each unit for every modification fitted to it`;
+    case 'signal_source':
+      return 'Signal Source: opens the Cyphon, +50 to their cap and +5 to their evasion';
+    case 'build_boost_extra':
+      return `the Generator's burn takes ${BUILD_BOOST_PERCENT + bonus.percent}% off the build queue instead of ${BUILD_BOOST_PERCENT}%`;
+    case 'canteen_choice':
+      return `choose one Rabble unit type: +${bonus.flat} damage and +${bonus.flat} vitality on it, locked for 12 hours once chosen`;
+    case 'tier_morale_choice':
+      return `choose one unit tier, not Carriers: +${bonus.flat} morale on every unit of it, locked for 12 hours once chosen`;
+    case 'tier_supplies_free':
+      return `${UNIT_TIER_LABELS[bonus.tier]} units muster with no supplies`;
+    case 'tier_loot':
+      return `${UNIT_TIER_LABELS[bonus.tier]} units carry ${bonus.percent}% more loot`;
     case 'reactor_choice':
       return 'choose one unit type to carry Radioactive, locked for 12 hours once chosen';
     case 'ignore_label':
@@ -2082,11 +2522,13 @@ export function describeHoldBonus(bonus: HoldBonus, unitName: UnitNamer = spellO
           ? unitName(bonus.unitId)
           : bonus.rule === 'guard'
             ? 'every unit with GUARD'
-            : bonus.tier !== undefined
-              ? `every ${UNIT_TIER_LABELS[bonus.tier]} unit`
-              : bonus.damageType !== undefined
-                ? `every ${DAMAGE_TYPE_LABELS[bonus.damageType]} unit`
-                : 'every unit';
+            : bonus.rule === 'tunnel_rat'
+              ? 'every unit with an Underground advantage'
+              : bonus.tier !== undefined
+                ? `every ${UNIT_TIER_LABELS[bonus.tier]} unit`
+                : bonus.damageType !== undefined
+                  ? `every ${DAMAGE_TYPE_LABELS[bonus.damageType]} unit`
+                  : 'every unit';
       return `+${bonus.flat} ${FLAT_STAT_LABELS[bonus.stat]} on ${who}`;
     }
     case 'carrier_loot_flat':
@@ -2107,6 +2549,8 @@ export function describeHoldBonus(bonus: HoldBonus, unitName: UnitNamer = spellO
       return `+${bonus.percent} medic points ${TAPERS}`;
     case 'unit_door':
       return `${unitName(bonus.unitId)} mustered here, stronger at every level`;
+    case 'unit_door_double':
+      return `${unitName(bonus.unitId)} mustered here, twice what their door pays at this level, its tags at II`;
     case 'training_time':
       return `-${bonus.percent}% training time`;
     case 'golden_jobs':
@@ -2114,10 +2558,10 @@ export function describeHoldBonus(bonus: HoldBonus, unitName: UnitNamer = spellO
     case 'daily_component': {
       const rarity = fixedRarity(bonus).rarity;
       const grade = rarity === undefined ? '' : `${ITEM_RARITY_LABELS[rarity].toLowerCase()} `;
-      return `${bonus.count} ${grade}component${bonus.count === 1 ? '' : 's'} a day, delivered at the day's turn`;
+      return `${bonus.count} ${grade}component${bonus.count === 1 ? '' : 's'} a day, delivered at the day's turn${bonus.odds ? ', better odds of a rare one at higher levels' : ''}`;
     }
     case 'trophies':
-      return 'a daily pay for every kind of unit you have killed while holding it';
+      return `a daily pay for every kind of unit you have killed while holding it, and ${trophyXpPerType(bonus.level ?? 1)} XP a day for each kind`;
     case 'spy_defence':
       return `+${bonus.percent} defensive spy points`;
     case 'mission_xp':
@@ -2132,6 +2576,8 @@ export function describeHoldBonus(bonus: HoldBonus, unitName: UnitNamer = spellO
       return `+${bonus.percent}% mission caps`;
     case 'xp_per_loss':
       return `+${bonus.perSlot} XP for every unit slot of your own dead`;
+    case 'martyr_infamy':
+      return `Remember the martyrs: +${bonus.perSlot} infamy for every unit slot of your own that dies in combat`;
     case 'modification_armor':
       return `+${bonus.flat} armour per modification a unit wears`;
     case 'payroll':
@@ -2143,8 +2589,6 @@ export function describeHoldBonus(bonus: HoldBonus, unitName: UnitNamer = spellO
     case 'anti_combine':
       // Declared battles only (maintainer, 2026-10-11): a battle job on the board is not one.
       return 'ANTI-COMBINE: +10% damage and vitality against the Combine in declared battles';
-    case 'intimidated_infamy':
-      return `+${bonus.percent}% infamy for enemy units that were intimidated`;
   }
 }
 

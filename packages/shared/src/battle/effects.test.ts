@@ -51,7 +51,7 @@ describe('the hundred-point ceiling on the battlefield', () => {
     unitOffensePercent: 500,
     unitVitalityPercent: 500,
   };
-  const worst = { ...bareBattlefield(), baseDefense: 10 };
+  const worst = bareBattlefield();
   const everything = UNIT_MODIFICATIONS.map((spec) => spec.id);
 
   it('keeps every rating inside 0..100 under every bonus at once', () => {

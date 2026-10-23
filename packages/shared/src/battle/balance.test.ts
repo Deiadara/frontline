@@ -54,7 +54,7 @@ const GROUNDS: Battlefield[] = [
     'blacksite-outer',
     'chrome-row-overlook',
     'chrome-row-anvil',
-    'steelbelt-bonefield',
+    'steelbelt-junkyard',
     'blacksite-blackward',
     'glasshouse-fields-haulers',
   ].map((id) => {

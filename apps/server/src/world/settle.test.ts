@@ -67,13 +67,13 @@ describe('settling the world from a city page', () => {
      * This was the Steelbelt until the 2026-09-19 re-cut made it Combine ground, and a district
      * one party holds end to end is shut: the only target in it is its gate. What this test needs
      * is any location fight to hang a column off, so it moves to ground that still has one. The
-     * Exchange is in the squatted half, so there is a garrison to turn up for it.
+     * Courtroom is in the squatted half, so there is a garrison to turn up for it.
      */
 
     const target: BattleTarget = {
       kind: 'location',
       districtId: 'chrome-row',
-      locationId: 'chrome-row-exchange',
+      locationId: 'chrome-row-courtroom',
     };
     const declared = await app.inject({
       method: 'POST',

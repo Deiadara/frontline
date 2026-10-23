@@ -9,6 +9,7 @@ import { effectiveMarketDiscount, MARKET_DISCOUNT_ASYMPTOTE } from '../market/di
 import { findDistrict, findLocation } from './atlas.js';
 import { missionSpeedPercentIn, territoryEffectsFor, type LocationControl } from './control.js';
 import {
+  COMBAT_LEVEL_SCALE,
   LEVEL_SCALE,
   MAX_LOCATION_LEVEL,
   UPGRADE_COST_SCALE,
@@ -57,30 +58,41 @@ describe('the level ladder', () => {
   });
 
   it('multiplies a figure by the level, whole, and bends a share of a fight on the combat ladder', () => {
-    // The Foundry's 3 HQ metal: three a step, and the last level two steps.
-    expect([1, 2, 3, 4, 5].map((level) => figure('annexes-coldrow', 'resource', level))).toEqual([
-      3, 6, 9, 12, 18,
-    ]);
-    // A Pirate Radio's 3 intimidation reads the same path through the flat channels.
-    expect([1, 2, 4].map((level) => figure('annexes-loft', 'intimidation', level))).toEqual([
-      3, 6, 12,
-    ]);
-    expect(bonusesAt(at('steelbelt-press'), 4)).toEqual([
-      { kind: 'resource', resource: 'scrap', perHour: 96 },
-      { kind: 'resource', resource: 'planks', perHour: 72 },
-    ]);
-    // A Hospital's 12% vitality tops out at 4.75 times, not six (`COMBAT_LEVEL_SCALE`).
+    // The Mourners' Row's 2 HQ metal: two a step, and the last level two steps. (Cold Row paid this
+    // until it took a written ladder, 2026-10-19.)
     expect(
-      [1, 2, 3, 4, 5].map((level) => figure('chrome-row-ferrous', 'unit_vitality', level)),
-    ).toEqual([12, 21, 30, 39, 57]);
+      [1, 2, 3, 4, 5].map((level) => figure('gravefields-mourners', 'resource', level)),
+    ).toEqual([2, 4, 6, 8, 12]);
+    // A Pirate Radio's 3 intimidation reads the same path through the flat channels, folded by
+    // hand since the Nine Roofs became the Umbral Hideout (2026-10-19).
+    const radio = { bonuses: [{ kind: 'intimidation' as const, flat: 3 }] };
+    expect([1, 2, 4].map((level) => (bonusesAt(radio, level)[0] as { flat: number }).flat)).toEqual(
+      [3, 6, 12],
+    );
+    expect(bonusesAt(at('candlemarket-chandlery'), 4)).toEqual([
+      { kind: 'resource', resource: 'oil', perHour: 80 },
+    ]);
+    // A 10% vitality on the combat ladder tops out at 4.75 times, not six (`COMBAT_LEVEL_SCALE`).
+    // Folded by hand since the Motor Pool took a written ladder of seats (batch A10, 2026-10-22).
+    const pool = {
+      bonuses: [{ kind: 'unit_vitality' as const, percent: 10 }],
+      levelScale: COMBAT_LEVEL_SCALE,
+    };
+    expect(
+      [1, 2, 3, 4, 5].map((level) => (bonusesAt(pool, level)[0] as { percent: number }).percent),
+    ).toEqual([10, 18, 25, 33, 48]);
   });
 
+  // Folded by hand since the Drill Hall took a written ladder and the Psychic Ward went to the
+  // Hollow Men (batch A10, 2026-10-22): no location pays either on the multiplier now.
   it('pays at least one more session and one more syringe at every level', () => {
+    const flatAt = (bonus: HoldBonus, level: number) =>
+      (bonusesAt({ bonuses: [bonus] }, level)[0] as { flat: number }).flat;
     expect(
-      Array.from({ length: 5 }, (_, i) => figure('blacksite-drill', 'training_sessions', i + 1)),
+      Array.from({ length: 5 }, (_, i) => flatAt({ kind: 'training_sessions', flat: 1 }, i + 1)),
     ).toEqual([1, 2, 3, 4, 6]);
     expect(
-      Array.from({ length: 5 }, (_, i) => figure('blacksite-blackward', 'battle_stims', i + 1)),
+      Array.from({ length: 5 }, (_, i) => flatAt({ kind: 'battle_stims', flat: 2 }, i + 1)),
     ).toEqual([2, 4, 6, 8, 12]);
   });
 
@@ -105,11 +117,12 @@ describe('the level ladder', () => {
   });
 
   // The Tram Depot's flat minutes became travel points on 2026-10-07, so its one bonus ladders
-  // like every other percentage.
+  // like every other percentage. Folded by hand since the depot pays its stores (2026-10-19).
   it('scales the Tram Depot`s travel points like any other quantity', () => {
-    expect([1, 2, 5].map((level) => figure('undergrid-depot', 'travel_speed', level))).toEqual([
-      22, 44, 132,
-    ]);
+    const depot = { bonuses: [{ kind: 'travel_speed' as const, percent: 22 }] };
+    expect(
+      [1, 2, 5].map((level) => (bonusesAt(depot, level)[0] as { percent: number }).percent),
+    ).toEqual([22, 44, 132]);
   });
 });
 
@@ -177,30 +190,35 @@ describe('the territory fold', () => {
   const blockhouse = findDistrict('blockhouse')!;
   const glasshouse = findDistrict('glasshouse-fields')!;
 
-  it('pays 20 beds for the block, 7 a level above the first, and the location`s own on top', () => {
-    const kitchen = glasshouse.locations.find((one) => one.id === 'glasshouse-fields-ladle')!;
-    const controls = new Map([held(kitchen, 'mine', 4)]);
-    // 20 + 7 x 3 + 15 x 4 = 101.
-    expect(territoryEffectsFor('mine', [kitchen], controls).unitSlotBonus).toBe(101);
-    expect(territoryEffectsFor('theirs', [kitchen], controls).unitSlotBonus).toBe(0);
+  it('pays the district`s difficulty in beds, 7 a level above the first, and its own on top', () => {
+    // The Fence Camp: the Long Ladle stopped housing anybody in the Ashfall rework (2026-10-17).
+    const camp = glasshouse.locations.find((one) => one.id === 'glasshouse-fields-fence')!;
+    const controls = new Map([held(camp, 'mine', 4)]);
+    // Glasshouse Fields is difficulty 3, so 30 for the block since 2026-10-23 where it was a flat
+    // 20. Plus 7 x 3 for the levels above the first, plus the Camp's written ladder at 4 (140).
+    expect(glasshouse.kind === 'contested' && glasshouse.difficulty).toBe(3);
+    expect(territoryEffectsFor('mine', [camp], controls).unitSlotBonus).toBe(191);
+    expect(territoryEffectsFor('theirs', [camp], controls).unitSlotBonus).toBe(0);
   });
 
   it('adds the unified bonus only while every location is held, at its face value', () => {
-    // Run of the Belt is the only muster cut in the Steelbelt: 2, whatever the levels.
+    // The Belt's Carriers carry a quarter more, whatever the levels (Ashfall rework, 2026-10-17).
+    const carried = (owner: string, controls: Parameters<typeof territoryEffectsFor>[2]) =>
+      territoryEffectsFor(owner, steelbelt.locations, controls).lootPercentByTier.carrier ?? 0;
     const whole = new Map(steelbelt.locations.map((one) => held(one, 'mine', MAX_LOCATION_LEVEL)));
-    expect(territoryEffectsFor('mine', steelbelt.locations, whole).musterCostPercent).toBe(2);
+    expect(carried('mine', whole)).toBe(25);
 
     // One location lost: the figure goes with it on the next read, nothing is kept.
     const [first] = steelbelt.locations;
     const split = new Map(whole);
     split.set(first!.id, { ...whole.get(first!.id)!, holder: { kind: 'crew', baseId: 'theirs' } });
-    expect(territoryEffectsFor('mine', steelbelt.locations, split).musterCostPercent).toBe(0);
-    expect(territoryEffectsFor('theirs', steelbelt.locations, split).musterCostPercent).toBe(0);
+    expect(carried('mine', split)).toBe(0);
+    expect(carried('theirs', split)).toBe(0);
 
     // A row nobody wrote is not a location held.
     const missing = new Map(whole);
     missing.delete(first!.id);
-    expect(territoryEffectsFor('mine', steelbelt.locations, missing).musterCostPercent).toBe(0);
+    expect(carried('mine', missing)).toBe(0);
   });
 
   it('pays the Blockhouse held whole in a level of ANTI-COMBINE and nothing on the clock', () => {

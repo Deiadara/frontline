@@ -13,7 +13,7 @@ import {
 } from '../building/index.js';
 import { BLUEPRINTS } from '../blueprints/catalog.js';
 import { HOUSING_BASE, HOUSING_PER_QUARTERS_LEVEL } from '../building/production.js';
-import { UNIT_SLOTS_PER_LOCATION, UNIT_SLOTS_PER_LOCATION_LEVEL } from '../building/unit-slots.js';
+import { UNIT_SLOTS_PER_LOCATION_LEVEL, unitSlotsForHolding } from '../building/unit-slots.js';
 import { MAX_LOCATION_LEVEL } from '../city/locations.js';
 import { MAX_PER_VEHICLE, VEHICLE_IDS } from '../building/vehicles.js';
 import { MAX_NOTORIETY } from '../economy/notoriety.js';
@@ -37,7 +37,7 @@ import { MISC_AREA_ID, areaPayPercent, concurrentMissionSlots } from '../mission
 import { MISSION_TEMPLATES, missionRewards, templateTimings } from '../missions.js';
 import { productionRates } from '../building/production.js';
 import { noCrewEffects } from '../crew/effects.js';
-import { ALL_DISTRICTS } from '../city/index.js';
+import { ALL_DISTRICTS, findDistrict } from '../city/index.js';
 import { RESOURCE_KEYS, type ResourceKey } from '../resources.js';
 import { blueprintForUnit } from '../blueprints/requirements.js';
 import { NOTORIETY_TO_FIELD } from '../economy/infamy.js';
@@ -180,8 +180,15 @@ describe('the feat catalogue', () => {
   const HOUSING_CEILING =
     HOUSING_BASE +
     HOUSING_PER_QUARTERS_LEVEL * BUILDING_MAX_LEVEL +
-    CITY_LOCATIONS.length *
-      (UNIT_SLOTS_PER_LOCATION + UNIT_SLOTS_PER_LOCATION_LEVEL * MAX_LOCATION_LEVEL);
+    // Summed per location since 2026-10-23: the beds for holding one are ten a point of its
+    // district's difficulty, so a total built off one constant would be the wrong ceiling.
+    CITY_LOCATIONS.reduce(
+      (total, location) =>
+        total +
+        unitSlotsForHolding(findDistrict(location.districtId)!) +
+        UNIT_SLOTS_PER_LOCATION_LEVEL * MAX_LOCATION_LEVEL,
+      0,
+    );
 
   /**
    * A unit reward has to be one a district can take, and the band check cannot see that.
@@ -1305,8 +1312,9 @@ describe('the Combine', () => {
         (location) => Object.keys(startingGarrison(location, district)).length > 0,
       ),
     ).length;
-    // 74 until Arca opened (2026-10-07) and brought five Combine districts with it.
-    expect(regimePlots).toBe(110);
+    // 74 until Arca opened (2026-10-07) and brought five Combine districts with it; 111 since the
+    // Steelbelt's Scrap Outpost (batch A12, 2026-10-23).
+    expect(regimePlots).toBe(111);
     const rungs = FEATS.filter((feat) => feat.measure === 'combine_locations_taken');
     expect(rungs.map((feat) => feat.target)).toEqual([1, 3, 6, 10, 15]);
     expect(rungs.at(-1)!.target).toBeLessThanOrEqual(Math.ceil(regimePlots / 5));
@@ -1504,7 +1512,8 @@ describe('the week', () => {
   it('never asks for more plot-weeks than the whole world can pay in the weeks it allows', () => {
     const rungs = FEATS.filter((feat) => feat.measure === 'plots_held_through_regrowth');
     const WEEKS = 4;
-    expect(PLAYABLE_LOCATIONS.length, 'a hundred and seventy six plots').toBe(176);
+    // 177 since the Steelbelt's Scrap Outpost (batch A12, 2026-10-23).
+    expect(PLAYABLE_LOCATIONS.length, 'a hundred and seventy seven plots').toBe(177);
     expect(rungs.at(-1)?.target ?? 0).toBeLessThanOrEqual(PLAYABLE_LOCATIONS.length * WEEKS);
     // More than one Monday's worth of the whole map, or the ladder is about how much you hold
     // rather than about how long you kept it, which `locations_held` already asks.

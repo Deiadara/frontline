@@ -6,6 +6,7 @@ import {
   expectNoImagesClipped,
   expectNothingClippedVertically,
   installApi,
+  screenOverflows,
   settleFonts,
 } from './harness';
 
@@ -17,6 +18,9 @@ import {
  * upgrade offer with the authored sentence saying what it buys. All three arrive on the same card,
  * so they are measured on the same card.
  */
+
+/** The Gravefields' tomb: Arca's trait, and the ground that has no levels at all. */
+const TOMB = 'gravefields-mausoleums';
 
 const RUSTYARD = findDistrict('steelbelt');
 if (!RUSTYARD) throw new Error('fixture error: the Rustyard is missing from the city map');
@@ -230,7 +234,7 @@ test.describe('the weather over the city', () => {
      * And nothing about the hour. The banner used to carry `Dark II` after 21:00 UTC and a tier of
      * Cold on top, which made the same yard a different fight at 20:59 and 21:01 with nothing on
      * screen counting down to it. The whole day/night cycle is gone: darkness is a property of the
-     * ground now (`DARK_GROUND_TIER`), so the sky never puts it on.
+     * ground now, carried on the location's own label, so the sky never puts it on.
      *
      * Asserted at 23:30, deliberately: this is the hour that used to produce it.
      */
@@ -365,4 +369,53 @@ test('a sign says who holds it, in its own colour', async ({ page }) => {
   expect(seen.get('looters')!.mark).toBe('insignia-looters');
   expect(seen.get('government')!.mark).toBe('insignia-government');
   expect(seen.get('crew')!.mark).toBe('side-mark-crew');
+});
+
+/**
+ * Ground with no ladder at all (maintainer, 2026-10-23): Arca's Mausoleums.
+ *
+ * A tomb is the city's trait and is worth how many of the eight you hold, so there is nothing to
+ * work up and the sheet says so rather than drawing a ladder with one rung. Measured on the
+ * screen, because that is the whole of the change a player can see: the unit tests can only say
+ * that `upgradeCost` is absent.
+ */
+test('a Mausoleum shows no level and offers no upgrade, where its neighbours do', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  await installApi(page, me);
+  await page.route('**/api/city/gravefields', (route) => {
+    const detail = districtDetailFor('gravefields');
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      // Held by this crew, so the sheet draws the part of itself that an upgrade would live in.
+      body: JSON.stringify({
+        ...detail,
+        locations: detail.locations.map((one) =>
+          one.location.id === TOMB
+            ? { ...one, holder: { kind: 'crew', baseId: me.base.id, name: 'Mine' } }
+            : one,
+        ),
+      }),
+    });
+  });
+  await page.goto('/game/city/gravefields');
+  await settleFonts(page);
+
+  await page.getByTestId(`site-${TOMB}`).click();
+  await expect(page.getByTestId(`location-${TOMB}`)).toBeVisible();
+  await expect(page.getByTestId(`level-${TOMB}`)).toHaveCount(0);
+  await expect(page.getByTestId(`no-upgrade-${TOMB}`)).toContainText(
+    'This ground is never worked up',
+  );
+  // The trait itself is still on the card: it is the reason to take one.
+  await expect(page.getByTestId(`location-${TOMB}`)).toContainText('Death Cloaks');
+  expect(await screenOverflows(page)).toEqual([]);
+
+  // ...and a plain plot in the same district still has its pips, so this is the location and not
+  // the screen.
+  await page.keyboard.press('Escape');
+  await page.getByTestId('site-gravefields-mourners').click();
+  await expect(page.getByTestId('level-gravefields-mourners')).toBeVisible();
 });

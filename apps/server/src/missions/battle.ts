@@ -53,13 +53,14 @@ export interface MissionBattle {
   /** The enemy's dead, which is what the job pays a name for (§D7, `missionInfamyForKills`). */
   killed: Army;
   /**
-   * Arca's ledgers of the enemy's dead (`SkirmishOutcome.kills`): the bodies that fell too
-   * intimidated to fire, which the Fight Pit pays over, and those credited to a SPECTACLE shooter,
-   * paid twice (`missionInfamySurcharge`). The enemy's only, whoever held the field: the crew's
-   * own dead are nobody's to be paid for. Both are already inside `killed`.
+   * The ledgers of the enemy's dead the job pays over (`SkirmishOutcome.kills`): those credited to
+   * a SPECTACLE shooter, paid twice, and those credited to the crew's Wonders of Engineering, which
+   * the Robot Pit pays over (batch A10, 2026-10-22; it paid on the intimidated dead before). The
+   * enemy's only, whoever held the field: the crew's own dead are nobody's to be paid for. Both are
+   * already inside `killed`.
    */
-  intimidatedKills: Army;
   spectacleKills: Army;
+  wonderKills: Army;
   /** ...and the ones that did, `force` less `lost`. */
   home: Army;
   /**
@@ -180,8 +181,8 @@ export function fightMissionBattle(args: {
     recovered: forceSize(fell) - forceSize(lost),
     killed,
     // The enemy defends every job, so the ledgers of the dead the job pays for are the defender's.
-    intimidatedKills: fought.kills.defender.intimidated,
     spectacleKills: fought.kills.defender.spectacle,
+    wonderKills: fought.kills.defender.wonders,
     fledEnemy,
     robotsMade: fought.adHocArmy?.attacker.made ?? 0,
     home,
@@ -192,20 +193,20 @@ export function fightMissionBattle(args: {
 }
 
 /**
- * What the Fight Pit and SPECTACLE add to a job's infamy, on top of the ordinary figure that
- * already counts those bodies once (maintainer, 2026-10-06: "all units that were intimidated").
+ * What SPECTACLE and the Robot Pit add to a job's infamy, on top of the ordinary figure that
+ * already counts those bodies once.
  *
  * The same two surcharges the declared-fight settle pays (`battle/resolve.ts`), at the job's own
  * rate: half a point a unit slot, rounded up once on the whole surcharge, which is the shape
- * `missionInfamyForBattle` already has. `intimidatedInfamyPercent` is the crew's, off the Pit.
+ * `missionInfamyForBattle` already has. `wonderInfamyPercent` is the crew's, off the Robot Pit.
  */
 export function missionInfamySurcharge(
-  battle: Pick<MissionBattle, 'intimidatedKills' | 'spectacleKills'>,
-  intimidatedInfamyPercent: number,
+  battle: Pick<MissionBattle, 'spectacleKills' | 'wonderKills'>,
+  wonderInfamyPercent: number,
 ): number {
   const points =
-    (infamyForKills(battle.intimidatedKills) * intimidatedInfamyPercent) / 100 +
-    infamyForKills(battle.spectacleKills);
+    infamyForKills(battle.spectacleKills) +
+    (infamyForKills(battle.wonderKills) * wonderInfamyPercent) / 100;
   return Math.ceil(points * MISSION_INFAMY_PER_UNIT_SLOT);
 }
 

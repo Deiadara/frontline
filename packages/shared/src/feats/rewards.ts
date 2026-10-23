@@ -214,3 +214,24 @@ export const FEAT_REWARD_BANDS: Readonly<
 export function featRewardBand(era: FeatEra, size: FeatSize): { min: number; max: number } {
   return FEAT_REWARD_BANDS[era][size];
 }
+
+/**
+ * A reward with Chrome Row's lift on it (`feat_reward`, maintainer 2026-10-18): `percent` more of
+ * every resource and of the XP, each rounded. Items, units, boosts and pages are not resources and
+ * are paid as written. The claim pays this, the waste quote measures it, and the screen draws it.
+ */
+export function liftedFeatReward(reward: FeatReward, percent: number): FeatReward {
+  if (percent <= 0) return reward;
+  const lift = (amount: number): number => Math.round(amount * (1 + percent / 100));
+  const resources =
+    reward.resources === undefined
+      ? undefined
+      : (Object.fromEntries(
+          Object.entries(reward.resources).map(([key, amount]) => [key, lift(amount ?? 0)]),
+        ) as PartialResources);
+  return {
+    ...reward,
+    ...(resources === undefined ? {} : { resources }),
+    ...(reward.xp === undefined ? {} : { xp: lift(reward.xp) }),
+  };
+}

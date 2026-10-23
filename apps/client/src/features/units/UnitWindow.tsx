@@ -1,8 +1,8 @@
 import {
-  COMBAT_CONTEXT_LABELS,
-  UNIT_MODIFIERS,
   findUnit,
+  groundAffinityRows,
   isCombineUnit,
+  modifierRow,
   unitRules,
   type UnitOption,
   type UnitSpec,
@@ -12,7 +12,6 @@ import { HoverCard } from '../../components/ui/HoverCard';
 import { Modal } from '../../components/ui/Modal';
 import { useUnits } from '../../lib/queries';
 import { UnitCard } from './UnitCard';
-import { unitAffinities } from './UnitSheet';
 
 /**
  * One unit card, everywhere a unit is named (maintainer, 2026-09-20).
@@ -67,17 +66,13 @@ export function catalogueOption(spec: UnitSpec, extraRules: UnitOption['rules'] 
     musteredAt: spec.musteredAt,
     unique: spec.unique ?? false,
     stats: spec.stats,
-    modifiers: spec.modifiers.map((id) => ({
-      label: UNIT_MODIFIERS[id].label,
-      description: UNIT_MODIFIERS[id].description,
-      // The entry's own override when it has one, and its context's clause otherwise: the same
-      // pair the server assembles for a roster row (`units/roster.ts`), so the two never differ.
-      when:
-        (UNIT_MODIFIERS[id] as { when?: string }).when ??
-        COMBAT_CONTEXT_LABELS[UNIT_MODIFIERS[id].context].when,
-    })),
+    // The shared rows the server's roster draws too (`units/ground-tags.ts`), so the two never
+    // name or colour a tag differently.
+    modifiers: spec.modifiers.map((id) =>
+      modifierRow(id, { golden: spec.goldenModifiers?.includes(id) === true }),
+    ),
     rules: [...extraRules, ...unitRules(spec)],
-    affinities: unitAffinities(spec),
+    affinities: groundAffinityRows(spec),
     cost: {},
     musterSeconds: 0,
     unitSlots: spec.unitSlots,

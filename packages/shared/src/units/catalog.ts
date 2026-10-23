@@ -3,8 +3,10 @@ import { UNIT_RULES, UNIT_RULE_IDS, type UnitRuleId, type UnitRuleSpec } from '.
 import { BUILDING_KINDS, type BuildingKind } from '../building/kinds.js';
 import { findModification } from '../building/modifications.js';
 import { findVehicle, type ColumnUnit, type RiderGroup } from '../building/vehicles.js';
-import { ENV_LABEL_IDS, type EnvLabelId } from '../city/labels.js';
+import { ENV_LABEL_IDS, type AffinitySign, type EnvLabelId } from '../city/labels.js';
 import { ARCA_TOMB_IDS, findLocation } from '../city/atlas.js';
+import { SIGNAL_CAP_PER_SOURCE, SIGNAL_SOURCE_IDS } from '../city/signal-sources.js';
+import { IRONSIDES_MUSTER_GROUNDS } from '../city/ironsides-ground.js';
 import type { PartialResources } from '../resources.js';
 import { effectiveSpeed } from '../time/speed.js';
 import { UNIT_MODIFIERS, type UnitModifierId, type UnitStats } from './stats.js';
@@ -87,7 +89,7 @@ export type UnitRequirement =
    * One named location held (maintainer, 2026-10-09): Box Nine for the Snipers, the Mess Room for
    * the Breakers. Unlike `location`, holding it cuts nothing off the muster.
    */
-  | { kind: 'place'; locationId: string };
+  | { kind: 'place'; locationId: string; orLocationIds?: readonly string[] };
 
 export interface UnitSpec {
   id: string;
@@ -140,6 +142,11 @@ export interface UnitSpec {
    */
   doorSteps?: readonly [string, string, string, string];
   /**
+   * The same ladder off a doubling ground (`unit_door_double`, the Ascension Clinic for the
+   * Juggernauts, batch A12): twice the figures, the tags at II, in the player's words.
+   */
+  doubledDoorSteps?: readonly [string, string, string, string];
+  /**
    * Whether this unit patches the line back together between volleys (§A5).
    *
    * The second flag on this interface, and it is here for the same reason as `taunts`: it is not
@@ -183,6 +190,20 @@ export interface UnitSpec {
    * the fight at all (`holdsTheLine`); it used to hold only while over half of it stood.
    */
   stalwart?: boolean;
+  /** UNDEAD (Frankenstein's Lab at level 5, 2026-10-19): rises again at half, until under 100. */
+  undead?: boolean;
+  /** SCARECROW (the Quiet Ward at level 5, 2026-10-19): the fight's ground turns Eerie by count. */
+  scarecrow?: boolean;
+  /**
+   * SIGNAL (the Cyphon, batch A12, 2026-10-23): fifty of them kept per Signal Source held
+   * (`capPerHold`), and five more evasion each per Source (`SIGNAL_EVASION_PER_SOURCE`).
+   */
+  signal?: boolean;
+  /**
+   * CROWD CONTROL (the Cyphon, batch A12): five more percent damage for every hundred unit slots the
+   * enemy side fields in the fight (`CROWD_CONTROL_PERCENT_PER_100_SLOTS`).
+   */
+  crowd_control?: boolean;
   /**
    * The Saint's aura (maintainer, 2026-10-05: "presence alone steadies everyone who can see them").
    * While a stack with it stands and has not broken, every other stack on its side is held at the
@@ -230,7 +251,7 @@ export interface UnitSpec {
    * 2026-09-19).
    *
    * The Anodics, and the one sheet in the game whose *environment* is the weapon. They already
-   * fight better in a racket (`affinities.noisy: 11`); this is the other half, which is that
+   * fight better in a racket (their Noisy advantage, `affinities.noisy: 1`); this is the other half, which is that
    * they bring one. See {@link loudGround}: the enemy's stacks are built against a copy of the
    * battlefield with `noisy` on it, so what the din costs is decided by each enemy sheet's own
    * armour, morale and affinities rather than by a flat number here.
@@ -285,8 +306,6 @@ export interface UnitSpec {
   drunk?: boolean;
   /** Lifts the morale of the Rabble beside it, a dog's slots of them ({@link UNIT_RULES.good_boy}). */
   good_boy?: boolean;
-  /** Out of the ambush, and twice as hard to hit up close ({@link UNIT_RULES.rooftop}). */
-  rooftop?: boolean;
   /** Every journey this unit is part of takes half the time ({@link UNIT_RULES.shortcut}). */
   shortcut?: boolean;
   /** While it lives, the enemy's stealth in a fight is halved ({@link UNIT_RULES.perception}). */
@@ -318,6 +337,11 @@ export interface UnitSpec {
    */
   goldenModifiers?: readonly UnitModifierId[];
   /**
+   * Rules this crew holds at level II: the same tag granted by two held locations (maintainer,
+   * 2026-10-17), with its effect doubled as `units/tag-levels.ts` defines. Absent is level I.
+   */
+  ruleLevels?: Partial<Record<UnitRuleId, number>>;
+  /**
    * Who fields this sheet, when it is not the player (maintainer, 2026-09-19).
    *
    * The Combine's own units: the conscripts, the grey infantry, the enforcers, the suppressors
@@ -346,8 +370,9 @@ export interface UnitSpec {
   stats: UnitStats;
   modifiers: readonly UnitModifierId[];
   /**
-   * Percentage points **per tier** added to what an environment label is already worth to this
-   * unit (`city/labels.ts`).
+   * The unit's ground affinities: an advantage (+1) or a disadvantage (-1) on a label, worth a flat
+   * `GROUND_AFFINITY_PERCENT` per tier on top of what the label is already worth to it
+   * (`city/labels.ts`; maintainer, 2026-10-19: the same 10% a tier for every unit).
    *
    * Almost every unit leaves this empty and is answered by the label's own stat rule: a
    * Juggernaut cooks in the heat because it is wearing ninety-five points of armour, not because
@@ -355,7 +380,7 @@ export interface UnitSpec {
    * express: Anodics fight *better* in a room full of noise, and no combination of their eleven
    * numbers says so.
    */
-  affinities?: Partial<Record<EnvLabelId, number>>;
+  affinities?: Partial<Record<EnvLabelId, AffinitySign>>;
   /**
    * Labels whose baseline simply does not apply. The affinity, if any, still does.
    *
@@ -417,7 +442,10 @@ const fitted = (modificationId: string): UnitRequirement => ({
 /** Any one of these locations held, and the best of them cuts the muster. */
 const holds = (...locationIds: string[]): UnitRequirement => ({ kind: 'location', locationIds });
 /** One named location on the map, held. */
-const place = (locationId: string): UnitRequirement => ({ kind: 'place', locationId });
+const place = (locationId: string, ...orLocationIds: string[]): UnitRequirement =>
+  orLocationIds.length === 0
+    ? { kind: 'place', locationId }
+    : { kind: 'place', locationId, orLocationIds };
 /** The ground authored as this unit's door, or any of these locations as well. */
 const door = (unitId: string, ...orLocationIds: string[]): UnitRequirement =>
   orLocationIds.length === 0 ? { kind: 'door', unitId } : { kind: 'door', unitId, orLocationIds };
@@ -478,7 +506,7 @@ export const UNIT_CATALOG: readonly UnitSpec[] = [
     unique: false,
     /*
      * They are the noise. `loud` puts `noisy` on the ground the other side is standing on, which
-     * is the same label their own `affinities.noisy: 11` already rewards them for: this sheet
+     * is the same label their own Noisy advantage (`affinities.noisy: 1`) already rewards them for: this sheet
      * wants a room it cannot hear itself think in, so it brings one.
      */
     loud: true,
@@ -535,13 +563,12 @@ export const UNIT_CATALOG: readonly UnitSpec[] = [
      * **Noisy** is the headline and it is not a metaphor: they are running on something that turns
      * a room full of machinery into a reason to keep going, and a press hall or a full tavern is
      * where they are worth twice what they cost. **Crammed** doubles down on the close-quarters
-     * modifier they already carry. **Open** is the bill for both: in a yard with sightlines they
-     * are a slow target with a bottle.
+     * modifier they already carry.
      *
      * **Eerie** is the quiet one: they are far too wired to be unnerved by anything, which is not
      * courage and does not need to be.
      */
-    affinities: { noisy: 11, crammed: 7, eerie: 5, open: -5 },
+    affinities: { noisy: 1, crammed: 1, eerie: 1 },
   },
   {
     id: 'sparks',
@@ -608,7 +635,8 @@ export const UNIT_CATALOG: readonly UnitSpec[] = [
       lootCapacity: 60,
       intimidation: 5,
     }),
-    modifiers: ['urban_bonus', 'ambush'],
+    // AMBUSH removed (maintainer, 2026-10-19).
+    modifiers: ['urban_bonus'],
   },
 
   // --------------------------------------------------------------- regulars
@@ -620,7 +648,8 @@ export const UNIT_CATALOG: readonly UnitSpec[] = [
     musteredAt: 'gauntlet',
     unique: false,
     // And the Mess Room, where they drink (maintainer, 2026-10-09).
-    requires: [gauntlet(4), place('marshalling-yards-messroom')],
+    // The Mess Room, or since 2026-10-17 the Long Ladle on Glasshouse Fields, which is the same bar.
+    requires: [gauntlet(4), place('marshalling-yards-messroom', 'glasshouse-fields-ladle')],
     cost: { caps: 120, supplies: 20, scrap: 60, oil: 15 },
     musterSeconds: 150,
     unitSlots: 2,
@@ -685,7 +714,8 @@ export const UNIT_CATALOG: readonly UnitSpec[] = [
     blurb: 'Lightly armed and hard to pin down. Fighting them is easy. Finding them is the job.',
     musteredAt: 'gauntlet',
     unique: false,
-    requires: [gauntlet(6)],
+    // Trained at the Umbral Hideout (batch A9, maintainer 2026-10-19), on top of the Gauntlet.
+    requires: [gauntlet(6), place('annexes-umbral')],
     cost: { caps: 230, supplies: 25, oil: 20 },
     musterSeconds: 180,
     unitSlots: 2,
@@ -701,12 +731,15 @@ export const UNIT_CATALOG: readonly UnitSpec[] = [
       range: 15,
       offense: 310,
       evasion: 35,
-      stealth: 85,
+      // 85 until batch A9 (2026-10-19): the Umbral Hideout gives the rest back by level.
+      stealth: 75,
       lootCapacity: 25,
       intimidation: 5,
     }),
-    modifiers: ['night_operations', 'ambush'],
-    affinities: { dark: 8, foggy: 4, noisy: -7 },
+    // AMBUSH is a golden tag (maintainer, 2026-10-19): the opening strike alone.
+    goldenModifiers: ['ambush'],
+    modifiers: ['ambush'],
+    affinities: { dark: 1, foggy: 1, noisy: -1 },
   },
   {
     id: 'road_reavers',
@@ -738,7 +771,7 @@ export const UNIT_CATALOG: readonly UnitSpec[] = [
     // Motorcycles. Wet, snow and a corridor are all the same answer.
     // They are the noise. Somewhere already loud is somewhere nobody hears them coming until
     // the engines are the only thing anybody can hear.
-    affinities: { wet: -6, snowy: -7, crammed: -7, open: 6, noisy: 8 },
+    affinities: { wet: -1, snowy: -1, crammed: -1, noisy: 1 },
   },
   /**
    * The wall, and the only unit in the game that is not trying to win the fight.
@@ -763,9 +796,17 @@ export const UNIT_CATALOG: readonly UnitSpec[] = [
     musteredAt: 'gauntlet',
     unique: false,
     taunts: true,
-    requires: [gauntlet(5), structure('scrapyard', 5), structure('gate', 6)],
+    // Trained only where a crew holds an Ironsides muster ground (batch A10, maintainer
+    // 2026-10-22): the Outer Berm first, on top of the buildings.
+    requires: [
+      gauntlet(5),
+      structure('scrapyard', 5),
+      structure('gate', 6),
+      place(...IRONSIDES_MUSTER_GROUNDS),
+    ],
     cost: { caps: 200, supplies: 30, scrap: 140, highQualityMetal: 10 },
-    musterSeconds: 240,
+    // Eight minutes a batch at base since batch A12 (maintainer, 2026-10-23); it was four.
+    musterSeconds: 480,
     unitSlots: 3,
     stats: sheet({
       speed: 22,
@@ -797,7 +838,7 @@ export const UNIT_CATALOG: readonly UnitSpec[] = [
     }),
     modifiers: ['guard'],
     // Salvaged plate, worn all day. The cold is somebody else's problem.
-    affinities: { cold: 5, hot: -5, snowy: -4 },
+    affinities: { cold: 1, hot: -1, snowy: -1 },
   },
   {
     id: 'ash_walkers',
@@ -806,7 +847,8 @@ export const UNIT_CATALOG: readonly UnitSpec[] = [
     blurb: 'Chem-suited troops who go where the air is wrong and come back out of it.',
     musteredAt: 'gauntlet',
     unique: false,
-    requires: [gauntlet(6), structure('greenhouse', 5)],
+    // The Weeping Junction held on top of the buildings (maintainer, 2026-10-19).
+    requires: [gauntlet(6), structure('greenhouse', 5), place('undergrid-junction')],
     cost: { caps: 190, supplies: 30, scrap: 20, oil: 10 },
     musterSeconds: 220,
     unitSlots: 2,
@@ -845,7 +887,7 @@ export const UNIT_CATALOG: readonly UnitSpec[] = [
     // your own breathing in your ears is no way to be somewhere that is already wrong.
     // A visor and a filter is no way to hear anything coming: the suit that makes the air
     // survivable is the reason a racket is worse for them than for anybody else.
-    affinities: { hot: -4, noisy: -8 },
+    affinities: { hot: -1, noisy: -1 },
   },
 
   // ------------------------------------------------------------ specialists
@@ -888,11 +930,9 @@ export const UNIT_CATALOG: readonly UnitSpec[] = [
      * counter: with it, a Sniper beat a Road Reaver in both directions and the whole range/speed
      * axis collapsed. Reach is the Sniper's edge and it is supposed to end when the enemy arrives.
      */
-    // ROOFTOP is a rule since 2026-10-09 (it was a modifier), and the Snipers keep it on the sheet.
-    rooftop: true,
     modifiers: ['open_field'],
     // A rifle is a promise about a sightline, and fog, wind and a low ceiling all break it.
-    affinities: { elevated: 7, foggy: -7, windy: -5 },
+    affinities: { elevated: 1, foggy: -1, windy: -1 },
   },
   {
     id: 'stitchers',
@@ -950,9 +990,10 @@ export const UNIT_CATALOG: readonly UnitSpec[] = [
       lootCapacity: 20,
       intimidation: 2,
     }),
-    modifiers: ['guard'],
+    // GUARD came off on 2026-10-17 (maintainer): a medic is not who holds the ground.
+    modifiers: [],
     // Medics are not fighting; what stops them is not being able to find anybody.
-    affinities: { dark: -6, foggy: -5, eerie: -5 },
+    affinities: { dark: -1, foggy: -1, eerie: -1 },
   },
   {
     id: 'demolishers',
@@ -973,7 +1014,9 @@ export const UNIT_CATALOG: readonly UnitSpec[] = [
       armor: 32,
       resistances: { explosive: 45, energy: -25 },
       damageType: 'explosive',
-      penetration: 20,
+      // 20 until Armour Piercing left the game (2026-10-19). 45 is the mean
+      // armour of the armoured sheets, rounded: a typical plated target's armour now does nothing.
+      penetration: 45,
       range: 40,
       offense: 420,
       evasion: 6,
@@ -981,7 +1024,7 @@ export const UNIT_CATALOG: readonly UnitSpec[] = [
       lootCapacity: 25,
       intimidation: 45,
     }),
-    modifiers: ['breaching', 'armor_piercing'],
+    modifiers: ['breaching'],
   },
   {
     id: 'kite_crews',
@@ -1015,10 +1058,9 @@ export const UNIT_CATALOG: readonly UnitSpec[] = [
       lootCapacity: 12,
       intimidation: 10,
     }),
-    // ROOFTOP comes from the Repeater Mast at level 5 now (2026-10-09), not the sheet.
     modifiers: ['open_field', 'tracking'],
     // Drones. Weather is the whole of their problem and the ground is none of it.
-    affinities: { windy: -9, foggy: -6, elevated: 6 },
+    affinities: { windy: -1, foggy: -1, elevated: 1 },
   },
   {
     id: 'netrunners',
@@ -1068,10 +1110,12 @@ export const UNIT_CATALOG: readonly UnitSpec[] = [
     // `armor_piercing` is gone with the damage that made it mean anything: 30% more of twenty is
     // six. `tracking` went for the same reason (maintainer, 2026-09-26): a cut to the enemy's dodge
     // is worth nothing to a sheet whose shots do nothing.
-    modifiers: ['night_operations'],
+    modifiers: [],
     jammer: true,
-    // They work off other people's augmentations, and a wet street does nothing to that.
-    affinities: { crammed: 5, eerie: -4 },
+    // They work off other people's augmentations, and a wet street does nothing to that. The dark
+    // is theirs since Unlit left the game (2026-10-22): the keyword they carried for it is gone
+    // and the affinity says the same thing on the one channel darkness still has.
+    affinities: { crammed: 1, eerie: -1, dark: 1 },
   },
   {
     id: 'sleepers',
@@ -1099,6 +1143,8 @@ export const UNIT_CATALOG: readonly UnitSpec[] = [
       lootCapacity: 15,
       intimidation: 10,
     }),
+    // AMBUSH is a golden tag (maintainer, 2026-10-19): the opening strike alone.
+    goldenModifiers: ['ambush'],
     modifiers: ['ambush', 'urban_bonus'],
     // §A4: the one sheet that can be somewhere before you have said you want it.
     sleeper: true,
@@ -1144,13 +1190,14 @@ export const UNIT_CATALOG: readonly UnitSpec[] = [
       lootCapacity: 0,
       intimidation: 45,
     }),
-    modifiers: ['ambush', 'night_operations', 'guard'],
+    // AMBUSH removed (maintainer, 2026-10-19).
+    modifiers: ['guard'],
     /**
      * They hunt by nose, so the two labels that blind everybody else are the two they are best in.
      * What stops them is noise, a press hall is a dog with no ears, and anything that makes the
      * handler's job harder makes theirs impossible.
      */
-    affinities: { dark: 7, foggy: 9, noisy: -7 },
+    affinities: { dark: 1, foggy: 1, noisy: -1 },
   },
   {
     id: 'juggernauts',
@@ -1169,7 +1216,8 @@ export const UNIT_CATALOG: readonly UnitSpec[] = [
       gauntlet(11),
       structure('generator', 10),
       structure('infirmary', 9),
-      door('juggernauts', 'annexes-ward', 'ccs-ascension'),
+      // Not the Quiet Ward since it trains the Twins alone (batch A9, 2026-10-19).
+      door('juggernauts', 'ccs-ascension'),
     ],
     cost: { caps: 700, supplies: 105, scrap: 50, oil: 200, highQualityMetal: 20 },
     musterSeconds: 900,
@@ -1179,6 +1227,13 @@ export const UNIT_CATALOG: readonly UnitSpec[] = [
       '+100 vitality, and Wet, Cold and Snowy ground is home to them.',
       '+50 damage, and they taunt: the enemy fires on them rather than on the line.',
       'BLOWOUT: when one dies it bursts, dealing its damage to as many enemy unit slots as it had.',
+    ],
+    // The Ascension Clinic's reading of the same four steps (batch A12, 2026-10-23).
+    doubledDoorSteps: [
+      '+40 range.',
+      '+200 vitality, and Wet, Cold and Snowy ground is home to them.',
+      '+100 damage, and TAUNT II: they draw fire as a wall twice their size would.',
+      'BLOWOUT II: when one dies it bursts over twice the enemy unit slots it had.',
     ],
     stats: sheet({
       speed: 25,
@@ -1192,7 +1247,9 @@ export const UNIT_CATALOG: readonly UnitSpec[] = [
       damageType: 'explosive',
       // Ninety-five points of plate does not care about a pipe.
       resistances: { ballistic: 40, blade: 50, energy: -35, blunt: 25 },
-      penetration: 18,
+      // 18 until Armour Piercing left the game (2026-10-19). 45 is the mean
+      // armour of the armoured sheets, rounded: a typical plated target's armour now does nothing.
+      penetration: 45,
       range: 45,
       offense: 355,
       evasion: 2,
@@ -1200,7 +1257,7 @@ export const UNIT_CATALOG: readonly UnitSpec[] = [
       lootCapacity: 50,
       intimidation: 75,
     }),
-    modifiers: ['armor_piercing'],
+    modifiers: [],
   },
   {
     id: 'hollow_men',
@@ -1214,13 +1271,14 @@ export const UNIT_CATALOG: readonly UnitSpec[] = [
     blurb: 'Shock troops with the fear surgically removed. It took the rest of it with it.',
     musteredAt: 'gauntlet',
     unique: false,
-    // Made in Arch Nineteen on the Viaduct (maintainer, 2026-10-13), not in any gene clinic; the
-    // structures stay, and so does their blueprint (`bp_hollow_men`, read off the document).
+    // Made in the Blacksite's Psychic Ward since batch A10 (maintainer, 2026-10-22), Arch Nineteen
+    // on the Viaduct before it; the structures stay, and so does their blueprint (`bp_hollow_men`,
+    // read off the document).
     requires: [
       gauntlet(12),
       structure('infirmary', 10),
       structure('lab', 13),
-      place('viaduct-archnineteen'),
+      place('blacksite-blackward'),
     ],
     cost: { caps: 650, supplies: 200, highQualityMetal: 25 },
     // Nothing left in them to frighten (2026-10-13): their morale does not drop in a fight.
@@ -1242,14 +1300,15 @@ export const UNIT_CATALOG: readonly UnitSpec[] = [
       lootCapacity: 30,
       intimidation: 70,
     }),
-    // Terror is Arch Nineteen's to hand over at level 5, in gold (2026-10-13), not the sheet's.
+    // Terror is the Psychic Ward's to hand over at level 5 (batch A10), not the sheet's.
     modifiers: ['close_quarters'],
     // The fear was removed surgically. So was most of the rest of it.
     immuneTo: ['eerie'],
   },
   {
     id: 'the_condemned',
-    name: 'The Condemned',
+    // "Condemned" since 2026-10-17 (maintainer); the id stays, as every save is keyed on it.
+    name: 'Condemned',
     tier: 'rabble',
     blurb: 'Death row, handed one last chance and a blade. Nothing left to threaten them with.',
     musteredAt: 'gauntlet',
@@ -1282,7 +1341,7 @@ export const UNIT_CATALOG: readonly UnitSpec[] = [
     }),
     modifiers: ['last_stand', 'close_quarters'],
     // Nothing left to threaten them with, which covers every room in the city.
-    affinities: { eerie: 8, crammed: 5 },
+    affinities: { eerie: 1, crammed: 1 },
   },
 
   // -------------------------------------------------------------- legendary
@@ -1300,7 +1359,12 @@ export const UNIT_CATALOG: readonly UnitSpec[] = [
       'Experimental full-spectrum cloak. Invisible until it strikes, and then briefly visible.',
     musteredAt: 'lab',
     unique: true,
-    requires: [gauntlet(15), holds('annexes-uplink', 'ccs-uplink')],
+    /*
+     * No ground of its own since the Annexe Uplink went to special missions (batch A9, maintainer
+     * 2026-10-19: "the Specter becomes unobtainable"), the Command Uplink with it.
+     * TODO(fourth city): the fourth city must give the Specter an area to be mustered from.
+     */
+    requires: [gauntlet(15), holds()],
     cost: { caps: 1500, supplies: 225, oil: 300, highQualityMetal: 250 },
     musterSeconds: 3600,
     unitSlots: 8,
@@ -1319,7 +1383,9 @@ export const UNIT_CATALOG: readonly UnitSpec[] = [
       lootCapacity: 20,
       intimidation: 80,
     }),
-    modifiers: ['ambush', 'night_operations'],
+    // AMBUSH is a golden tag (maintainer, 2026-10-19): the opening strike alone.
+    goldenModifiers: ['ambush'],
+    modifiers: ['ambush'],
     unspyable: true,
     /*
      * A full-spectrum cloak defeats eyes. It does nothing at all about ears, and that is what the
@@ -1329,7 +1395,7 @@ export const UNIT_CATALOG: readonly UnitSpec[] = [
      * one legendary with no written weakness. Worth an answer eventually; it is not a regression,
      * because nothing has been able to exploit the old one since the Bell-Ringers went.
      */
-    affinities: { dark: 10, eerie: 8, noisy: -8 },
+    affinities: { dark: 1, eerie: 1, noisy: -1 },
   },
   {
     id: 'the_abomination',
@@ -1338,7 +1404,8 @@ export const UNIT_CATALOG: readonly UnitSpec[] = [
     blurb: 'A failed experiment that became a weapon. Unstable, devastating, and not steerable.',
     musteredAt: 'lab',
     unique: true,
-    requires: [gauntlet(15), holds('undergrid-lair')],
+    // Frankenstein's Lab and nowhere else (maintainer, 2026-10-19): the Laundry Stair opens it no more.
+    requires: [gauntlet(15), place('undergrid-frankenstein')],
     cost: { caps: 1400, supplies: 400, highQualityMetal: 200 },
     musterSeconds: 4200,
     unitSlots: 10,
@@ -1360,7 +1427,8 @@ export const UNIT_CATALOG: readonly UnitSpec[] = [
     modifiers: ['terror', 'close_quarters'],
     // It breathes chlorine by preference and nothing about a room has ever unsettled it.
     immuneTo: ['toxic', 'eerie'],
-    affinities: { cold: 4, crammed: 4 },
+    // A DARK advantage (maintainer, 2026-10-19): the lab it came out of has never had a light on.
+    affinities: { cold: 1, crammed: 1, dark: 1 },
   },
   {
     id: 'the_colossus',
@@ -1373,15 +1441,11 @@ export const UNIT_CATALOG: readonly UnitSpec[] = [
     // It does not go round the gate. It goes through, and takes some of the gate with it.
     wall_breaker: true,
     /**
-     * A crane, and there are two in the city.
-     *
-     * Some things can only be assembled standing up, which is what a Construction Site is for. The
-     * The CCS has one and so do The Annexes: deliberately, because for a while the Spire had
-     * the only one, and the Spire is the *end* of the game: a legendary unit gated on the last
-     * district anybody takes is a legendary unit nobody ever fields. Sigma is difficulty 6, which
-     * puts the Colossus in the same band as the Specter and the Juggernaut.
+     * The Junkyard and nowhere else (maintainer, 2026-10-19), with its blueprint (`bp_the_colossus`,
+     * a clause the document synthesises), the Gauntlet at 15 and the Scrapyard at 18. It was the
+     * two cranes, the Annexes' and the Spire's scaffolds, which open it no more.
      */
-    requires: [gauntlet(15), structure('scrapyard', 18), holds('annexes-scaffold', 'ccs-scaffold')],
+    requires: [gauntlet(15), structure('scrapyard', 18), place('steelbelt-junkyard')],
     cost: { caps: 2200, supplies: 330, scrap: 900, oil: 600, highQualityMetal: 400 },
     musterSeconds: 5400,
     unitSlots: 12,
@@ -1397,7 +1461,9 @@ export const UNIT_CATALOG: readonly UnitSpec[] = [
       damageType: 'explosive',
       // You may hit it with whatever you have brought.
       resistances: { ballistic: 70, blade: 80, explosive: 40, energy: -30, blunt: 40 },
-      penetration: 25,
+      // 25 until Armour Piercing left the game (2026-10-19). 45 is the mean
+      // armour of the armoured sheets, rounded: a typical plated target's armour now does nothing.
+      penetration: 45,
       range: 60,
       offense: 490,
       evasion: 0,
@@ -1406,12 +1472,12 @@ export const UNIT_CATALOG: readonly UnitSpec[] = [
       intimidation: 95,
     }),
     // Breaching went when the Wall Breaker became the whole side's version of it.
-    modifiers: ['armor_piercing'],
+    modifiers: [],
     // A walking fortress is a machine: it is not frightened and it does not breathe. What it is,
     // is enormous: it cannot get into half the ground on the map and it cooks in its own plate.
     immuneTo: ['eerie', 'toxic'],
     // Crammed ground no longer costs it anything (maintainer, 2026-09-26).
-    affinities: { hot: -5, wet: -4 },
+    affinities: { hot: -1, wet: -1 },
   },
   {
     id: 'the_saint',
@@ -1492,7 +1558,9 @@ export const UNIT_CATALOG: readonly UnitSpec[] = [
       lootCapacity: 40,
       intimidation: 20,
     }),
-    modifiers: ['urban_bonus', 'night_operations', 'tracking'],
+    modifiers: ['urban_bonus', 'tracking'],
+    // She maps what nobody else can see, so the dark is hers (2026-10-22, replacing Unlit).
+    affinities: { dark: 1 },
   },
   /**
    * A specialist, sitting in the legendary block, and both halves of that are deliberate.
@@ -1522,11 +1590,10 @@ export const UNIT_CATALOG: readonly UnitSpec[] = [
      * that is still meat. Two locations rather than one because a unit that survives everything
      * has to cost something on the map rather than only in the stockpile.
      */
-    requires: [
-      structure('lab', 12),
-      holds('undergrid-lair'),
-      holds('annexes-ward', 'ccs-ascension'),
-    ],
+    // The Quiet Ward and nowhere else (batch A9, maintainer 2026-10-19), with their blueprint (a
+    // clause `bp_the_twins` adds) and the Lab: a Wonder, so no legendary rule. The lair and gene
+    // clinic clauses went.
+    requires: [structure('lab', 12), place('annexes-ward')],
     cost: { caps: 460, supplies: 75, scrap: 60, oil: 90, highQualityMetal: 15 },
     musterSeconds: 520,
     unitSlots: 4,
@@ -1560,10 +1627,14 @@ export const UNIT_CATALOG: readonly UnitSpec[] = [
     }),
     // Two heads facing opposite ways is the whole design: it cannot be flanked and it cannot be
     // startled, so it is the thing you put at the front of a line that has to hold.
-    modifiers: ['last_stand', 'night_operations'],
+    // LAST STAND off (batch A9, 2026-10-19).
+    modifiers: [],
     // A machine with a face on each side. The dark is not a problem it has, and neither is fear.
+    // The immunity drops the stealth line the label would read off a sheet with none, so the
+    // affinity below is the whole of what the dark is worth to it (2026-10-22, replacing Unlit).
     immuneTo: ['eerie', 'dark'],
-    affinities: { crammed: -6, open: 4 },
+    // A WET disadvantage in place of the CRAMMED one (batch A9, 2026-10-19).
+    affinities: { dark: 1, wet: -1 },
   },
 
   // --------------------------------------------------------------- support
@@ -1642,7 +1713,7 @@ export const UNIT_CATALOG: readonly UnitSpec[] = [
     modifiers: ['urban_bonus'],
     // The same street sense, from the other side: somewhere that feels wrong is somewhere they
     // have the sense to be slow in, and they are not paid enough for it.
-    affinities: { eerie: -9 },
+    affinities: { eerie: -1 },
   },
   {
     id: 'haulers',
@@ -1745,9 +1816,10 @@ export const UNIT_CATALOG: readonly UnitSpec[] = [
       lootCapacity: 15,
       intimidation: 85,
     }),
-    modifiers: ['close_quarters', 'terror'],
-    // A hall with a floor to work on. Mud and a crowd both take the footing away.
-    affinities: { open: 6, crammed: -6, wet: -5 },
+    // TERROR off (batch A9, maintainer 2026-10-19).
+    modifiers: ['close_quarters'],
+    // Mud and a crowd both take the footing away, and the footing is the act.
+    affinities: { crammed: -1, wet: -1 },
   },
 
   /**
@@ -1757,8 +1829,8 @@ export const UNIT_CATALOG: readonly UnitSpec[] = [
    * melee, at 10 to 15, and everything with range was made of paper: a Sniper reaches 95 behind 45
    * vitality and 8 armour. A slug gun is 30, which is further than anything can walk in the time it
    * takes to fire twice and nowhere near far enough to sit at the back, so it holds a line and
-   * shoots off it. `dug_in` because that is the job, `armor_piercing` because a slug is what you
-   * load when the other side turned up in plate.
+   * shoots off it. `dug_in` because that is the job, and penetration because a slug is what you
+   * load when the other side turned up in plate (it was Armour Piercing until 2026-10-19).
    */
   {
     id: 'sluggers',
@@ -1778,7 +1850,9 @@ export const UNIT_CATALOG: readonly UnitSpec[] = [
       armor: 30,
       resistances: { ballistic: 35, explosive: -25 },
       damageType: 'ballistic',
-      penetration: 24,
+      // 24 until Armour Piercing left the game (2026-10-19). 45 is the mean
+      // armour of the armoured sheets, rounded: a typical plated target's armour now does nothing.
+      penetration: 45,
       range: 30,
       offense: 180,
       evasion: 8,
@@ -1786,10 +1860,10 @@ export const UNIT_CATALOG: readonly UnitSpec[] = [
       lootCapacity: 25,
       intimidation: 35,
     }),
-    modifiers: ['guard', 'armor_piercing'],
-    // A slug spreads. Ground that keeps the other side in front of you is worth more than ground
-    // that lets them come round.
-    affinities: { crammed: 5, open: -4 },
+    // GUARD came off on 2026-10-17 (maintainer).
+    modifiers: [],
+    // A slug spreads, so a room where everything is already close is where it is worth most.
+    affinities: { crammed: 1 },
   },
 
   /**
@@ -1818,7 +1892,12 @@ export const UNIT_CATALOG: readonly UnitSpec[] = [
      * keep moving ends up and where the contract finally lapsed. The Garage and the Generator went
      * on 2026-10-09.
      */
-    requires: [gauntlet(15), holds('glasshouse-fields-haulers')],
+    /*
+     * No place trains her (maintainer, 2026-10-17): the Hauler Yard stopped opening her and her new
+     * ground is not on the map yet. The clause names no place, so nothing meets it and the card says
+     * "No place trains it yet" (`describeRequirement`). Pending a new area.
+     */
+    requires: [gauntlet(15), holds()],
     cost: { caps: 1600, supplies: 240, oil: 220, highQualityMetal: 260 },
     musterSeconds: 3600,
     unitSlots: 7,
@@ -1839,9 +1918,10 @@ export const UNIT_CATALOG: readonly UnitSpec[] = [
       lootCapacity: 20,
       intimidation: 80,
     }),
-    modifiers: ['close_quarters', 'ambush'],
-    // Room to move is the whole sheet. Shoulder to shoulder, evasion is worth nothing.
-    affinities: { open: 8, crammed: -10 },
+    // AMBUSH removed (maintainer, 2026-10-19).
+    modifiers: ['close_quarters'],
+    // Shoulder to shoulder, evasion is worth nothing, and evasion is most of the sheet.
+    affinities: { crammed: -1 },
   },
 
   // ------------------------------------------------------------------ the Combine (2026-09-19)
@@ -1886,7 +1966,7 @@ export const UNIT_CATALOG: readonly UnitSpec[] = [
      * the wet all come off a conscript first. The one thing they are used to is the street itself,
      * which is where they were conscripted from.
      */
-    affinities: { dark: -8, noisy: -6, cold: -5, wet: -4, eerie: -7 },
+    affinities: { dark: -1, noisy: -1, cold: -1, wet: -1, eerie: -1 },
   },
   {
     id: 'greycoat',
@@ -1921,7 +2001,7 @@ export const UNIT_CATALOG: readonly UnitSpec[] = [
      * wool is the best thing about them in the cold and the worst in the heat, and a line trained
      * to hold a position does not like being unable to see the position.
      */
-    affinities: { cold: 6, wet: 4, hot: -6, foggy: -5, dark: -4 },
+    affinities: { cold: 1, wet: 1, hot: -1, foggy: -1, dark: -1 },
   },
   {
     id: 'street_enforcers',
@@ -1953,10 +2033,9 @@ export const UNIT_CATALOG: readonly UnitSpec[] = [
     modifiers: ['urban_bonus', 'close_quarters'],
     /*
      * Sealed plate and a full visor: they work in a crammed doorway and in a toxic room where
-     * anybody without a mask cannot, and the same suit is an oven in the heat and a liability on
-     * open ground where the thing coming at them has range.
+     * anybody without a mask cannot, and the same suit is an oven in the heat.
      */
-    affinities: { crammed: 7, toxic: 8, noisy: 4, hot: -8, open: -6 },
+    affinities: { crammed: 1, toxic: 1, noisy: 1, hot: -1 },
   },
   {
     id: 'suppressor',
@@ -1991,7 +2070,7 @@ export const UNIT_CATALOG: readonly UnitSpec[] = [
      * and a crammed room take its range away and leave a crew of two standing behind a heavy
      * object. Elevated ground is what a position like this is chosen for.
      */
-    affinities: { open: 9, elevated: 8, foggy: -9, dark: -7, crammed: -8 },
+    affinities: { elevated: 1, foggy: -1, dark: -1, crammed: -1 },
   },
   {
     id: 'syndic',
@@ -2026,7 +2105,7 @@ export const UNIT_CATALOG: readonly UnitSpec[] = [
      * and what she knows is the yards: inside one she is at home, and anywhere the work is done in
      * the dark by people she has not met she is a suit in a field.
      */
-    affinities: { crammed: 5, toxic: 4, dark: -6, eerie: -8, wet: -4 },
+    affinities: { crammed: 1, toxic: 1, dark: -1, eerie: -1, wet: -1 },
   },
   {
     id: 'executioner',
@@ -2058,10 +2137,10 @@ export const UNIT_CATALOG: readonly UnitSpec[] = [
     modifiers: ['close_quarters', 'terror'],
     /*
      * Sent where arrests have stopped being required, which is indoors, at night, in places
-     * people would rather not be. Open ground is the one shape that does not suit him: it gives
-     * whatever he is walking towards time to see him coming.
+     * people would rather not be. Fog is the one thing that does not suit him: it gives whatever
+     * he is walking towards time to hear him coming.
      */
-    affinities: { dark: 9, eerie: 8, crammed: 7, open: -7, foggy: -3 },
+    affinities: { dark: 1, eerie: 1, crammed: 1, foggy: -1 },
   },
   {
     id: 'directive_xero',
@@ -2098,7 +2177,7 @@ export const UNIT_CATALOG: readonly UnitSpec[] = [
      * a lit hall at the top of a tower: elevated, indoors, and never dark. Weather he has never
      * been out in is weather he is no good in.
      */
-    affinities: { elevated: 8, crammed: 5, snowy: -6, wet: -5, windy: -4 },
+    affinities: { elevated: 1, crammed: 1, snowy: -1, wet: -1, windy: -1 },
   },
 
   // ---------------------------------------------------------------- Arca (2026-10-06)
@@ -2141,7 +2220,7 @@ export const UNIT_CATALOG: readonly UnitSpec[] = [
     }),
     modifiers: ['close_quarters'],
     // At home among graves and in the dark; useless in rain and heat, where the cloth is a weight.
-    affinities: { eerie: 8, dark: 8, wet: -7, hot: -7 },
+    affinities: { eerie: 1, dark: 1, wet: -1, hot: -1 },
   },
 
   // ------------------------------------------- Arca's Combine command (maintainer, 2026-10-07)
@@ -2183,8 +2262,8 @@ export const UNIT_CATALOG: readonly UnitSpec[] = [
       intimidation: 45,
     }),
     modifiers: ['guard'],
-    // A press hall: indoors, lit, and loud with its own machines. Nothing about her works outside.
-    affinities: { crammed: 7, noisy: 6, open: -8, wet: -4 },
+    // A press hall: indoors, lit, and loud with its own machines. Rain is the end of it.
+    affinities: { crammed: 1, noisy: 1, wet: -1 },
   },
   {
     id: 'blood_priest',
@@ -2214,8 +2293,8 @@ export const UNIT_CATALOG: readonly UnitSpec[] = [
       intimidation: 80,
     }),
     modifiers: ['close_quarters', 'terror'],
-    // Cellars and candle smoke. Daylight and open ground are the two things the work cannot stand.
-    affinities: { eerie: 9, dark: 8, crammed: 6, open: -8, hot: -4 },
+    // Cellars and candle smoke. Heat is the one thing the work cannot stand.
+    affinities: { eerie: 1, dark: 1, crammed: 1, hot: -1 },
   },
   {
     id: 'hierarch',
@@ -2248,7 +2327,7 @@ export const UNIT_CATALOG: readonly UnitSpec[] = [
     }),
     modifiers: ['close_quarters', 'guard'],
     // A stone hall he has not left in a decade: indoors, cold, and never crowded enough to hamper him.
-    affinities: { cold: 7, eerie: 6, elevated: 5, wet: -5, noisy: -4 },
+    affinities: { cold: 1, eerie: 1, elevated: 1, wet: -1, noisy: -1 },
   },
 
   // ------------------------------------------------------------------ the Geppetto (2026-10-09)
@@ -2326,6 +2405,93 @@ export const UNIT_CATALOG: readonly UnitSpec[] = [
       intimidation: 10,
     }),
     modifiers: [],
+  },
+  /*
+   * Fish (maintainer, 2026-10-17): defensive Rabble with GUARD. The maintainer set the fighting
+   * sheet; the price, the clock, the slots, the bag and the resistances are Rabble-norm proposals
+   * for review, pitched between the Scrapers and the Ash Walkers at Gauntlet 5. The portrait landed
+   * on 2026-10-19 (`images/fish-portrait.png`, encoded to `assets/unit-fish.webp`). Last in the
+   * catalogue because an art seed is a unit's index here, and filing it beside the Rabble would
+   * renumber every unit after it.
+   */
+  {
+    id: 'fish',
+    name: 'Fish',
+    tier: 'rabble',
+    blurb:
+      'Dock crews in oilskins and salvaged plate. They hold a line the way they hold a net: all of them at once.',
+    musteredAt: 'gauntlet',
+    unique: false,
+    requires: [gauntlet(5)],
+    cost: { caps: 150, supplies: 25, scrap: 25 },
+    musterSeconds: 180,
+    unitSlots: 1,
+    stats: sheet({
+      speed: 35,
+      vitality: 150,
+      morale: 30,
+      armor: 45,
+      damageType: 'ballistic',
+      // Oilskins over plate: a little against a blade, nothing special against anything else.
+      resistances: { blade: 10, blunt: -10 },
+      penetration: 20,
+      range: 60,
+      offense: 200,
+      evasion: 10,
+      stealth: 15,
+      lootCapacity: 20,
+      intimidation: 20,
+    }),
+    modifiers: ['guard'],
+    // Somewhere that feels wrong is where a net line breaks.
+    affinities: { eerie: -1 },
+  },
+
+  // ------------------------------------------- Ashfall's Signal Sources (batch A12, 2026-10-23)
+  /*
+   * The Cyphon (maintainer, 2026-10-23): a Wonder of Engineering raised off any Signal Source held,
+   * high damage and low vitality. Speed, armour, range, morale, stealth, penetration, evasion,
+   * intimidation, the damage type and the four grounds are the maintainer's; the damage, the
+   * vitality, the cost, the slots, the clock and the resistances are proposed. At the end of the
+   * file because `art/manifest.ts` seeds a portrait off the catalogue index. No portrait yet: the
+   * card draws the silhouette until the maintainer's art lands.
+   */
+  {
+    id: 'cyphon',
+    name: 'Cyphon',
+    tier: 'wonder',
+    blurb:
+      'A walking relay on three legs, a charge rack where its chest should be, and nobody inside it. It goes where the signal tells it, and what it reaches, it levels.',
+    musteredAt: 'garage',
+    unique: false,
+    signal: true,
+    crowd_control: true,
+    capPerHold: { locationIds: SIGNAL_SOURCE_IDS, each: SIGNAL_CAP_PER_SOURCE },
+    requires: [holds(...SIGNAL_SOURCE_IDS)],
+    cost: { caps: 300, supplies: 30, scrap: 80, oil: 40, highQualityMetal: 20 },
+    // Three minutes: one held Source is the whole gate, and the bench clock climbs with the gate.
+    musterSeconds: 180,
+    unitSlots: 2,
+    stats: sheet({
+      speed: 60,
+      vitality: 90,
+      morale: 70,
+      armor: 20,
+      damageType: 'explosive',
+      // Plate against a rifle, and a relay a jammer's surge fries.
+      resistances: { ballistic: 20, energy: -35 },
+      penetration: 20,
+      range: 60,
+      offense: 380,
+      evasion: 25,
+      stealth: 40,
+      lootCapacity: 10,
+      intimidation: 5,
+    }),
+    // A clear line of sight is what the signal needs: open ground and height, never rain or fog.
+    // OPEN GROUND is the context tag (`open_field`); the Open label left the game on 2026-10-23.
+    modifiers: ['open_field'],
+    affinities: { elevated: 1, wet: -1, foggy: -1 },
   },
 ];
 
@@ -2474,13 +2640,26 @@ export function unitsInTier(tier: UnitTier): UnitSpec[] {
   return PLAYER_UNITS.filter((unit) => unit.tier === tier);
 }
 
+/**
+ * Units with no ground on the map yet (maintainer, 2026-10-17): their `location` clause names no
+ * place, so no crew can field them until a new area is written. The Loose End, since the Hauler Yard
+ * stopped opening her, and the Specter, since the Annexe Uplink went to special missions
+ * (2026-10-19; the Twins were here for a day and are the Quiet Ward's now).
+ * Named here so the reachability checks can hold everybody else to it.
+ */
+export const UNITS_PENDING_AN_AREA: readonly string[] = ['the_loose_end', 'the_specter'];
+
 /** The units holding this one location opens: a `place` naming it, or `location` ground listing it. */
 export function unitsUnlockedByLocation(locationId: string): UnitSpec[] {
   return UNIT_CATALOG.filter((unit) =>
     unit.requires.some(
       (need) =>
-        (need.kind === 'place' && need.locationId === locationId) ||
-        (need.kind === 'location' && need.locationIds.includes(locationId)),
+        (need.kind === 'place' &&
+          (need.locationId === locationId || (need.orLocationIds ?? []).includes(locationId))) ||
+        (need.kind === 'location' && need.locationIds.includes(locationId)) ||
+        // The other way into a door-raised unit: the Ascension Clinic for the Juggernauts (batch
+        // A12). The door itself is a `unit_door` on its own ground and has its own section.
+        (need.kind === 'door' && (need.orLocationIds ?? []).includes(locationId)),
     ),
   );
 }
@@ -2500,7 +2679,7 @@ export function locationsMustering(unit: UnitSpec): string[] {
 }
 
 /**
- * §B6: the twenty eight the Gauntlet unlocks, and nothing else.
+ * §B6: the thirty the Gauntlet unlocks, and nothing else.
  *
  * The maintainer named these by hand, so the list is transcribed by hand and then *asserted* against the
  * catalogue at module load. The alternative, deriving the list from the requirements, would make
@@ -2515,6 +2694,8 @@ export const GAUNTLET_UNLOCKED_UNITS: readonly string[] = [
   'razors',
   'scrapers',
   'ash_walkers',
+  // Fish (2026-10-17), at Gauntlet 5.
+  'fish',
   'netrunners',
   'stitchers',
   'ghosts',
@@ -2567,7 +2748,7 @@ function requiredLocationIds(need: UnitRequirement): readonly string[] {
     case 'location':
       return need.locationIds;
     case 'place':
-      return [need.locationId];
+      return [need.locationId, ...(need.orLocationIds ?? [])];
     case 'door':
       return need.orLocationIds ?? [];
     default:

@@ -139,7 +139,7 @@ describe('the leader on the district screen', () => {
     const card = screen.getByRole('tooltip');
     expect(card).toHaveTextContent('Directive Xero');
     expect(card).toHaveTextContent(detail.combineLeader!.powerName);
-    expect(card).toHaveTextContent('The Chosen Chapel');
+    expect(card).toHaveTextContent('Chosen Chapel');
     // The unit card itself, by its own id, and the portrait column with it.
     expect(within(card).getByTestId(`unit-${detail.combineLeader!.unitId}`)).toBeInTheDocument();
     expect(

@@ -13,7 +13,7 @@ import { simulate } from './engine.js';
  */
 const TUNNEL: Battlefield = {
   ...bareBattlefield('a tunnel'),
-  contexts: ['underground', 'dark'],
+  contexts: ['underground'],
   frontage: 10,
 };
 

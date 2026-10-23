@@ -4,7 +4,9 @@ import {
   ITEM_CATALOG,
   createCommander,
   featMeasureKey,
+  findDistrict,
   findFeat,
+  liftedFeatReward,
   MAX_LOCATION_LEVEL,
   RESOURCE_KEYS,
   makeAttributes,
@@ -29,7 +31,8 @@ import { crewEffectsFor, standingEffectsFor } from '../crew/standing.js';
 import { chooseOverseer } from '../testing/overseer.js';
 
 /** The one plot in the whole city whose kind pays `infamy_gain` for being held. */
-const GRAVEYARD = 'ccs-martyrs';
+// The Gravefields' Cemetery since the Martyrs' Ground went to remembering the dead (batch A12).
+const GRAVEYARD = 'gravefields-cemetery';
 
 /**
  * Feats over HTTP: reading the board, and collecting one (maintainer request, 2026-09-13).
@@ -347,6 +350,33 @@ describe('collecting one', () => {
         (before[key as keyof typeof before] ?? 0) + (amount ?? 0),
       );
     }
+  });
+
+  // Chrome Row held whole (batch A6, maintainer 2026-10-18): 20% more resources and XP.
+  it('pays Chrome Row’s holder 20% more, and the board quotes the lift', async () => {
+    const app = await makeApp();
+    const one = await player(app, 'feats_row');
+    for (const location of findDistrict('chrome-row')!.locations) {
+      const control = app.repos.city.control(location.id)!;
+      app.repos.city.put({
+        ...control,
+        holder: { kind: 'crew', baseId: one.baseId },
+        garrison: {},
+      });
+    }
+    give(app, one.baseId, featMeasureKey('jobs_won_long_odds'), 1);
+    expect((await board(app, one.token)).rewardPercent).toBe(20);
+
+    const before = app.repos.bases.findByOwnerId(one.userId)!.resources;
+    const response = await claim(app, one.token, FIRST_RUNG);
+    expect(response.statusCode, response.body).toBe(200);
+    const lifted = liftedFeatReward(findFeat(FIRST_RUNG)!.reward, 20);
+    expect(response.json<ClaimFeatResponse>().paid).toEqual(lifted);
+    const caps = findFeat(FIRST_RUNG)!.reward.resources?.caps ?? 0;
+    expect(caps).toBeGreaterThan(0);
+    expect(app.repos.bases.findByOwnerId(one.userId)!.resources.caps - before.caps).toBe(
+      Math.round(caps * 1.2),
+    );
   });
 
   it('hands back the refreshed board, with the feat marked collected', async () => {

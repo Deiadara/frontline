@@ -23,6 +23,7 @@ import {
   SwapPamphletRequestSchema,
   ThrowSwitchRequestSchema,
   ThrowLampsRequestSchema,
+  ThrowPowerRequestSchema,
   ChooseReactorRequestSchema,
   type District,
 } from '@frontline/shared';
@@ -44,6 +45,7 @@ import {
   pinPamphlets,
   swapPamphlet,
   throwLamps,
+  throwPower,
   throwSwitch,
 } from '../city/ground.js';
 import { settleWorld } from '../world/settle.js';
@@ -456,6 +458,16 @@ export function registerCityRoutes(app: FastifyInstance): void {
     const base = settled(app, request.currentUser.id, now);
     const district = districtOfLocation(locationId);
     app.db.transaction(() => throwLamps(app.repos, base, locationId, lit, now))();
+    return { district: projectDistrict(app.repos, base, district, now, app.config.admin), base };
+  });
+
+  // The Undergrid Substation (2026-10-19): the lamps' shape and cooldown, the city's power.
+  app.post('/city/power', { preHandler: app.authenticate }, (request): CityMutationResponse => {
+    const { locationId, on } = parseBody(ThrowPowerRequestSchema, request.body);
+    const now = new Date();
+    const base = settled(app, request.currentUser.id, now);
+    const district = districtOfLocation(locationId);
+    app.db.transaction(() => throwPower(app.repos, base, locationId, on, now))();
     return { district: projectDistrict(app.repos, base, district, now, app.config.admin), base };
   });
 

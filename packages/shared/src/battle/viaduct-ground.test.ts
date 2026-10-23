@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  cityOf,
   findLocation,
   missionSpeedPercentIn,
   noTerritoryEffects,
@@ -23,13 +24,19 @@ import { targetBonusPercent } from './matchup.js';
 
 const field = bareBattlefield();
 const side = { defending: false, outnumbered: 0 };
-/** What holding a Viaduct location folds to, on the ground it stands on (its city matters). */
-const holding = (id: string, level: number): TerritoryEffects =>
-  bonusesAt(findLocation(id)!, level).reduce(
+/**
+ * What holding a location folds to, on the ground it stands on (its city matters). Mostly the
+ * Viaduct's; the Hollow Men's ground is the Blacksite's Psychic Ward since batch A10.
+ */
+const holding = (id: string, level: number): TerritoryEffects => {
+  const location = findLocation(id)!;
+  const districtId = location.districtId;
+  return bonusesAt(location, level).reduce(
     (into, bonus) =>
-      applyHoldBonus(into, bonus, { districtId: 'viaduct', locationId: id, cityId: 'terminus' }),
+      applyHoldBonus(into, bonus, { districtId, locationId: id, cityId: cityOf(districtId) }),
     noTerritoryEffects(),
   );
+};
 const kindsAt = (id: string, level: number): string[] =>
   bonusesAt(findLocation(id)!, level).map((bonus) => bonus.kind);
 
@@ -49,18 +56,18 @@ describe('the Gantry Walk', () => {
   });
 });
 
-describe('Arch Nineteen and the Hollow Men', () => {
+describe('the Psychic Ward and the Hollow Men', () => {
   const hollow = findUnit('hollow_men')!;
 
   it('is where they are made, beside their structures and their blueprint', () => {
-    expect(hollow.requires).toContainEqual({ kind: 'place', locationId: 'viaduct-archnineteen' });
+    expect(hollow.requires).toContainEqual({ kind: 'place', locationId: 'blacksite-blackward' });
     expect(hollow.requires.some((need) => need.kind === 'location')).toBe(false);
     // The document is read off the blueprint catalogue, not written on the sheet.
     expect(unitUnlockClauses(hollow)).toContainEqual({
       kind: 'blueprint',
       blueprintId: 'bp_hollow_men',
     });
-    expect(unitsUnlockedByLocation('viaduct-archnineteen').map((unit) => unit.id)).toEqual([
+    expect(unitsUnlockedByLocation('blacksite-blackward').map((unit) => unit.id)).toEqual([
       'hollow_men',
     ]);
   });
@@ -70,13 +77,13 @@ describe('Arch Nineteen and the Hollow Men', () => {
     expect(hollow.modifiers).toEqual(['close_quarters']);
   });
 
-  it('pays +50 vitality and +30 damage a level to 4, and golden Terror at 5 on top', () => {
+  it('pays +50 vitality and +30 damage a level to 4, and Terror at 5 on top', () => {
     const bare = effectiveStats(hollow, field, side, noTerritoryEffects());
     const offense = bare.offense / hollow.stats.offense;
     const vitality = bare.vitality / hollow.stats.vitality;
     expect(
       [1, 2, 3, 4, 5].map((level) => {
-        const held = effectiveStats(hollow, field, side, holding('viaduct-archnineteen', level));
+        const held = effectiveStats(hollow, field, side, holding('blacksite-blackward', level));
         return [
           Math.round(held.vitality / vitality - hollow.stats.vitality),
           Math.round(held.offense / offense - hollow.stats.offense),
@@ -89,36 +96,50 @@ describe('Arch Nineteen and the Hollow Men', () => {
       [200, 120],
       [200, 120],
     ]);
-    expect(holding('viaduct-archnineteen', 4).unitModifiers).toEqual({});
-    const five = markedUnit(hollow, holding('viaduct-archnineteen', 5));
-    expect(five.modifiers).toEqual(['close_quarters', 'golden_terror']);
-    expect(five.goldenModifiers).toEqual(['golden_terror']);
+    expect(holding('blacksite-blackward', 4).unitModifiers).toEqual({});
+    const five = markedUnit(hollow, holding('blacksite-blackward', 5));
+    // The one Terror every unit with it has (2026-10-19): no golden variant, no other numbers.
+    expect(five.modifiers).toEqual(['close_quarters', 'terror']);
+    expect(five.goldenModifiers ?? []).toEqual([]);
     // The kind's own research and damage are gone.
-    expect(holding('viaduct-archnineteen', 5).researchSpeedPercent ?? 0).toBe(0);
+    expect(holding('blacksite-blackward', 5).researchSpeedPercent ?? 0).toBe(0);
   });
 
-  it('makes their Terror a little stronger than anybody else’s, in the same two tiers', () => {
-    expect(UNIT_MODIFIERS.golden_terror.label).toBe(UNIT_MODIFIERS.terror.label);
-    expect(UNIT_MODIFIERS.golden_terror.percent).toBe(40);
-    expect(UNIT_MODIFIERS.terror.percent).toBe(35);
+  // One Terror (maintainer, 2026-10-19): the strength the golden one had, for everybody.
+  it('gives them the one Terror, at 40 on a wavering target and 16 on a shaken one', () => {
+    expect('golden_terror' in UNIT_MODIFIERS).toBe(false);
+    expect(UNIT_MODIFIERS.terror.percent).toBe(40);
     const target = effectiveStats(findUnit('razors')!, field, side, noTerritoryEffects());
-    expect(targetBonusPercent(['golden_terror'], target, 20)).toBe(40);
-    expect(targetBonusPercent(['terror'], target, 20)).toBe(35);
-    expect(targetBonusPercent(['golden_terror'], target, 45)).toBeCloseTo(16, 9);
-    expect(targetBonusPercent(['golden_terror'], target, 80)).toBe(0);
+    expect(targetBonusPercent(['terror'], target, 20)).toBe(40);
+    expect(targetBonusPercent(['terror'], target, 45)).toBeCloseTo(16, 9);
+    expect(targetBonusPercent(['terror'], target, 80)).toBe(0);
   });
 
-  it('lists the golden Terror as a locked tag until the arch is at 5', () => {
+  it('lists Terror as a locked tag until the Ward is at 5', () => {
     const [terror] = levelTagsFor('hollow_men');
-    expect(terror).toMatchObject({
-      label: 'Terror',
-      golden: true,
-      unlock: 'Hold Arch Nineteen at level 5',
-    });
-    expect(levelTagGranted(terror!, [], [{ label: 'Close Quarters' }])).toBe(false);
-    expect(levelTagGranted(terror!, [], [{ label: 'Terror', golden: true }])).toBe(true);
-    // An ordinary Terror is not the golden one.
-    expect(levelTagGranted(terror!, [], [{ label: 'Terror' }])).toBe(false);
+    expect(terror).toMatchObject({ label: 'Terror', unlock: 'Hold Psychic Ward at level 5' });
+    expect(levelTagGranted(terror!, [], [{ label: 'Indoor' }])).toBe(false);
+    expect(levelTagGranted(terror!, [], [{ label: 'Terror' }])).toBe(true);
+  });
+});
+
+// Arch Nineteen until batch A10 (maintainer, 2026-10-22), the Hollow Men's ground until then.
+describe('the Viaduct Workshop', () => {
+  it('pays every officer Craft, Salvage, Cybernetics and Improvisation, 5 to 10, and opens nothing', () => {
+    expect(findLocation('viaduct-workshop')!.name).toBe('Viaduct Workshop');
+    expect(findLocation('viaduct-archnineteen')).toBeUndefined();
+    expect(
+      [1, 2, 3, 4, 5].map((level) => holding('viaduct-workshop', level).officerSkillFlat),
+    ).toEqual(
+      [5, 6, 7, 8, 10].map((points) => ({
+        craft: points,
+        salvage: points,
+        cybernetics: points,
+        improvisation: points,
+      })),
+    );
+    expect(kindsAt('viaduct-workshop', 5)).toEqual(Array(4).fill('officer_skill'));
+    expect(unitsUnlockedByLocation('viaduct-workshop')).toEqual([]);
   });
 });
 

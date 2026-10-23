@@ -5,7 +5,6 @@ import {
   BARTER_MINIMUM,
   BARTER_RATE,
   BLUEPRINTS,
-  MAX_LOCATION_LEVEL,
   barterQuote,
   brokerPayoutRate,
   brokerRate,
@@ -50,6 +49,7 @@ import { acceptOffer, buySupply, postOffer, projectMarket, settleMarketBoard } f
 import { placeVendorBid, settleVendorAuctions } from './auction.js';
 import { chooseOverseer, pinOverseer } from '../testing/overseer.js';
 import { openDoors } from '../testing/doors.js';
+import { grantMarketDiscount } from '../testing/market-discount.js';
 import { crewEffectsFor } from '../crew/standing.js';
 import { storeCeilingsOf } from '../district/stores.js';
 
@@ -1532,10 +1532,10 @@ describe("unit modification cards, over the yard's route", () => {
     expect(again.statusCode, 'the same sheet twice').toBe(409);
     expect(again.body).toContain('Already bolted on here');
 
-    const second = await buildCard(app, token, 'taped_grips', 'ghosts');
+    const second = await buildCard(app, token, 'taped_grips', 'scrapers');
     expect(second.statusCode, second.body).toBe(200);
     const afterSecond = baseOf(app, 'smith');
-    expect(afterSecond.unitLoadouts['ghosts']).toContain('taped_grips');
+    expect(afterSecond.unitLoadouts['scrapers']).toContain('taped_grips');
     expect(afterSecond.resources.scrap, 'the second one was free').toBeLessThan(
       afterFirst.resources.scrap,
     );
@@ -1562,12 +1562,12 @@ describe("unit modification cards, over the yard's route", () => {
    * The same card on two sheets is two purchases, so a burn on one leaves the other.
    *
    * The route took the card alone and stripped it from every unit wearing it, which destroyed the
-   * Ghosts' copy when the player pressed Dismantle on the Razors.
+   * second sheet's copy when the player pressed Dismantle on the Razors.
    */
   it('dismantles the card off the unit it was pressed on and nowhere else', async () => {
     const { app, token } = await ready();
     expect((await buildCard(app, token, 'taped_grips', 'razors')).statusCode).toBe(200);
-    expect((await buildCard(app, token, 'taped_grips', 'ghosts')).statusCode).toBe(200);
+    expect((await buildCard(app, token, 'taped_grips', 'scrapers')).statusCode).toBe(200);
 
     const wrong = await app.inject({
       method: 'POST',
@@ -1586,7 +1586,7 @@ describe("unit modification cards, over the yard's route", () => {
     expect(burnt.statusCode, burnt.body).toBe(200);
     const after = baseOf(app, 'smith');
     expect(after.unitLoadouts['razors'] ?? []).not.toContain('taped_grips');
-    expect(after.unitLoadouts['ghosts']).toContain('taped_grips');
+    expect(after.unitLoadouts['scrapers']).toContain('taped_grips');
   });
 
   it('serves two crews the same stock on the same day', async () => {
@@ -2048,19 +2048,14 @@ describe('the market discount, in every shop', () => {
   it('quotes the supply run and the Broker after it, and the till takes what the board said', async () => {
     const app = await makeApp();
     const token = await signIn(app);
-    const control = app.repos.city.control('chrome-row-exchange');
-    if (!control) throw new Error('fixture: no control row for the Downtown Market');
-    app.repos.city.put({
-      ...control,
-      holder: { kind: 'crew', baseId: baseOf(app, 'trader').id },
-      level: MAX_LOCATION_LEVEL,
-      garrison: {},
-    });
+    // No ground cuts market prices since the Exchange became the Courtroom (2026-10-18); the
+    // Trader's Forward Buying is the same channel.
+    grantMarketDiscount(app.repos, baseOf(app, 'trader').id);
     stock(app, 'trader', { caps: 100_000, scrap: 0, oil: 1_000 });
 
     const quoted = await board(app, token);
     const percent = quoted.marketDiscountPercent;
-    expect(percent, 'holding the Exchange bought no discount').toBeGreaterThan(0);
+    expect(percent, 'Forward Buying bought no discount').toBeGreaterThan(0);
     const scrap = quoted.supply.lines.find((line) => line.key === 'scrap')!;
     expect(scrap.capsPerUnit).toBeLessThan(supplyUnitPrice('scrap'));
     expect(scrap.capsPerUnit).toBe(supplyUnitPrice('scrap', percent));

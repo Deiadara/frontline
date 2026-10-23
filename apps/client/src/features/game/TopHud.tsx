@@ -180,7 +180,9 @@ export function TopHud({
   // people's fold alone, and the Undercroft Stores pay the ground's share into the yield.
   const bulk = storageCapacity(buildings, storagePercent);
   const ceiling = (kind: ResourceKey): number | 'uncapped' => {
-    const room = storageCapacityFor(buildings, kind, bulk);
+    // ...and one shelf bigger still where the ground says so (the Glasshouse Intake, 2026-10-17).
+    const extra = me.data?.productionYield?.storagePercentByResource?.[kind] ?? 0;
+    const room = storageCapacityFor(buildings, kind, bulk, extra);
     return Number.isFinite(room) ? room : 'uncapped';
   };
 

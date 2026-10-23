@@ -245,16 +245,24 @@ export function musterCost(
    * feels a better Veteran.
    */
   veteranPercent = 0,
+  /**
+   * A plain share off the supplies line, after its taper and the Veteran (2026-10-17): Glasshouse
+   * Fields held whole pays every unit 20, and the Steelbelt held whole pays its Carriers 100, at
+   * which the line is dropped rather than floored at one.
+   */
+  suppliesCutPercent = 0,
 ): PartialResources {
+  const suppliesKept = 1 - Math.min(100, Math.max(0, suppliesCutPercent)) / 100;
   const general = generalMusterCut(discountPercent);
   const suppliesLine = suppliesLineCut(discountPercent, suppliesPercent);
   const veteran = 1 - Math.max(0, Math.min(CHAIR_PASSIVE_CAP.muster_cost, veteranPercent)) / 100;
   return Object.fromEntries(
     RESOURCE_KEYS.flatMap((key) => {
       const amount = unit.cost[key];
-      if (amount === undefined) return [];
+      if (amount === undefined || (key === 'supplies' && suppliesKept <= 0)) return [];
       const off = (key === 'supplies' ? suppliesLine : general) / 100;
-      return [[key, Math.max(1, Math.round(amount * count * (1 - off) * veteran))] as const];
+      const kept = key === 'supplies' ? suppliesKept : 1;
+      return [[key, Math.max(1, Math.round(amount * count * (1 - off) * veteran * kept))] as const];
     }),
   );
 }
@@ -515,6 +523,8 @@ export function maxMusterable(
   discountPercent = 0,
   suppliesPercent = 0,
   veteranPercent = 0,
+  /** A plain share off the supplies line (`musterCost`'s `suppliesCutPercent`). */
+  suppliesCutPercent = 0,
 ): number {
   /*
    * A legendary is one or none, and it still has to be paid for.
@@ -527,7 +537,10 @@ export function maxMusterable(
   if (unit.unique) {
     const room = spare >= unit.unitSlots;
     return room &&
-      affordable(musterCost(unit, 1, discountPercent, suppliesPercent, veteranPercent), stock)
+      affordable(
+        musterCost(unit, 1, discountPercent, suppliesPercent, veteranPercent, suppliesCutPercent),
+        stock,
+      )
       ? 1
       : 0;
   }
@@ -538,7 +551,10 @@ export function maxMusterable(
   let count = Math.min(MUSTER_MAX_BATCH, byRoom);
   while (
     count > 0 &&
-    !affordable(musterCost(unit, count, discountPercent, suppliesPercent, veteranPercent), stock)
+    !affordable(
+      musterCost(unit, count, discountPercent, suppliesPercent, veteranPercent, suppliesCutPercent),
+      stock,
+    )
   ) {
     count -= 1;
   }

@@ -106,9 +106,7 @@ describe('the Seized Goods Office', () => {
       const grant = grantDaily(repos, base, DAY, NOW)!;
       expect(grant.pages, `level ${level}`).toHaveLength(count);
       expect(new Set(grant.pages).size).toBe(count);
-      expect(grant.pagesFrom).toEqual(
-        Array.from({ length: count }, () => 'The Seized Goods Office'),
-      );
+      expect(grant.pagesFrom).toEqual(Array.from({ length: count }, () => 'Seized Goods Office'));
       const after = repos.bases.findById(base.id)!;
       for (const page of grant.pages) expect(after.inventory[page]).toBe(1);
       expect(repos.feats.tallies(base.id)[featMeasureKey('pages_delivered')]).toBe(count);

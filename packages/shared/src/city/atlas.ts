@@ -70,9 +70,9 @@ const TERMINUS: readonly District[] = [
         reward:
           'Linked to any other Station you or your faction hold: fifteen minutes on the rails from a new platform, five from one worked all the way up. The ticket office pays caps.',
         bonuses: stationBonuses(20),
-        labels: [L('open', 2), L('windy', 2)],
+        labels: [L('windy', 2)],
         contexts: ['open_ground', 'urban'],
-        baseDefense: 4,
+        weight: 4,
         upgradeCost: 240,
         upgrades: [
           'The points either side are yours, so nothing comes through that you did not let through.',
@@ -83,7 +83,7 @@ const TERMINUS: readonly District[] = [
 
       {
         slug: 'market',
-        name: 'The Halt Market',
+        name: 'Halt Market',
         icon: 'market',
         blurb: 'Awnings, arguments, and a hundred people moving goods nobody has papers for.',
         reward:
@@ -91,7 +91,7 @@ const TERMINUS: readonly District[] = [
         bonuses: [{ kind: 'broker_rate', percent: 10, ladder: fiveLevelLadder(10, 35) }],
         labels: [L('crammed', 2), L('noisy', 3)],
         contexts: ['urban'],
-        baseDefense: 3,
+        weight: 3,
         upgradeCost: 130,
         upgrades: [
           'The pitches are numbered and rented instead of fought over.',
@@ -102,7 +102,7 @@ const TERMINUS: readonly District[] = [
 
       {
         slug: 'standpipe',
-        name: 'The Standpipe',
+        name: 'Standpipe',
         icon: 'water_works',
         blurb: 'Intake screens, settling beds and a pumphouse under a corrugated roof.',
         reward: 'Supplies, because clean water is most of what growing it takes.',
@@ -111,7 +111,7 @@ const TERMINUS: readonly District[] = [
         ],
         labels: [L('wet', 2), L('crammed', 1), L('noisy', 1)],
         contexts: ['indoor'],
-        baseDefense: 3,
+        weight: 3,
         upgradeCost: 150,
         upgrades: [
           'Better plumbing: the leaking main under the yard is dug up and replaced.',
@@ -137,7 +137,7 @@ const TERMINUS: readonly District[] = [
         ],
         labels: [L('crammed', 2), L('noisy', 2), L('hot', 1)],
         contexts: ['indoor', 'urban'],
-        baseDefense: 1,
+        weight: 1,
         upgradeCost: 100,
         upgrades: [
           'A second serving line, so the queue clears before the food does.',
@@ -148,7 +148,7 @@ const TERMINUS: readonly District[] = [
 
       {
         slug: 'fuelling',
-        name: 'The Fuelling Point',
+        name: 'Fuelling Point',
         icon: 'gas_station',
         blurb:
           'Four pumps under a sagging canopy, a shop with nothing in it, and tanks underneath that turned out to be mostly full.',
@@ -158,9 +158,9 @@ const TERMINUS: readonly District[] = [
           { kind: 'resource', resource: 'oil', perHour: 25, ladder: fiveLevelLadder(25, 75) },
           { kind: 'vehicle_scrap', percent: 5, ladder: fiveLevelLadder(5, 10) },
         ],
-        labels: [L('open', 2), L('toxic', 1), L('windy', 1)],
+        labels: [L('toxic', 1), L('windy', 1)],
         contexts: ['open_ground', 'urban'],
-        baseDefense: 2,
+        weight: 2,
         upgradeCost: 120,
         upgrades: [
           'The underground tanks are pumped out properly instead of siphoned by hand.',
@@ -180,7 +180,7 @@ const TERMINUS: readonly District[] = [
         bonuses: [{ kind: 'unit_slots', flat: 50, ladder: fiveLevelLadder(50, 175) }],
         labels: [L('crammed', 2), L('cold', 2), L('noisy', 1)],
         contexts: ['open_ground', 'urban'],
-        baseDefense: 1,
+        weight: 1,
         upgradeCost: 170,
         upgrades: [
           'Standpipes and latrines. The camp stops being an outbreak waiting to happen.',
@@ -191,7 +191,7 @@ const TERMINUS: readonly District[] = [
 
       {
         slug: 'signal',
-        name: 'The Distant Signal',
+        name: 'Distant Signal',
         icon: 'watchtower',
         blurb:
           'A lattice mast with a cabin on top, a working pair of glasses, and a line of sight over four districts.',
@@ -199,7 +199,7 @@ const TERMINUS: readonly District[] = [
         bonuses: [{ kind: 'intel', percent: 40, ladder: fiveLevelLadder(40, 140) }],
         labels: [L('elevated', 3), L('windy', 2)],
         contexts: ['open_ground', 'urban'],
-        baseDefense: 5,
+        weight: 5,
         upgradeCost: 240,
         upgrades: [
           'The cabin is glazed and manned around the clock instead of at somebody’s convenience.',
@@ -232,9 +232,9 @@ const TERMINUS: readonly District[] = [
         reward:
           'Linked to any other Station you or your faction hold: fifteen minutes on the rails from a new platform, five from one worked all the way up. The ticket office pays caps.',
         bonuses: stationBonuses(20),
-        labels: [L('open', 2), L('foggy', 1), L('noisy', 1)],
+        labels: [L('foggy', 1), L('noisy', 1)],
         contexts: ['open_ground', 'urban'],
-        baseDefense: 4,
+        weight: 4,
         upgradeCost: 240,
         upgrades: [
           'The points either side are yours, so nothing comes through that you did not let through.',
@@ -245,7 +245,7 @@ const TERMINUS: readonly District[] = [
 
       {
         slug: 'shafts',
-        name: 'The Ventilation Shafts',
+        name: 'Ventilation Shafts',
         icon: 'sewer_junction',
         blurb: 'A brick chamber where six storm drains meet. It goes everywhere.',
         reward: 'Your people can get places without being seen getting there.',
@@ -256,7 +256,7 @@ const TERMINUS: readonly District[] = [
         ],
         labels: [L('crammed', 2), L('dark', 2), L('wet', 1)],
         contexts: ['underground'],
-        baseDefense: 2,
+        weight: 2,
         upgradeCost: 130,
         upgrades: [
           'The collapsed eastern run is dug out. Two more ways in and out.',
@@ -268,7 +268,7 @@ const TERMINUS: readonly District[] = [
 
       {
         slug: 'arches',
-        name: 'The Bricked Arches',
+        name: 'Bricked Arches',
         icon: 'smugglers_tunnel',
         blurb:
           'Cut by hand under the old customs line, shored with railway sleepers, and in continuous use since before anybody now alive.',
@@ -279,7 +279,7 @@ const TERMINUS: readonly District[] = [
         bonuses: [{ kind: 'mission_travel', percent: 10, ladder: fiveLevelLadder(10, 20) }],
         labels: [L('crammed', 2), L('dark', 2), L('eerie', 1)],
         contexts: ['underground'],
-        baseDefense: 4,
+        weight: 4,
         upgradeCost: 250,
         upgrades: [
           'The flooded section is pumped and the shoring replaced. It is safe at a run.',
@@ -302,7 +302,7 @@ const TERMINUS: readonly District[] = [
         ],
         labels: [L('toxic', 2), L('noisy', 2), L('crammed', 1)],
         contexts: ['indoor', 'urban'],
-        baseDefense: 4,
+        weight: 4,
         upgradeCost: 170,
         upgrades: [
           'The third cracking tower is repacked and lit.',
@@ -313,7 +313,7 @@ const TERMINUS: readonly District[] = [
 
       {
         slug: 'spoil',
-        name: 'The Spoil Heap',
+        name: 'Spoil Heap',
         icon: 'scrap_press',
         blurb: 'Baling presses and a sorting floor that has not stopped since before the war.',
         reward:
@@ -322,7 +322,7 @@ const TERMINUS: readonly District[] = [
         bonuses: [{ kind: 'scrapyard_xp', flat: 200, ladder: fiveLevelLadder(200, 1000) }],
         labels: [L('noisy', 2), L('elevated', 1), L('crammed', 1)],
         contexts: ['urban', 'indoor'],
-        baseDefense: 2,
+        weight: 2,
         upgradeCost: 160,
         upgrades: [
           'The second baler comes back online and the sorting floor stops backing up.',
@@ -333,7 +333,7 @@ const TERMINUS: readonly District[] = [
 
       {
         slug: 'chapel',
-        name: 'The Tunnel Chapel',
+        name: 'Tunnel Chapel',
         icon: 'chapel',
         blurb:
           'Twelve pews, a working bell, and a man who has buried more of this district than anybody would like to count.',
@@ -353,7 +353,7 @@ const TERMINUS: readonly District[] = [
         ],
         labels: [L('eerie', 2), L('dark', 1), L('cold', 1)],
         contexts: ['indoor'],
-        baseDefense: 2,
+        weight: 2,
         upgradeCost: 120,
         upgrades: [
           'The roof is made good and the bell rings on the hour again.',
@@ -373,7 +373,7 @@ const TERMINUS: readonly District[] = [
         bonuses: [{ kind: 'lamps_switch' }],
         labels: [L('crammed', 2), L('dark', 2)],
         contexts: ['indoor', 'urban'],
-        baseDefense: 1,
+        weight: 1,
         upgradeCost: 80,
         upgrades: [
           'The back room is cleared and shelved. Twice the stock, half the arguments.',
@@ -397,7 +397,7 @@ const TERMINUS: readonly District[] = [
     locations: [
       {
         slug: 'hump',
-        name: 'The Hump',
+        name: 'Hump',
         icon: 'rail_yard',
         blurb: 'Sidings, a turntable, and rolling stock that will move if pushed hard enough.',
         reward:
@@ -405,9 +405,9 @@ const TERMINUS: readonly District[] = [
         // Bigger loads on every machine, 10 scaled up to 20 (maintainer, 2026-10-09). It no
         // longer opens the Loose End, which the Hauler Yard in Glasshouse Fields still does.
         bonuses: [{ kind: 'vehicle_capacity', percent: 10, ladder: fiveLevelLadder(10, 20) }],
-        labels: [L('open', 3), L('noisy', 1), L('windy', 1)],
+        labels: [L('noisy', 1), L('windy', 1)],
         contexts: ['open_ground'],
-        baseDefense: 4,
+        weight: 4,
         upgradeCost: 270,
         upgrades: [
           'The turntable is freed off, so stock stops having to be dragged out backwards.',
@@ -427,9 +427,9 @@ const TERMINUS: readonly District[] = [
         reward:
           'Linked to any other Station you or your faction hold: fifteen minutes on the rails from a new platform, five from one worked all the way up. The ticket office pays caps.',
         bonuses: stationBonuses(30),
-        labels: [L('open', 2), L('windy', 2), L('noisy', 1)],
+        labels: [L('windy', 2), L('noisy', 1)],
         contexts: ['open_ground', 'urban'],
-        baseDefense: 4,
+        weight: 4,
         upgradeCost: 240,
         upgrades: [
           'The points either side are yours, so nothing comes through that you did not let through.',
@@ -440,7 +440,7 @@ const TERMINUS: readonly District[] = [
 
       {
         slug: 'coalstage',
-        name: 'The Coaling Stage',
+        name: 'Coaling Stage',
         icon: 'gas_station',
         blurb:
           'Four pumps under a sagging canopy, a shop with nothing in it, and tanks underneath that turned out to be mostly full.',
@@ -452,9 +452,9 @@ const TERMINUS: readonly District[] = [
           { kind: 'vehicle_speed', percent: 5, ladder: fiveLevelLadder(5, 10) },
           { kind: 'resource', resource: 'oil', perHour: 40, ladder: fiveLevelLadder(40, 140) },
         ],
-        labels: [L('open', 2), L('toxic', 2), L('foggy', 1)],
+        labels: [L('toxic', 2), L('foggy', 1)],
         contexts: ['open_ground', 'urban'],
-        baseDefense: 2,
+        weight: 2,
         upgradeCost: 120,
         upgrades: [
           'The underground tanks are pumped out properly instead of siphoned by hand.',
@@ -465,7 +465,7 @@ const TERMINUS: readonly District[] = [
 
       {
         slug: 'breakers',
-        name: 'The Wagon Breakers',
+        name: 'Wagon Breakers',
         icon: 'scrap_press',
         blurb: 'Baling presses and a sorting floor that has not stopped since before the war.',
         reward:
@@ -484,7 +484,7 @@ const TERMINUS: readonly District[] = [
         ],
         labels: [L('noisy', 3), L('crammed', 2)],
         contexts: ['urban', 'indoor'],
-        baseDefense: 2,
+        weight: 2,
         upgradeCost: 160,
         upgrades: [
           'The second baler comes back online and the sorting floor stops backing up.',
@@ -523,9 +523,9 @@ const TERMINUS: readonly District[] = [
           },
           { kind: 'unit_mark', unitId: 'snipers', mark: 'safe_distance', fromLevel: 5 },
         ],
-        labels: [L('elevated', 3), L('windy', 2), L('open', 1)],
+        labels: [L('elevated', 3), L('windy', 2)],
         contexts: ['open_ground', 'urban'],
-        baseDefense: 5,
+        weight: 5,
         upgradeCost: 240,
         upgrades: [
           'The cabin is glazed and manned around the clock instead of at somebody’s convenience.',
@@ -536,7 +536,7 @@ const TERMINUS: readonly District[] = [
 
       {
         slug: 'messroom',
-        name: 'The Mess Room',
+        name: 'Mess Room',
         icon: 'tavern',
         blurb:
           'Low ceiling, long bar, and a corner table that has been the same three people’s corner table for twenty years.',
@@ -566,7 +566,7 @@ const TERMINUS: readonly District[] = [
         ],
         labels: [L('crammed', 3), L('noisy', 2), L('dark', 1)],
         contexts: ['indoor', 'urban'],
-        baseDefense: 3,
+        weight: 3,
         upgradeCost: 130,
         upgrades: [
           'The cellar is restocked and the back room is yours whenever you want it.',
@@ -577,7 +577,7 @@ const TERMINUS: readonly District[] = [
 
       {
         slug: 'sheds',
-        name: 'The Running Sheds',
+        name: 'Running Sheds',
         icon: 'foundry',
         blurb: 'Two cupola furnaces and a pour floor, running whenever there is fuel for it.',
         reward:
@@ -595,7 +595,7 @@ const TERMINUS: readonly District[] = [
         ],
         labels: [L('hot', 2), L('noisy', 2), L('foggy', 1)],
         contexts: ['indoor', 'urban'],
-        baseDefense: 4,
+        weight: 4,
         upgradeCost: 290,
         upgrades: [
           'The second cupola is relined and lit for the first time in a decade.',
@@ -627,9 +627,9 @@ const TERMINUS: readonly District[] = [
         reward:
           'Linked to any other Station you or your faction hold: fifteen minutes on the rails from a new platform, five from one worked all the way up. The ticket office pays caps.',
         bonuses: stationBonuses(40),
-        labels: [L('open', 2), L('noisy', 2), L('windy', 1)],
+        labels: [L('noisy', 2), L('windy', 1)],
         contexts: ['open_ground', 'urban'],
-        baseDefense: 4,
+        weight: 4,
         upgradeCost: 240,
         upgrades: [
           'The points either side are yours, so nothing comes through that you did not let through.',
@@ -640,7 +640,7 @@ const TERMINUS: readonly District[] = [
 
       {
         slug: 'longbond',
-        name: 'The Long Bond',
+        name: 'Long Bond',
         icon: 'downtown_market',
         blurb:
           'The old exchange floor, still trading, with the board on the wall repainted every morning by somebody who knows.',
@@ -650,7 +650,7 @@ const TERMINUS: readonly District[] = [
         bonuses: [{ kind: 'supply_discount', percent: 10, ladder: fiveLevelLadder(10, 20) }],
         labels: [L('crammed', 2), L('noisy', 3)],
         contexts: ['indoor', 'urban'],
-        baseDefense: 4,
+        weight: 4,
         upgradeCost: 170,
         upgrades: [
           'Your people are on the floor at open, which is where the day’s price is decided.',
@@ -661,7 +661,7 @@ const TERMINUS: readonly District[] = [
 
       {
         slug: 'seized',
-        name: 'The Seized Goods Office',
+        name: 'Seized Goods Office',
         icon: 'pawn_shop',
         blurb: 'A barred window, a long counter, and a back room with better stock.',
         reward:
@@ -673,7 +673,7 @@ const TERMINUS: readonly District[] = [
         bonuses: [{ kind: 'daily_page', counts: [1, 1, 2, 2, 3], odds: [1, 2, 2, 3, 3] }],
         labels: [L('crammed', 3), L('dark', 2)],
         contexts: ['indoor', 'urban'],
-        baseDefense: 1,
+        weight: 1,
         upgradeCost: 80,
         upgrades: [
           'The back room is cleared and shelved. Twice the stock, half the arguments.',
@@ -684,7 +684,7 @@ const TERMINUS: readonly District[] = [
 
       {
         slug: 'rendering',
-        name: 'The Rendering Shed',
+        name: 'Rendering Shed',
         icon: 'bone_market',
         blurb:
           'Where the city sells what is left of people and machines. Brisk, unsentimental, and open every day of the year.',
@@ -692,7 +692,7 @@ const TERMINUS: readonly District[] = [
         bonuses: [{ kind: 'salvage_refund', percent: 12 }],
         labels: [L('eerie', 2), L('toxic', 2), L('crammed', 1)],
         contexts: ['urban', 'indoor'],
-        baseDefense: 3,
+        weight: 3,
         upgradeCost: 180,
         upgrades: [
           'Your own recovery crew works the field before anybody else gets there.',
@@ -703,7 +703,7 @@ const TERMINUS: readonly District[] = [
 
       {
         slug: 'crated',
-        name: 'The Crated Yard',
+        name: 'Crated Yard',
         icon: 'construction_site',
         blurb:
           'A tower crane, a poured raft the size of a city block, and thirty years of nobody finishing it.',
@@ -718,9 +718,9 @@ const TERMINUS: readonly District[] = [
           { kind: 'resource', resource: 'planks', perHour: 30, ladder: fiveLevelLadder(30, 155) },
           { kind: 'resource', resource: 'supplies', perHour: 20, ladder: fiveLevelLadder(20, 95) },
         ],
-        labels: [L('open', 2), L('elevated', 2), L('windy', 2)],
+        labels: [L('elevated', 2), L('windy', 2)],
         contexts: ['open_ground', 'urban'],
-        baseDefense: 6,
+        weight: 6,
         upgradeCost: 460,
         upgrades: [
           'The tower crane is recommissioned and passes a load test at full radius.',
@@ -731,7 +731,7 @@ const TERMINUS: readonly District[] = [
 
       {
         slug: 'kennels',
-        name: 'The Kennels',
+        name: 'Kennels',
         icon: 'doghouse',
         blurb:
           'Kennels under the flyover, a surgery at the back, and forty animals that go quiet when the right person walks in.',
@@ -768,7 +768,7 @@ const TERMINUS: readonly District[] = [
         ],
         labels: [L('noisy', 3), L('crammed', 1), L('dark', 1)],
         contexts: ['urban', 'indoor'],
-        baseDefense: 3,
+        weight: 3,
         upgradeCost: 180,
         upgrades: [
           'The surgery gets a clean room, and the survival rate stops being a talking point.',
@@ -779,7 +779,7 @@ const TERMINUS: readonly District[] = [
 
       {
         slug: 'coldstore',
-        name: 'The Cold Store',
+        name: 'Cold Store',
         icon: 'black_clinic',
         blurb:
           'A basement with good lighting, a locked cabinet, and a doctor who lost their licence for reasons nobody discusses.',
@@ -796,7 +796,7 @@ const TERMINUS: readonly District[] = [
         ],
         labels: [L('cold', 2), L('crammed', 2), L('toxic', 1)],
         contexts: ['indoor', 'underground'],
-        baseDefense: 4,
+        weight: 4,
         upgradeCost: 150,
         upgrades: [
           'A second bench and a chemist on it. Output goes from a trickle to a supply.',
@@ -807,7 +807,7 @@ const TERMINUS: readonly District[] = [
 
       {
         slug: 'ring',
-        name: 'The Crate Ring',
+        name: 'Crate Ring',
         icon: 'fight_pit',
         blurb: 'A sunk ring, a standing crowd, and a bookmaker who knows everyone.',
         reward:
@@ -820,7 +820,7 @@ const TERMINUS: readonly District[] = [
         bonuses: [{ kind: 'ad_hoc_army' }],
         labels: [L('crammed', 3), L('noisy', 3)],
         contexts: ['indoor', 'urban'],
-        baseDefense: 2,
+        weight: 2,
         upgradeCost: 130,
         upgrades: [
           'Tiered benches and a bell. Twice the crowd and four times the noise.',
@@ -844,7 +844,7 @@ const TERMINUS: readonly District[] = [
     locations: [
       {
         slug: 'uplink',
-        name: 'The Uplink Farm',
+        name: 'Uplink Farm',
         icon: 'satellite_uplink',
         blurb: 'A dish on a mast, aligned by hand, talking to something still in orbit.',
         reward:
@@ -877,7 +877,7 @@ const TERMINUS: readonly District[] = [
         ],
         labels: [L('elevated', 3), L('windy', 3), L('cold', 1)],
         contexts: ['open_ground'],
-        baseDefense: 5,
+        weight: 5,
         upgradeCost: 180,
         upgrades: [
           'The dish is re-aimed properly and the signal stops dropping out at dusk.',
@@ -888,7 +888,7 @@ const TERMINUS: readonly District[] = [
 
       {
         slug: 'repeater',
-        name: 'The Repeater Mast',
+        name: 'Repeater Mast',
         icon: 'broadcast_tower',
         blurb:
           'A mast with a working transmitter, and whoever holds it decides what the city hears.',
@@ -896,8 +896,8 @@ const TERMINUS: readonly District[] = [
           'The highest place in the city, and perfect for paragliding. Your Kite Crews launch from the top of the mast and come down on whoever is below.',
         /*
          * The Kite Crews' ground and nothing else (maintainer, 2026-10-09): holding it is one of
-         * their requirements, every level makes yours tougher and harder-hitting (+30 to +180),
-         * and at level 5 they fly from the ROOFTOP.
+         * their requirements, and every level makes yours tougher and harder-hitting (+30 to
+         * +180). Its level-5 ROOFTOP left the game with the tag (batch A9, 2026-10-19).
          */
         bonuses: [
           {
@@ -914,11 +914,10 @@ const TERMINUS: readonly District[] = [
             unitId: 'kite_crews',
             ladder: fiveLevelLadder(30, 180),
           },
-          { kind: 'unit_mark', unitId: 'kite_crews', mark: 'rooftop', fromLevel: 5 },
         ],
         labels: [L('elevated', 3), L('foggy', 2), L('windy', 2)],
         contexts: ['open_ground'],
-        baseDefense: 5,
+        weight: 5,
         upgradeCost: 150,
         upgrades: [
           'Output doubled. The signal reaches the upper levels for the first time.',
@@ -929,7 +928,7 @@ const TERMINUS: readonly District[] = [
 
       {
         slug: 'quiet',
-        name: 'The Quiet Room',
+        name: 'Quiet Room',
         icon: 'university',
         blurb: 'Lecture halls turned workshops, and a library nobody got round to burning.',
         reward:
@@ -944,7 +943,7 @@ const TERMINUS: readonly District[] = [
         ],
         labels: [L('crammed', 2), L('dark', 2), L('eerie', 2)],
         contexts: ['indoor', 'urban'],
-        baseDefense: 3,
+        weight: 3,
         upgradeCost: 160,
         upgrades: [
           'The east reading room is reopened and catalogued.',
@@ -965,7 +964,7 @@ const TERMINUS: readonly District[] = [
         bonuses: [{ kind: 'unit_slots', flat: 80, ladder: fiveLevelLadder(80, 230) }],
         labels: [L('crammed', 2), L('elevated', 2), L('cold', 1), L('dark', 1)],
         contexts: ['indoor', 'urban'],
-        baseDefense: 2,
+        weight: 2,
         upgradeCost: 100,
         upgrades: [
           'A directional aerial. Twice the reach and half the chance of being found.',
@@ -976,7 +975,7 @@ const TERMINUS: readonly District[] = [
 
       {
         slug: 'dome',
-        name: 'The Old Dome',
+        name: 'Old Dome',
         icon: 'planetarium',
         blurb:
           'A dome, a projector the size of a car, and a hundred and eighty seats nobody has sat in for years.',
@@ -1006,7 +1005,7 @@ const TERMINUS: readonly District[] = [
         ],
         labels: [L('dark', 4), L('eerie', 2), L('crammed', 1)],
         contexts: ['indoor'],
-        baseDefense: 3,
+        weight: 3,
         upgradeCost: 190,
         upgrades: [
           'The projector is rebuilt and the dome is dark again for the first time in years.',
@@ -1017,7 +1016,7 @@ const TERMINUS: readonly District[] = [
 
       {
         slug: 'array',
-        name: 'The Ground Array',
+        name: 'Ground Array',
         icon: 'power_station',
         blurb:
           'A Combine switching yard off the old trunk, with a bunded tank farm behind it for the standby sets.',
@@ -1032,9 +1031,9 @@ const TERMINUS: readonly District[] = [
             ladder: fiveLevelLadder(10, 20),
           },
         ],
-        labels: [L('noisy', 3), L('toxic', 2), L('open', 1)],
+        labels: [L('noisy', 3), L('toxic', 2)],
         contexts: ['urban'],
-        baseDefense: 5,
+        weight: 5,
         upgradeCost: 230,
         upgrades: [
           'The cracked tank at the north end is patched and brought back into service.',
@@ -1045,7 +1044,7 @@ const TERMINUS: readonly District[] = [
 
       {
         slug: 'bunkroom',
-        name: 'The Technicians’ Bunkroom',
+        name: 'Technicians’ Bunkroom',
         icon: 'refugee_camp',
         blurb:
           'Two thousand people along the green belt fence, in whatever they could carry, because the food is on the other side of it.',
@@ -1062,7 +1061,7 @@ const TERMINUS: readonly District[] = [
         ],
         labels: [L('crammed', 3), L('cold', 2), L('noisy', 2)],
         contexts: ['open_ground', 'urban'],
-        baseDefense: 1,
+        weight: 1,
         upgradeCost: 170,
         upgrades: [
           'Standpipes and latrines. The camp stops being an outbreak waiting to happen.',
@@ -1093,9 +1092,9 @@ const TERMINUS: readonly District[] = [
         reward:
           'Linked to any other Station you or your faction hold: fifteen minutes on the rails from a new platform, five from one worked all the way up. The ticket office pays caps.',
         bonuses: stationBonuses(70),
-        labels: [L('elevated', 3), L('windy', 3), L('open', 1)],
+        labels: [L('elevated', 3), L('windy', 3)],
         contexts: ['open_ground', 'urban'],
-        baseDefense: 4,
+        weight: 4,
         upgradeCost: 240,
         upgrades: [
           'The points either side are yours, so nothing comes through that you did not let through.',
@@ -1106,7 +1105,7 @@ const TERMINUS: readonly District[] = [
 
       {
         slug: 'battery',
-        name: 'The Arch Battery',
+        name: 'Arch Battery',
         icon: 'barricade',
         blurb: 'Sea containers, rubble and rebar, arranged by somebody who had thought about it.',
         reward:
@@ -1124,7 +1123,7 @@ const TERMINUS: readonly District[] = [
         ],
         labels: [L('crammed', 3), L('elevated', 2), L('windy', 1)],
         contexts: ['urban'],
-        baseDefense: 5,
+        weight: 5,
         upgradeCost: 260,
         upgrades: [
           'The gaps are filled and the whole line is tied together with rebar.',
@@ -1136,7 +1135,7 @@ const TERMINUS: readonly District[] = [
 
       {
         slug: 'parapet',
-        name: 'The Parapet',
+        name: 'Parapet',
         icon: 'high_ground',
         blurb:
           'A roofline, a water tower, a spoil heap. Whatever counts as looking down around here.',
@@ -1153,9 +1152,9 @@ const TERMINUS: readonly District[] = [
             ladder: fiveLevelLadder(10, 20),
           },
         ],
-        labels: [L('elevated', 4), L('open', 2), L('windy', 2)],
+        labels: [L('elevated', 4), L('windy', 2)],
         contexts: ['open_ground'],
-        baseDefense: 4,
+        weight: 4,
         upgradeCost: 210,
         upgrades: [
           'Sandbagged firing positions instead of whatever people were crouching behind.',
@@ -1167,7 +1166,7 @@ const TERMINUS: readonly District[] = [
 
       {
         slug: 'gantry',
-        name: 'The Gantry Walk',
+        name: 'Gantry Walk',
         icon: 'tram_depot',
         blurb:
           'Eight roads under one roof, half the fleet still on them, and overhead line that is live in places.',
@@ -1180,7 +1179,7 @@ const TERMINUS: readonly District[] = [
         ],
         labels: [L('elevated', 2), L('crammed', 2), L('dark', 2), L('noisy', 1)],
         contexts: ['indoor', 'urban'],
-        baseDefense: 3,
+        weight: 3,
         upgradeCost: 230,
         upgrades: [
           'Two cars are made roadworthy and the depot road is cleared to the street.',
@@ -1190,58 +1189,40 @@ const TERMINUS: readonly District[] = [
       },
 
       {
-        slug: 'archnineteen',
-        name: 'Arch Nineteen',
+        slug: 'workshop',
+        name: 'Viaduct Workshop',
         icon: 'mad_scientist_lair',
         blurb:
           'Down a service stair behind a laundry: tanks, a generator, an operating table, and forty years of notes in one handwriting.',
         reward:
-          'An arch bricked up and lit from inside, where people go in and something else comes out. The Hollow Men are made here, and made better the longer you keep it.',
+          'A workshop under an arch, where the people who work for you learn to make, strip and wire whatever comes in.',
         /*
-         * The Hollow Men's ground and nothing else (maintainer, 2026-10-13): they are made here
-         * (named in their requirements), every level to 4 makes yours tougher and harder-hitting
-         * (+50 vitality and +30 damage a level), and level 5 keeps level 4 and adds Terror, in
-         * gold and stronger than anybody else's. No research, no offense, and it does not open the
-         * Abomination or the Twins.
+         * Batch A10 (maintainer, 2026-10-22): Arch Nineteen until then, the Hollow Men's ground,
+         * which went whole to the Blacksite's Psychic Ward. Now every officer +5 Craft, Salvage,
+         * Cybernetics and Improvisation, rising to 10.
          */
-        bonuses: [
-          {
-            kind: 'unit_stat_flat',
-            stat: 'vitality',
-            flat: 50,
-            unitId: 'hollow_men',
-            ladder: [50, 100, 150, 200, 200],
-          },
-          {
-            kind: 'unit_stat_flat',
-            stat: 'offense',
-            flat: 30,
-            unitId: 'hollow_men',
-            ladder: [30, 60, 90, 120, 120],
-          },
-          {
-            kind: 'unit_modifier',
-            unitId: 'hollow_men',
-            modifier: 'golden_terror',
-            golden: true,
-            fromLevel: 5,
-          },
-        ],
+        bonuses: (['craft', 'salvage', 'cybernetics', 'improvisation'] as const).map(
+          (attribute) => ({
+            kind: 'officer_skill' as const,
+            attribute,
+            flat: 5,
+            ladder: fiveLevelLadder(5, 10),
+          }),
+        ),
         labels: [L('crammed', 2), L('toxic', 2), L('dark', 2), L('eerie', 2)],
         contexts: ['underground', 'indoor'],
-        baseDefense: 7,
+        weight: 7,
         upgradeCost: 290,
         upgrades: [
           'The tanks are drained, cleaned and refilled. Whatever was in them is gone.',
           'Power off your own grid rather than the generator, so nothing is interrupted again.',
           'The notes are transcribed and understood. That is the upgrade, and it is the frightening one.',
         ],
-        levelScale: COMBAT_LEVEL_SCALE,
       },
 
       {
         slug: 'pierworks',
-        name: 'The Pier Works',
+        name: 'Pier Works',
         icon: 'foundry',
         blurb: 'Two cupola furnaces and a pour floor, running whenever there is fuel for it.',
         reward:
@@ -1258,7 +1239,7 @@ const TERMINUS: readonly District[] = [
         ],
         labels: [L('hot', 3), L('noisy', 3), L('crammed', 1)],
         contexts: ['indoor', 'urban'],
-        baseDefense: 4,
+        weight: 4,
         upgradeCost: 290,
         upgrades: [
           'The second cupola is relined and lit for the first time in a decade.',
@@ -1269,7 +1250,7 @@ const TERMINUS: readonly District[] = [
 
       {
         slug: 'sappers',
-        name: 'The Sappers’ Store',
+        name: 'Sappers’ Store',
         icon: 'armory',
         blurb: 'Racks, a workbench, and a door that took three people to open the first time.',
         reward:
@@ -1279,7 +1260,7 @@ const TERMINUS: readonly District[] = [
         bonuses: [{ kind: 'modification_vitality', percent: 1, ladder: fiveLevelLadder(1, 5) }],
         labels: [L('crammed', 3), L('dark', 2), L('toxic', 1)],
         contexts: ['indoor'],
-        baseDefense: 6,
+        weight: 6,
         upgradeCost: 270,
         upgrades: [
           'The armourer’s bench is set up properly and somebody is on it every day.',
@@ -1300,7 +1281,7 @@ const TERMINUS: readonly District[] = [
         bonuses: [{ kind: 'unit_slots', flat: 70, ladder: fiveLevelLadder(70, 195) }],
         labels: [L('crammed', 3), L('cold', 3), L('eerie', 1)],
         contexts: ['indoor'],
-        baseDefense: 6,
+        weight: 6,
         upgradeCost: 200,
         upgrades: [
           'Theatre two is recommissioned and the cold store is stocked properly.',
@@ -1334,9 +1315,9 @@ const TERMINUS: readonly District[] = [
         reward:
           'Linked to any other Station you or your faction hold: fifteen minutes on the rails from a new platform, five from one worked all the way up. The ticket office pays caps.',
         bonuses: stationBonuses(90),
-        labels: [L('open', 3), L('windy', 3), L('cold', 2)],
+        labels: [L('windy', 3), L('cold', 2)],
         contexts: ['open_ground', 'urban'],
-        baseDefense: 4,
+        weight: 4,
         upgradeCost: 240,
         upgrades: [
           'The points either side are yours, so nothing comes through that you did not let through.',
@@ -1347,7 +1328,7 @@ const TERMINUS: readonly District[] = [
 
       {
         slug: 'customs',
-        name: 'The Customs Hall',
+        name: 'Customs Hall',
         icon: 'downtown_market',
         blurb:
           'The old exchange floor, still trading, with the board on the wall repainted every morning by somebody who knows.',
@@ -1368,7 +1349,7 @@ const TERMINUS: readonly District[] = [
         ],
         labels: [L('crammed', 3), L('noisy', 3), L('eerie', 2)],
         contexts: ['indoor', 'urban'],
-        baseDefense: 4,
+        weight: 4,
         upgradeCost: 170,
         upgrades: [
           'Your people are on the floor at open, which is where the day’s price is decided.',
@@ -1379,7 +1360,7 @@ const TERMINUS: readonly District[] = [
 
       {
         slug: 'holding',
-        name: 'The Holding Pens',
+        name: 'Holding Pens',
         icon: 'barricade',
         blurb: 'Sea containers, rubble and rebar, arranged by somebody who had thought about it.',
         reward:
@@ -1396,7 +1377,7 @@ const TERMINUS: readonly District[] = [
         ],
         labels: [L('crammed', 3), L('cold', 2), L('eerie', 2)],
         contexts: ['urban'],
-        baseDefense: 5,
+        weight: 5,
         upgradeCost: 260,
         upgrades: [
           'The gaps are filled and the whole line is tied together with rebar.',
@@ -1408,7 +1389,7 @@ const TERMINUS: readonly District[] = [
 
       {
         slug: 'transit',
-        name: 'The Transit Clinic',
+        name: 'Transit Clinic',
         icon: 'hospital',
         blurb: 'Four working theatres, a generator, and staff who stayed when the funding did not.',
         reward:
@@ -1418,7 +1399,7 @@ const TERMINUS: readonly District[] = [
         bonuses: [{ kind: 'death_heal', percent: 10, ladder: fiveLevelLadder(10, 20) }],
         labels: [L('toxic', 3), L('crammed', 2), L('eerie', 2)],
         contexts: ['indoor', 'urban'],
-        baseDefense: 3,
+        weight: 3,
         upgradeCost: 170,
         upgrades: [
           'The generator is overhauled, so a theatre stops going dark mid-operation.',
@@ -1430,7 +1411,7 @@ const TERMINUS: readonly District[] = [
 
       {
         slug: 'armoury',
-        name: 'The Platform Armoury',
+        name: 'Platform Armoury',
         icon: 'armory',
         blurb: 'Racks, a workbench, and a door that took three people to open the first time.',
         reward:
@@ -1447,7 +1428,7 @@ const TERMINUS: readonly District[] = [
         ],
         labels: [L('crammed', 3), L('dark', 3), L('cold', 1)],
         contexts: ['indoor'],
-        baseDefense: 6,
+        weight: 6,
         upgradeCost: 270,
         upgrades: [
           'The armourer’s bench is set up properly and somebody is on it every day.',
@@ -1458,7 +1439,7 @@ const TERMINUS: readonly District[] = [
 
       {
         slug: 'stationmaster',
-        name: 'The Stationmaster’s Office',
+        name: 'Stationmaster’s Office',
         icon: 'revolutionist_statue',
         blurb:
           'Nine metres of bronze with one arm raised, and a plinth the Combine has repeatedly failed to have removed.',
@@ -1498,9 +1479,9 @@ const TERMINUS: readonly District[] = [
             ladder: fiveLevelLadder(5, 10),
           },
         ],
-        labels: [L('open', 2), L('elevated', 2), L('windy', 2), L('cold', 2)],
+        labels: [L('elevated', 2), L('windy', 2), L('cold', 2)],
         contexts: ['open_ground', 'urban'],
-        baseDefense: 5,
+        weight: 5,
         upgradeCost: 130,
         upgrades: [
           'The plinth is cleaned and the inscription re-cut. People start meeting here again.',
@@ -1513,7 +1494,7 @@ const TERMINUS: readonly District[] = [
 
       {
         slug: 'sidings',
-        name: 'The Cold Sidings',
+        name: 'Cold Sidings',
         icon: 'war_machine_graveyard',
         blurb: 'A field of dead armour, half of it sunk, some of it not as dead as it looks.',
         reward:
@@ -1537,9 +1518,9 @@ const TERMINUS: readonly District[] = [
             ladder: fiveLevelLadder(1, 5),
           },
         ],
-        labels: [L('open', 3), L('eerie', 3), L('toxic', 2), L('cold', 1)],
+        labels: [L('eerie', 3), L('toxic', 2), L('cold', 1)],
         contexts: ['open_ground'],
-        baseDefense: 6,
+        weight: 6,
         upgradeCost: 300,
         upgrades: [
           'A gantry crane over the north field. Whole hulls instead of what could be carried.',
@@ -1551,7 +1532,7 @@ const TERMINUS: readonly District[] = [
 
       {
         slug: 'footbridge',
-        name: 'The Iron Footbridge',
+        name: 'Iron Footbridge',
         icon: 'smugglers_tunnel',
         blurb:
           'Cut by hand under the old customs line, shored with railway sleepers, and in continuous use since before anybody now alive.',
@@ -1562,7 +1543,7 @@ const TERMINUS: readonly District[] = [
         bonuses: [{ kind: 'mission_speed', percent: 15, ladder: fiveLevelLadder(15, 25) }],
         labels: [L('crammed', 3), L('dark', 3), L('elevated', 2)],
         contexts: ['underground'],
-        baseDefense: 4,
+        weight: 4,
         upgradeCost: 250,
         upgrades: [
           'The flooded section is pumped and the shoring replaced. It is safe at a run.',
@@ -1587,16 +1568,16 @@ const TERMINUS: readonly District[] = [
     locations: [
       {
         slug: 'officershalt',
-        name: 'The Officers’ Halt',
+        name: 'Officers’ Halt',
         icon: 'rail_station',
         blurb:
           'A platform, a lamp and a board with the times chalked on it. Whoever holds it decides who the train stops for.',
         reward:
           'Linked to any other Station you or your faction hold: fifteen minutes on the rails from a new platform, five from one worked all the way up. The ticket office pays caps.',
         bonuses: stationBonuses(100),
-        labels: [L('open', 3), L('windy', 3), L('cold', 2), L('noisy', 1)],
+        labels: [L('windy', 3), L('cold', 2), L('noisy', 1)],
         contexts: ['open_ground', 'urban'],
-        baseDefense: 4,
+        weight: 4,
         upgradeCost: 240,
         upgrades: [
           'The points either side are yours, so nothing comes through that you did not let through.',
@@ -1607,7 +1588,7 @@ const TERMINUS: readonly District[] = [
 
       {
         slug: 'panel',
-        name: 'The Panel',
+        name: 'Panel',
         icon: 'broadcast_station',
         blurb:
           'Two studios, a records library, and a switchboard that still connects to places nobody can name.',
@@ -1648,7 +1629,7 @@ const TERMINUS: readonly District[] = [
         ],
         labels: [L('crammed', 3), L('dark', 3), L('eerie', 3)],
         contexts: ['indoor', 'urban'],
-        baseDefense: 4,
+        weight: 4,
         upgradeCost: 130,
         upgrades: [
           'Studio two is brought back, so training stops competing with transmission.',
@@ -1659,7 +1640,7 @@ const TERMINUS: readonly District[] = [
 
       {
         slug: 'chapel',
-        name: 'The Frontier Chapel',
+        name: 'Frontier Chapel',
         icon: 'combine_chapel',
         blurb:
           'A chapel in name. Glass, steel and a long table under the vault, and the room the whole city is run from. The pews were taken out a long time ago.',
@@ -1673,7 +1654,7 @@ const TERMINUS: readonly District[] = [
         ],
         labels: [L('elevated', 2), L('crammed', 2), L('eerie', 3), L('dark', 1)],
         contexts: ['indoor', 'urban'],
-        baseDefense: 9,
+        weight: 9,
         upgradeCost: 420,
         upgrades: [
           'The long table is yours, and the people who used to sit at it know it.',
@@ -1687,7 +1668,7 @@ const TERMINUS: readonly District[] = [
 
       {
         slug: 'interlocking',
-        name: 'The Interlocking',
+        name: 'Interlocking',
         icon: 'power_station',
         blurb:
           'A Combine switching yard off the old trunk, with a bunded tank farm behind it for the standby sets.',
@@ -1699,9 +1680,9 @@ const TERMINUS: readonly District[] = [
           { kind: 'spy_defence', percent: 50, ladder: fiveLevelLadder(50, 75) },
           { kind: 'resource', resource: 'oil', perHour: 50, ladder: fiveLevelLadder(50, 100) },
         ],
-        labels: [L('noisy', 4), L('toxic', 3), L('open', 2)],
+        labels: [L('noisy', 4), L('toxic', 3)],
         contexts: ['urban'],
-        baseDefense: 5,
+        weight: 5,
         upgradeCost: 230,
         upgrades: [
           'The cracked tank at the north end is patched and brought back into service.',
@@ -1712,7 +1693,7 @@ const TERMINUS: readonly District[] = [
 
       {
         slug: 'records',
-        name: 'The Records Office',
+        name: 'Records Office',
         icon: 'university',
         blurb: 'Lecture halls turned workshops, and a library nobody got round to burning.',
         reward:
@@ -1724,7 +1705,7 @@ const TERMINUS: readonly District[] = [
         ],
         labels: [L('crammed', 3), L('dark', 3), L('cold', 2)],
         contexts: ['indoor', 'urban'],
-        baseDefense: 3,
+        weight: 3,
         upgradeCost: 160,
         upgrades: [
           'The east reading room is reopened and catalogued.',
@@ -1735,7 +1716,7 @@ const TERMINUS: readonly District[] = [
 
       {
         slug: 'parade',
-        name: 'The Parade Ground',
+        name: 'Parade Ground',
         icon: 'gym',
         blurb:
           'Chalk, cast iron and a single working fan. Everything in here has been repaired more than once.',
@@ -1747,9 +1728,9 @@ const TERMINUS: readonly District[] = [
           { kind: 'training_sessions', flat: 1, ladder: [1, 1, 1, 1, 2] },
           { kind: 'officer_group', group: 'physical', flat: 1, ladder: [1, 2, 3, 3, 5] },
         ],
-        labels: [L('open', 3), L('hot', 3), L('noisy', 3)],
+        labels: [L('hot', 3), L('noisy', 3)],
         contexts: ['indoor', 'urban'],
-        baseDefense: 2,
+        weight: 2,
         upgradeCost: 140,
         upgrades: [
           'The upstairs room is cleared out, which doubles the floor.',
@@ -1760,7 +1741,7 @@ const TERMINUS: readonly District[] = [
 
       {
         slug: 'reactor',
-        name: 'The Reactor Shed',
+        name: 'Reactor Shed',
         icon: 'nuclear_plant',
         blurb:
           'Two cooling towers, a turbine hall with the roof half off, and a reactor building nobody has opened on purpose.',
@@ -1771,7 +1752,7 @@ const TERMINUS: readonly District[] = [
         bonuses: [{ kind: 'reactor_choice' }],
         labels: [L('toxic', 4), L('dark', 3), L('eerie', 3), L('crammed', 1)],
         contexts: ['indoor', 'underground'],
-        baseDefense: 7,
+        weight: 7,
         upgradeCost: 400,
         upgrades: [
           'The turbine hall is shored and lit, so the salvage crews stop working blind.',
@@ -1782,7 +1763,7 @@ const TERMINUS: readonly District[] = [
 
       {
         slug: 'towerbox',
-        name: 'The Tower Box',
+        name: 'Tower Box',
         icon: 'watchtower',
         blurb:
           'A lattice mast with a cabin on top, a working pair of glasses, and a line of sight over four districts.',
@@ -1802,7 +1783,7 @@ const TERMINUS: readonly District[] = [
         ],
         labels: [L('elevated', 4), L('windy', 3), L('cold', 3)],
         contexts: ['open_ground', 'urban'],
-        baseDefense: 5,
+        weight: 5,
         upgradeCost: 240,
         upgrades: [
           'The cabin is glazed and manned around the clock instead of at somebody’s convenience.',
@@ -1875,7 +1856,7 @@ const ARCA: readonly District[] = [
     locations: [
       {
         slug: 'waxstalls',
-        name: 'The Wax Stalls',
+        name: 'Wax Stalls',
         icon: 'market',
         blurb:
           'Awnings, arguments, and more candles than the cathedral could burn in a year. Everything a pilgrim buys on the way in is bought here.',
@@ -1883,7 +1864,7 @@ const ARCA: readonly District[] = [
         bonuses: [{ kind: 'resource', resource: 'caps', perHour: 40 }],
         labels: [L('crammed', 2), L('noisy', 3)],
         contexts: ['urban'],
-        baseDefense: 3,
+        weight: 3,
         upgradeCost: 130,
         upgrades: [
           'The pitches are numbered and rented instead of fought over.',
@@ -1903,7 +1884,7 @@ const ARCA: readonly District[] = [
         bonuses: [{ kind: 'unit_slots', flat: 50 }],
         labels: [L('crammed', 2), L('cold', 1), L('noisy', 1)],
         contexts: ['open_ground', 'urban'],
-        baseDefense: 1,
+        weight: 1,
         upgradeCost: 170,
         upgrades: [
           'Standpipes and latrines. The camp stops being an outbreak waiting to happen.',
@@ -1914,7 +1895,7 @@ const ARCA: readonly District[] = [
 
       {
         slug: 'chandlery',
-        name: 'The Chandlery',
+        name: 'Chandlery',
         icon: 'chemical_plant',
         blurb:
           'Tallow vats, solvent tanks and a chimney the whole market smells of. The wax comes from here, and so does everything the wax is cut with.',
@@ -1922,7 +1903,7 @@ const ARCA: readonly District[] = [
         bonuses: [{ kind: 'resource', resource: 'oil', perHour: 20 }],
         labels: [L('toxic', 2), L('hot', 1), L('crammed', 1)],
         contexts: ['indoor', 'urban'],
-        baseDefense: 4,
+        weight: 4,
         upgradeCost: 170,
         upgrades: [
           'The third cracking tower is repacked and lit.',
@@ -1942,9 +1923,9 @@ const ARCA: readonly District[] = [
         // Two a level and four for the last (maintainer, 2026-10-11); on the old shared curve it
         // reached 60 and put every rabble sheet at the morale cap.
         bonuses: [{ kind: 'unit_morale', flat: 10, tier: 'rabble', ladder: [10, 12, 14, 16, 20] }],
-        labels: [L('open', 3), L('elevated', 1)],
+        labels: [L('elevated', 1)],
         contexts: ['open_ground', 'urban'],
-        baseDefense: 4,
+        weight: 4,
         upgradeCost: 120,
         upgrades: [
           'The plinth is scrubbed and the name re-cut. People stop to read it again.',
@@ -1955,7 +1936,7 @@ const ARCA: readonly District[] = [
 
       {
         slug: 'nightwatch',
-        name: 'The Night Watch',
+        name: 'Night Watch',
         icon: 'watchtower',
         blurb:
           'A bell tower with the bell sold and a cabin built in its place, a working pair of glasses, and a line of sight over every approach to the market.',
@@ -1965,7 +1946,7 @@ const ARCA: readonly District[] = [
         bonuses: [{ kind: 'intel', percent: 35, ladder: [35, 50, 65, 80, 110] }],
         labels: [L('elevated', 3), L('windy', 1)],
         contexts: ['open_ground', 'urban'],
-        baseDefense: 5,
+        weight: 5,
         upgradeCost: 240,
         upgrades: [
           'The cabin is glazed and manned around the clock instead of at somebody’s convenience.',
@@ -1987,7 +1968,7 @@ const ARCA: readonly District[] = [
         ],
         labels: [L('crammed', 2), L('dark', 1), L('elevated', 1)],
         contexts: ['indoor', 'urban'],
-        baseDefense: 2,
+        weight: 2,
         upgradeCost: 100,
         upgrades: [
           'A directional aerial. Twice the reach and half the chance of being found.',
@@ -1998,27 +1979,25 @@ const ARCA: readonly District[] = [
 
       {
         slug: 'tomb',
-        name: 'The Chandlers’ Tomb',
+        // The one tomb of the eight with no `dark` label until 2026-10-22, which was an
+        // oversight rather than a choice: the other seven run Dark I to III. Tier I, not II,
+        // because the guild pays to keep a lamp in this one.
+        name: 'Chandlers’ Tomb',
         icon: 'mausoleum',
         blurb:
           'The guild tomb of the candle-makers, under the market, with a lamp in it that the guild still pays to keep lit.',
         reward:
           'The Death Cloaks are raised here. Every Mausoleum you hold makes each of them harder to kill and harder to stop, and lets you keep fifty more.',
-        bonuses: [
-          { kind: 'faith' },
-          // People live in the tombs, and a level opens more of the vaults to live in. Small, because
-          // the reason to take a Mausoleum is the Death Cloaks and not the beds.
-          { kind: 'unit_slots', flat: 6 },
-        ],
-        labels: [L('eerie', 2), L('cold', 1), L('crammed', 1)],
+        /*
+         * The trait and nothing else (maintainer, 2026-10-23). A tomb's own `unit_slots` ladder
+         * went with its levels: it existed because a level opened more of the vaults to live in,
+         * and there are no levels here now. What a tomb houses is what every held block houses,
+         * ten beds a point of its district's difficulty (`unitSlotsForHolding`).
+         */
+        bonuses: [{ kind: 'faith' }],
+        labels: [L('eerie', 2), L('dark', 1), L('cold', 1), L('crammed', 1)],
         contexts: ['indoor', 'urban'],
-        baseDefense: 3,
-        upgradeCost: 180,
-        upgrades: [
-          'The lamp is relit and the doors rehung. The families inside answer to you now.',
-          'The lower vaults are opened up. There is room in the dark for a great many more.',
-          'The tomb is yours in name as well: your mark is cut over the door, and the dead keep it.',
-        ],
+        weight: 3,
       },
     ],
   }),
@@ -2036,7 +2015,7 @@ const ARCA: readonly District[] = [
     locations: [
       {
         slug: 'bonemarket',
-        name: 'The Bone Market',
+        name: 'Bone Market',
         icon: 'bone_market',
         blurb:
           'Where the city sells what is left of people and machines, at the cemetery gate so nothing has to be carried far. Brisk, unsentimental, and open all night.',
@@ -2044,7 +2023,7 @@ const ARCA: readonly District[] = [
         bonuses: [{ kind: 'salvage_refund', percent: 12 }],
         labels: [L('eerie', 2), L('noisy', 1), L('dark', 1), L('crammed', 1)],
         contexts: ['urban', 'indoor'],
-        baseDefense: 3,
+        weight: 3,
         upgradeCost: 180,
         upgrades: [
           'Your own recovery crew works the field before anybody else gets there.',
@@ -2063,7 +2042,7 @@ const ARCA: readonly District[] = [
         bonuses: [{ kind: 'resource', resource: 'highQualityMetal', perHour: 2 }],
         labels: [L('crammed', 2), L('dark', 1), L('eerie', 1)],
         contexts: ['indoor', 'urban'],
-        baseDefense: 1,
+        weight: 1,
         upgradeCost: 80,
         upgrades: [
           'The back room is cleared and shelved. Twice the stock, half the arguments.',
@@ -2074,7 +2053,7 @@ const ARCA: readonly District[] = [
 
       {
         slug: 'wakehouse',
-        name: 'The Wake House',
+        name: 'Wake House',
         icon: 'tavern',
         blurb:
           'Where every clan drinks after a burial, and there is a burial every day. A room where people say what they mean, and somebody listens.',
@@ -2085,7 +2064,7 @@ const ARCA: readonly District[] = [
         ],
         labels: [L('crammed', 2), L('noisy', 3)],
         contexts: ['indoor', 'urban'],
-        baseDefense: 3,
+        weight: 3,
         upgradeCost: 130,
         upgrades: [
           'The cellar is restocked and the back room is yours whenever you want it.',
@@ -2096,27 +2075,22 @@ const ARCA: readonly District[] = [
 
       {
         slug: 'mausoleums',
-        name: 'The Mausoleums',
+        name: 'Mausoleums',
         icon: 'mausoleum',
         blurb:
           'The great family tombs along the top terrace, each one a house now, with a lamp in the door and a clan name over it that was a saint’s once.',
         reward:
           'The Death Cloaks are raised here. Every Mausoleum you hold makes each of them harder to kill and harder to stop, and lets you keep fifty more.',
-        bonuses: [
-          { kind: 'faith' },
-          // People live in the tombs, and a level opens more of the vaults to live in. Small, because
-          // the reason to take a Mausoleum is the Death Cloaks and not the beds.
-          { kind: 'unit_slots', flat: 6 },
-        ],
+        /*
+         * The trait and nothing else (maintainer, 2026-10-23). A tomb's own `unit_slots` ladder
+         * went with its levels: it existed because a level opened more of the vaults to live in,
+         * and there are no levels here now. What a tomb houses is what every held block houses,
+         * ten beds a point of its district's difficulty (`unitSlotsForHolding`).
+         */
+        bonuses: [{ kind: 'faith' }],
         labels: [L('eerie', 2), L('dark', 1), L('cold', 1), L('crammed', 1)],
         contexts: ['indoor', 'urban'],
-        baseDefense: 3,
-        upgradeCost: 180,
-        upgrades: [
-          'The lamp is relit and the doors rehung. The families inside answer to you now.',
-          'The lower vaults are opened up. There is room in the dark for a great many more.',
-          'The tomb is yours in name as well: your mark is cut over the door, and the dead keep it.',
-        ],
+        weight: 3,
       },
 
       {
@@ -2134,7 +2108,7 @@ const ARCA: readonly District[] = [
         ],
         labels: [L('noisy', 3), L('crammed', 1)],
         contexts: ['urban', 'indoor'],
-        baseDefense: 2,
+        weight: 2,
         upgradeCost: 160,
         upgrades: [
           'The second baler comes back online and the sorting floor stops backing up.',
@@ -2145,16 +2119,16 @@ const ARCA: readonly District[] = [
 
       {
         slug: 'cemetery',
-        name: 'The Cemetery',
+        name: 'Cemetery',
         icon: 'graveyard',
         blurb:
           'The paupers’ ground below the terraces, and the only part of the fields the city still buries in. Holding it says something the city does not forget.',
         reward:
           'Holding this ground says something the city does not forget, and what is buried here was buried with its rings on.',
         bonuses: [{ kind: 'infamy_gain', percent: 5 }],
-        labels: [L('eerie', 2), L('open', 1), L('foggy', 1), L('cold', 1)],
+        labels: [L('eerie', 2), L('foggy', 1), L('cold', 1)],
         contexts: ['open_ground'],
-        baseDefense: 3,
+        weight: 3,
         upgradeCost: 100,
         upgrades: [
           'The lodge is manned and the gates are shut at night. It becomes yours visibly.',
@@ -2179,7 +2153,7 @@ const ARCA: readonly District[] = [
     locations: [
       {
         slug: 'clapperworks',
-        name: 'The Clapper Works',
+        name: 'Clapper Works',
         icon: 'scrap_press',
         blurb:
           'Where cracked bells and their frames are broken down for anything worth keeping, which is most of a bell.',
@@ -2192,7 +2166,7 @@ const ARCA: readonly District[] = [
         ],
         labels: [L('noisy', 3), L('crammed', 2)],
         contexts: ['urban', 'indoor'],
-        baseDefense: 2,
+        weight: 2,
         upgradeCost: 160,
         upgrades: [
           'The second baler comes back online and the sorting floor stops backing up.',
@@ -2203,7 +2177,7 @@ const ARCA: readonly District[] = [
 
       {
         slug: 'castingpit',
-        name: 'The Casting Pit',
+        name: 'Casting Pit',
         icon: 'foundry',
         blurb:
           'The great bell pit, pouring armour plate instead of bronze. Bell metal, once it has been liquid, goes onto whoever can wear it.',
@@ -2219,7 +2193,7 @@ const ARCA: readonly District[] = [
         ],
         labels: [L('hot', 3), L('noisy', 2), L('crammed', 1)],
         contexts: ['indoor', 'urban'],
-        baseDefense: 4,
+        weight: 4,
         upgradeCost: 290,
         upgrades: [
           'The second cupola is relined and lit for the first time in a decade.',
@@ -2230,7 +2204,7 @@ const ARCA: readonly District[] = [
 
       {
         slug: 'tollingtower',
-        name: 'The Tolling Tower',
+        name: 'Tolling Tower',
         icon: 'broadcast_tower',
         blurb:
           'The last bell the foundry cast, hung with loudspeakers. When it rings, every street in the quarter hears it, and the people who live under it stopped hearing it years ago.',
@@ -2238,7 +2212,7 @@ const ARCA: readonly District[] = [
         bonuses: [{ kind: 'noise_switch' }],
         labels: [L('elevated', 3), L('windy', 2), L('noisy', 1)],
         contexts: ['open_ground'],
-        baseDefense: 5,
+        weight: 5,
         upgradeCost: 150,
         upgrades: [
           'Output doubled. The signal reaches the upper levels for the first time.',
@@ -2249,7 +2223,7 @@ const ARCA: readonly District[] = [
 
       {
         slug: 'apprentices',
-        name: 'The Apprentice Rows',
+        name: 'Apprentice Rows',
         icon: 'refugee_camp',
         blurb:
           'Bunk rooms over the workshops, full of apprentices nobody pays, every one of them waiting to be given something to do.',
@@ -2258,7 +2232,7 @@ const ARCA: readonly District[] = [
         bonuses: [{ kind: 'unit_slots', flat: 50 }],
         labels: [L('crammed', 3), L('noisy', 1), L('cold', 1)],
         contexts: ['open_ground', 'urban'],
-        baseDefense: 1,
+        weight: 1,
         upgradeCost: 170,
         upgrades: [
           'Standpipes and latrines. The camp stops being an outbreak waiting to happen.',
@@ -2269,7 +2243,7 @@ const ARCA: readonly District[] = [
 
       {
         slug: 'strawsack',
-        name: 'The Straw Sack',
+        name: 'Straw Sack',
         icon: 'workshop',
         blurb:
           'A sack-maker’s loft above the forge, turning out straw bags by the hundred. Whoever carries for you carries more.',
@@ -2277,7 +2251,7 @@ const ARCA: readonly District[] = [
         bonuses: [{ kind: 'carrier_loot_flat', flat: 5, ladder: [5, 6, 7, 8, 10] }],
         labels: [L('crammed', 2), L('hot', 2), L('noisy', 1)],
         contexts: ['indoor', 'urban'],
-        baseDefense: 3,
+        weight: 3,
         upgradeCost: 160,
         upgrades: [
           'The loft is cleared and a second bench goes in. Twice the hands.',
@@ -2288,7 +2262,7 @@ const ARCA: readonly District[] = [
 
       {
         slug: 'hammeryard',
-        name: 'The Hammer Yard',
+        name: 'Hammer Yard',
         icon: 'workshop',
         blurb:
           'A yard of hammers, from the kind a man swings to the kind a crane drops. Everything you field that hits hard hits harder.',
@@ -2302,9 +2276,9 @@ const ARCA: readonly District[] = [
             ladder: [10, 15, 20, 25, 35],
           },
         ],
-        labels: [L('noisy', 3), L('open', 1), L('hot', 1)],
+        labels: [L('noisy', 3), L('hot', 1)],
         contexts: ['indoor', 'urban'],
-        baseDefense: 3,
+        weight: 3,
         upgradeCost: 160,
         upgrades: [
           'The loft is cleared and a second bench goes in. Twice the hands.',
@@ -2315,27 +2289,22 @@ const ARCA: readonly District[] = [
 
       {
         slug: 'tomb',
-        name: 'The Founders’ Tomb',
+        name: 'Founders’ Tomb',
         icon: 'mausoleum',
         blurb:
           'The guild tomb under the casting floor, its door a bell cut in half, warm from the furnaces above it.',
         reward:
           'The Death Cloaks are raised here. Every Mausoleum you hold makes each of them harder to kill and harder to stop, and lets you keep fifty more.',
-        bonuses: [
-          { kind: 'faith' },
-          // People live in the tombs, and a level opens more of the vaults to live in. Small, because
-          // the reason to take a Mausoleum is the Death Cloaks and not the beds.
-          { kind: 'unit_slots', flat: 6 },
-        ],
+        /*
+         * The trait and nothing else (maintainer, 2026-10-23). A tomb's own `unit_slots` ladder
+         * went with its levels: it existed because a level opened more of the vaults to live in,
+         * and there are no levels here now. What a tomb houses is what every held block houses,
+         * ten beds a point of its district's difficulty (`unitSlotsForHolding`).
+         */
+        bonuses: [{ kind: 'faith' }],
         labels: [L('eerie', 2), L('dark', 1), L('hot', 1), L('crammed', 1)],
         contexts: ['indoor', 'urban'],
-        baseDefense: 3,
-        upgradeCost: 180,
-        upgrades: [
-          'The lamp is relit and the doors rehung. The families inside answer to you now.',
-          'The lower vaults are opened up. There is room in the dark for a great many more.',
-          'The tomb is yours in name as well: your mark is cut over the door, and the dead keep it.',
-        ],
+        weight: 3,
       },
     ],
   }),
@@ -2360,7 +2329,7 @@ const ARCA: readonly District[] = [
     locations: [
       {
         slug: 'greatpress',
-        name: 'The Great Press',
+        name: 'Great Press',
         icon: 'scrap_press',
         blurb:
           'A rotary press the size of a chapel. Whatever breaks on it is stripped for the next one.',
@@ -2373,7 +2342,7 @@ const ARCA: readonly District[] = [
         ],
         labels: [L('noisy', 4), L('crammed', 2), L('hot', 1)],
         contexts: ['urban', 'indoor'],
-        baseDefense: 2,
+        weight: 2,
         upgradeCost: 160,
         upgrades: [
           'The second baler comes back online and the sorting floor stops backing up.',
@@ -2384,7 +2353,7 @@ const ARCA: readonly District[] = [
 
       {
         slug: 'boilerhouse',
-        name: 'The Boiler House',
+        name: 'Boiler House',
         icon: 'power_station',
         blurb:
           'The steam plant that turns every press in the quarter, and lights whoever holds it.',
@@ -2395,7 +2364,7 @@ const ARCA: readonly District[] = [
         bonuses: [{ kind: 'resource', resource: 'oil', perHour: 20 }],
         labels: [L('hot', 3), L('noisy', 2), L('foggy', 2)],
         contexts: ['urban'],
-        baseDefense: 5,
+        weight: 5,
         upgradeCost: 230,
         upgrades: [
           'The cracked tank at the north end is patched and brought back into service.',
@@ -2406,7 +2375,7 @@ const ARCA: readonly District[] = [
 
       {
         slug: 'scriptorium',
-        name: 'The Scriptorium',
+        name: 'Scriptorium',
         icon: 'university',
         blurb:
           'The old copying hall, now the Combine’s archive of everything ever printed. A page of something useful turns up in it every day, for whoever is reading.',
@@ -2420,7 +2389,7 @@ const ARCA: readonly District[] = [
         ],
         labels: [L('crammed', 3), L('dark', 2), L('cold', 1)],
         contexts: ['indoor', 'urban'],
-        baseDefense: 3,
+        weight: 3,
         upgradeCost: 160,
         upgrades: [
           'The east reading room is reopened and catalogued.',
@@ -2431,15 +2400,15 @@ const ARCA: readonly District[] = [
 
       {
         slug: 'pamphletwall',
-        name: 'The Pamphlet Wall',
+        name: 'Pamphlet Wall',
         icon: 'broadcast_tower',
         blurb:
           'A wall of posters a street long. Whoever holds it chooses who the quarter reads about, and what it reads is not kind.',
         reward: 'Your name arrives before your people do.',
         bonuses: [{ kind: 'pamphlets', pins: 1 }],
-        labels: [L('elevated', 3), L('windy', 2), L('open', 2)],
+        labels: [L('elevated', 3), L('windy', 2)],
         contexts: ['open_ground'],
-        baseDefense: 5,
+        weight: 5,
         upgradeCost: 150,
         upgrades: [
           'Output doubled. The signal reaches the upper levels for the first time.',
@@ -2450,7 +2419,7 @@ const ARCA: readonly District[] = [
 
       {
         slug: 'canteen',
-        name: 'The Typesetters’ Canteen',
+        name: 'Typesetters’ Canteen',
         icon: 'soup_kitchen',
         blurb:
           'Three shifts fed from one kitchen, and bunks above it for the ones too tired to go home.',
@@ -2463,7 +2432,7 @@ const ARCA: readonly District[] = [
         ],
         labels: [L('crammed', 3), L('noisy', 3), L('hot', 1)],
         contexts: ['indoor', 'urban'],
-        baseDefense: 1,
+        weight: 1,
         upgradeCost: 100,
         upgrades: [
           'A second serving line, so the queue clears before the food does.',
@@ -2474,7 +2443,7 @@ const ARCA: readonly District[] = [
 
       {
         slug: 'tunnels',
-        name: 'The Distribution Tunnels',
+        name: 'Distribution Tunnels',
         icon: 'smugglers_tunnel',
         blurb:
           'The paper tunnels that carry the morning sermon to every church in the quarter. A crew that knows them is back from anywhere in it sooner.',
@@ -2492,7 +2461,7 @@ const ARCA: readonly District[] = [
         ],
         labels: [L('dark', 4), L('crammed', 3), L('eerie', 1)],
         contexts: ['underground'],
-        baseDefense: 4,
+        weight: 4,
         upgradeCost: 250,
         upgrades: [
           'The flooded section is pumped and the shoring replaced. It is safe at a run.',
@@ -2503,26 +2472,21 @@ const ARCA: readonly District[] = [
 
       {
         slug: 'tomb',
-        name: 'The Printers’ Vault',
+        name: 'Printers’ Vault',
         icon: 'mausoleum',
         blurb: 'A vault under the presses where the guild buried its own, between the type cases.',
         reward:
           'The Death Cloaks are raised here. Every Mausoleum you hold makes each of them harder to kill and harder to stop, and lets you keep fifty more.',
-        bonuses: [
-          { kind: 'faith' },
-          // People live in the tombs, and a level opens more of the vaults to live in. Small, because
-          // the reason to take a Mausoleum is the Death Cloaks and not the beds.
-          { kind: 'unit_slots', flat: 6 },
-        ],
+        /*
+         * The trait and nothing else (maintainer, 2026-10-23). A tomb's own `unit_slots` ladder
+         * went with its levels: it existed because a level opened more of the vaults to live in,
+         * and there are no levels here now. What a tomb houses is what every held block houses,
+         * ten beds a point of its district's difficulty (`unitSlotsForHolding`).
+         */
+        bonuses: [{ kind: 'faith' }],
         labels: [L('eerie', 3), L('dark', 2), L('crammed', 1), L('noisy', 1)],
         contexts: ['indoor', 'urban'],
-        baseDefense: 3,
-        upgradeCost: 180,
-        upgrades: [
-          'The lamp is relit and the doors rehung. The families inside answer to you now.',
-          'The lower vaults are opened up. There is room in the dark for a great many more.',
-          'The tomb is yours in name as well: your mark is cut over the door, and the dead keep it.',
-        ],
+        weight: 3,
       },
     ],
   }),
@@ -2540,7 +2504,7 @@ const ARCA: readonly District[] = [
     locations: [
       {
         slug: 'dispensary',
-        name: 'The Sisters’ Dispensary',
+        name: 'Sisters’ Dispensary',
         icon: 'black_clinic',
         blurb:
           'Tinctures and stimulants dispensed through a grille, no questions asked. Some days there is one going spare.',
@@ -2549,7 +2513,7 @@ const ARCA: readonly District[] = [
         bonuses: [{ kind: 'daily_stim', percent: 30, ladder: [30, 44, 58, 72, 100] }],
         labels: [L('toxic', 3), L('crammed', 2), L('dark', 2)],
         contexts: ['indoor', 'underground'],
-        baseDefense: 4,
+        weight: 4,
         upgradeCost: 150,
         upgrades: [
           'A second bench and a chemist on it. Output goes from a trickle to a supply.',
@@ -2560,7 +2524,7 @@ const ARCA: readonly District[] = [
 
       {
         slug: 'infirmary',
-        name: 'The Infirmary Cloister',
+        name: 'Infirmary Cloister',
         icon: 'hospital',
         blurb:
           'The monks’ sick ward, still the best-run in the city. More of yours come back from a fight than should.',
@@ -2568,7 +2532,7 @@ const ARCA: readonly District[] = [
         bonuses: [{ kind: 'casualty_recovery', percent: 2, ladder: [2, 4, 6, 8, 12] }],
         labels: [L('crammed', 3), L('toxic', 2), L('noisy', 1)],
         contexts: ['indoor', 'urban'],
-        baseDefense: 3,
+        weight: 3,
         upgradeCost: 170,
         upgrades: [
           'The generator is overhauled, so a theatre stops going dark mid-operation.',
@@ -2580,15 +2544,15 @@ const ARCA: readonly District[] = [
 
       {
         slug: 'shrine',
-        name: 'The Saint’s Shrine',
+        name: 'Saint’s Shrine',
         icon: 'shrine',
         blurb:
           'The relic everybody climbs the hill to see, under a Combine banner. The Saint answers to whoever keeps it, and keeps it better the more is poured into it.',
         reward: 'A saint answers to whoever keeps the shrine.',
         bonuses: [{ kind: 'unit_door', unitId: 'the_saint' }],
-        labels: [L('elevated', 3), L('eerie', 2), L('open', 1)],
+        labels: [L('elevated', 3), L('eerie', 2)],
         contexts: ['open_ground', 'urban'],
-        baseDefense: 5,
+        weight: 5,
         upgradeCost: 320,
         upgrades: [
           'The reliquary is reset and the lamps relit. Pilgrims come up the hill again.',
@@ -2599,7 +2563,7 @@ const ARCA: readonly District[] = [
 
       {
         slug: 'watchcell',
-        name: 'The Watch Cell',
+        name: 'Watch Cell',
         icon: 'watchtower',
         blurb:
           'A hermit’s cell on the highest rock, where the condemned are sent to wait. The ones who come down are not the ones who went up.',
@@ -2607,7 +2571,7 @@ const ARCA: readonly District[] = [
         bonuses: [{ kind: 'unit_door', unitId: 'the_condemned' }],
         labels: [L('elevated', 4), L('windy', 2), L('cold', 2)],
         contexts: ['open_ground', 'urban'],
-        baseDefense: 5,
+        weight: 5,
         upgradeCost: 240,
         upgrades: [
           'The cabin is glazed and manned around the clock instead of at somebody’s convenience.',
@@ -2618,7 +2582,7 @@ const ARCA: readonly District[] = [
 
       {
         slug: 'yard',
-        name: 'The Exercise Yard',
+        name: 'Exercise Yard',
         icon: 'gym',
         blurb:
           'The cloister garth, where the novices drill at dawn. Whoever holds it drills faster, and at the top of it, more.',
@@ -2627,9 +2591,9 @@ const ARCA: readonly District[] = [
           { kind: 'training_time', percent: 5, ladder: [5, 10, 15, 20, 30] },
           { kind: 'training_sessions', flat: 1, ladder: [0, 0, 0, 0, 1] },
         ],
-        labels: [L('open', 3), L('noisy', 2), L('cold', 1)],
+        labels: [L('noisy', 2), L('cold', 1)],
         contexts: ['indoor', 'urban'],
-        baseDefense: 2,
+        weight: 2,
         upgradeCost: 140,
         upgrades: [
           'The upstairs room is cleared out, which doubles the floor.',
@@ -2640,14 +2604,14 @@ const ARCA: readonly District[] = [
 
       {
         slug: 'wellhouse',
-        name: 'The Wellhouse',
+        name: 'Wellhouse',
         icon: 'water_works',
         blurb: 'The deep well under the hill, the cleanest water in Arca.',
         reward: 'Supplies, because clean water is most of what growing it takes.',
         bonuses: [{ kind: 'resource', resource: 'supplies', perHour: 26 }],
         labels: [L('wet', 3), L('dark', 2), L('cold', 2)],
         contexts: ['indoor'],
-        baseDefense: 3,
+        weight: 3,
         upgradeCost: 150,
         upgrades: [
           'Better plumbing: the leaking main under the yard is dug up and replaced.',
@@ -2669,7 +2633,7 @@ const ARCA: readonly District[] = [
         ],
         labels: [L('crammed', 4), L('noisy', 3)],
         contexts: ['indoor', 'urban'],
-        baseDefense: 3,
+        weight: 3,
         upgradeCost: 130,
         upgrades: [
           'The cellar is restocked and the back room is yours whenever you want it.',
@@ -2680,27 +2644,22 @@ const ARCA: readonly District[] = [
 
       {
         slug: 'tomb',
-        name: 'The Pilgrims’ Tomb',
+        name: 'Pilgrims’ Tomb',
         icon: 'mausoleum',
         blurb:
           'The tomb at the foot of the hill where the pilgrims who did not make it up are kept.',
         reward:
           'The Death Cloaks are raised here. Every Mausoleum you hold makes each of them harder to kill and harder to stop, and lets you keep fifty more.',
-        bonuses: [
-          { kind: 'faith' },
-          // People live in the tombs, and a level opens more of the vaults to live in. Small, because
-          // the reason to take a Mausoleum is the Death Cloaks and not the beds.
-          { kind: 'unit_slots', flat: 6 },
-        ],
+        /*
+         * The trait and nothing else (maintainer, 2026-10-23). A tomb's own `unit_slots` ladder
+         * went with its levels: it existed because a level opened more of the vaults to live in,
+         * and there are no levels here now. What a tomb houses is what every held block houses,
+         * ten beds a point of its district's difficulty (`unitSlotsForHolding`).
+         */
+        bonuses: [{ kind: 'faith' }],
         labels: [L('eerie', 3), L('dark', 2), L('cold', 1), L('crammed', 1)],
         contexts: ['indoor', 'urban'],
-        baseDefense: 3,
-        upgradeCost: 180,
-        upgrades: [
-          'The lamp is relit and the doors rehung. The families inside answer to you now.',
-          'The lower vaults are opened up. There is room in the dark for a great many more.',
-          'The tomb is yours in name as well: your mark is cut over the door, and the dead keep it.',
-        ],
+        weight: 3,
       },
     ],
   }),
@@ -2723,7 +2682,7 @@ const ARCA: readonly District[] = [
     locations: [
       {
         slug: 'bountywall',
-        name: 'The Bounty Wall',
+        name: 'Bounty Wall',
         icon: 'bounty_wall',
         blurb:
           'Every contract in the city is posted here first, and the best of them are posted in gold.',
@@ -2738,7 +2697,7 @@ const ARCA: readonly District[] = [
         ],
         labels: [L('crammed', 3), L('noisy', 2)],
         contexts: ['urban'],
-        baseDefense: 3,
+        weight: 3,
         upgradeCost: 200,
         upgrades: [
           'The clerk keeps your book first. Contracts reach you before they are posted.',
@@ -2757,7 +2716,7 @@ const ARCA: readonly District[] = [
         bonuses: [{ kind: 'resource', resource: 'caps', perHour: 60 }],
         labels: [L('crammed', 3), L('noisy', 2), L('dark', 1)],
         contexts: ['indoor', 'urban'],
-        baseDefense: 3,
+        weight: 3,
         upgradeCost: 130,
         upgrades: [
           'The cellar is restocked and the back room is yours whenever you want it.',
@@ -2768,7 +2727,7 @@ const ARCA: readonly District[] = [
 
       {
         slug: 'hiringhall',
-        name: 'The Hiring Hall',
+        name: 'Hiring Hall',
         icon: 'refugee_camp',
         blurb:
           'Sellswords between contracts, sleeping where they drink. Rabble come cheap to whoever runs the hall.',
@@ -2777,7 +2736,7 @@ const ARCA: readonly District[] = [
         bonuses: [{ kind: 'muster_cost', percent: 4, tier: 'rabble', ladder: [4, 8, 12, 16, 24] }],
         labels: [L('crammed', 2), L('noisy', 2), L('cold', 1)],
         contexts: ['open_ground', 'urban'],
-        baseDefense: 1,
+        weight: 1,
         upgradeCost: 170,
         upgrades: [
           'Standpipes and latrines. The camp stops being an outbreak waiting to happen.',
@@ -2788,7 +2747,7 @@ const ARCA: readonly District[] = [
 
       {
         slug: 'stage',
-        name: 'The Crimson Stage',
+        name: 'Crimson Stage',
         icon: 'stage',
         blurb:
           'A red-lit stage over the main pit, where she dances before she fights. Her home in the city, and whoever keeps it keeps her.',
@@ -2796,7 +2755,7 @@ const ARCA: readonly District[] = [
         bonuses: [{ kind: 'unit_door', unitId: 'the_crimson_dancer' }],
         labels: [L('dark', 3), L('noisy', 2), L('crammed', 1)],
         contexts: ['indoor', 'urban'],
-        baseDefense: 2,
+        weight: 2,
         upgradeCost: 300,
         upgrades: [
           'The boards are relaid and the lamps rewired. She dances every night now.',
@@ -2807,16 +2766,16 @@ const ARCA: readonly District[] = [
 
       {
         slug: 'chopshop',
-        name: 'The Chop Shop',
+        name: 'Chop Shop',
         icon: 'war_machine_graveyard',
         blurb:
           'Stolen machines broken down and rebuilt by morning. Something useful comes off the bench every day.',
         reward:
           'Hulls, plate and running gear, a gantry that will lift anything, and troops that come back from more than they should.',
         bonuses: [{ kind: 'daily_component', count: 1, ladder: [1, 1, 1, 2, 2] }],
-        labels: [L('open', 2), L('toxic', 2), L('noisy', 1)],
+        labels: [L('toxic', 2), L('noisy', 1)],
         contexts: ['open_ground'],
-        baseDefense: 6,
+        weight: 6,
         upgradeCost: 300,
         upgrades: [
           'A gantry crane over the north field. Whole hulls instead of what could be carried.',
@@ -2828,7 +2787,7 @@ const ARCA: readonly District[] = [
 
       {
         slug: 'trophyhall',
-        name: 'The Trophy Hall',
+        name: 'Trophy Hall',
         icon: 'trophy_hall',
         blurb:
           'Every crew’s trophies on the walls, and a keeper who writes down whose. Holding it says you are the strongest in the room, and pays like it.',
@@ -2836,7 +2795,7 @@ const ARCA: readonly District[] = [
         bonuses: [{ kind: 'trophies' }],
         labels: [L('eerie', 2), L('dark', 2), L('crammed', 1)],
         contexts: ['indoor', 'urban'],
-        baseDefense: 4,
+        weight: 4,
         upgradeCost: 260,
         upgrades: [
           'The hall is lit and the keeper paid. The wall starts filling.',
@@ -2847,27 +2806,22 @@ const ARCA: readonly District[] = [
 
       {
         slug: 'tomb',
-        name: 'The Sellswords’ Tomb',
+        name: 'Sellswords’ Tomb',
         icon: 'mausoleum',
         blurb:
           'Where the quarter buries the ones who took the wrong contract, under the names of the crews they died for.',
         reward:
           'The Death Cloaks are raised here. Every Mausoleum you hold makes each of them harder to kill and harder to stop, and lets you keep fifty more.',
-        bonuses: [
-          { kind: 'faith' },
-          // People live in the tombs, and a level opens more of the vaults to live in. Small, because
-          // the reason to take a Mausoleum is the Death Cloaks and not the beds.
-          { kind: 'unit_slots', flat: 6 },
-        ],
+        /*
+         * The trait and nothing else (maintainer, 2026-10-23). A tomb's own `unit_slots` ladder
+         * went with its levels: it existed because a level opened more of the vaults to live in,
+         * and there are no levels here now. What a tomb houses is what every held block houses,
+         * ten beds a point of its district's difficulty (`unitSlotsForHolding`).
+         */
+        bonuses: [{ kind: 'faith' }],
         labels: [L('eerie', 3), L('dark', 2), L('cold', 1)],
         contexts: ['indoor', 'urban'],
-        baseDefense: 3,
-        upgradeCost: 180,
-        upgrades: [
-          'The lamp is relit and the doors rehung. The families inside answer to you now.',
-          'The lower vaults are opened up. There is room in the dark for a great many more.',
-          'The tomb is yours in name as well: your mark is cut over the door, and the dead keep it.',
-        ],
+        weight: 3,
       },
     ],
   }),
@@ -2886,7 +2840,7 @@ const ARCA: readonly District[] = [
     locations: [
       {
         slug: 'lab',
-        name: 'The Reliquary Lab',
+        name: 'Reliquary Lab',
         icon: 'laboratory',
         blurb:
           'Saints’ bones under glass and a centrifuge beside them. The Juggernauts are grown here, and grown better the deeper the work goes.',
@@ -2894,7 +2848,7 @@ const ARCA: readonly District[] = [
         bonuses: [{ kind: 'unit_door', unitId: 'juggernauts' }],
         labels: [L('cold', 3), L('eerie', 2), L('crammed', 2), L('toxic', 1)],
         contexts: ['indoor'],
-        baseDefense: 6,
+        weight: 6,
         upgradeCost: 400,
         upgrades: [
           'The theatre is scrubbed and the cold store restocked. The work starts again.',
@@ -2905,7 +2859,7 @@ const ARCA: readonly District[] = [
 
       {
         slug: 'chapter',
-        name: 'The Chapter of Silence',
+        name: 'Chapter of Silence',
         icon: 'chapel',
         blurb:
           'A room where nobody has spoken in forty years. Nothing said in it leaves it, and nothing a spy wants is said anywhere else.',
@@ -2915,7 +2869,7 @@ const ARCA: readonly District[] = [
         bonuses: [{ kind: 'spy_defence', percent: 50, ladder: [50, 55, 60, 65, 75] }],
         labels: [L('eerie', 4), L('dark', 2), L('cold', 2)],
         contexts: ['indoor'],
-        baseDefense: 2,
+        weight: 2,
         upgradeCost: 120,
         upgrades: [
           'The roof is made good and the bell rings on the hour again.',
@@ -2926,7 +2880,7 @@ const ARCA: readonly District[] = [
 
       {
         slug: 'novitiate',
-        name: 'The Novitiate',
+        name: 'Novitiate',
         icon: 'gym',
         blurb:
           'Where the novices are drilled before dawn, every day, until the body stops arguing.',
@@ -2934,7 +2888,7 @@ const ARCA: readonly District[] = [
         bonuses: [{ kind: 'officer_group', group: 'physical', flat: 3, ladder: [3, 4, 5, 6, 8] }],
         labels: [L('cold', 3), L('crammed', 3), L('noisy', 2)],
         contexts: ['indoor', 'urban'],
-        baseDefense: 2,
+        weight: 2,
         upgradeCost: 140,
         upgrades: [
           'The upstairs room is cleared out, which doubles the floor.',
@@ -2945,7 +2899,7 @@ const ARCA: readonly District[] = [
 
       {
         slug: 'coldvault',
-        name: 'The Cold Vault',
+        name: 'Cold Vault',
         icon: 'nuclear_plant',
         blurb:
           'The reactor under the convent that runs the labs, and runs everything else of yours a little better.',
@@ -2963,7 +2917,7 @@ const ARCA: readonly District[] = [
         ],
         labels: [L('toxic', 4), L('dark', 2), L('cold', 2), L('crammed', 1)],
         contexts: ['indoor', 'underground'],
-        baseDefense: 7,
+        weight: 7,
         upgradeCost: 400,
         upgrades: [
           'The turbine hall is shored and lit, so the salvage crews stop working blind.',
@@ -2974,7 +2928,7 @@ const ARCA: readonly District[] = [
 
       {
         slug: 'choirloft',
-        name: 'The Choir Loft',
+        name: 'Choir Loft',
         icon: 'planetarium',
         blurb:
           'A domed loft with an instrument in it that is not an organ. Crews that work under it learn faster.',
@@ -2983,7 +2937,7 @@ const ARCA: readonly District[] = [
         bonuses: [{ kind: 'mission_xp', percent: 2, ladder: [2, 3, 4, 5, 7] }],
         labels: [L('dark', 3), L('eerie', 3), L('noisy', 1), L('elevated', 1)],
         contexts: ['indoor'],
-        baseDefense: 3,
+        weight: 3,
         upgradeCost: 190,
         upgrades: [
           'The projector is rebuilt and the dome is dark again for the first time in years.',
@@ -2994,7 +2948,7 @@ const ARCA: readonly District[] = [
 
       {
         slug: 'wall',
-        name: 'The Cloister Wall',
+        name: 'Cloister Wall',
         icon: 'high_ground',
         blurb:
           'Four storeys of white wall with no doors on the outside. Whoever holds it holds every wall better.',
@@ -3019,7 +2973,7 @@ const ARCA: readonly District[] = [
         ],
         labels: [L('elevated', 4), L('windy', 3), L('cold', 1)],
         contexts: ['open_ground'],
-        baseDefense: 4,
+        weight: 4,
         upgradeCost: 210,
         upgrades: [
           'Sandbagged firing positions instead of whatever people were crouching behind.',
@@ -3031,26 +2985,21 @@ const ARCA: readonly District[] = [
 
       {
         slug: 'tomb',
-        name: 'The Sisters’ Crypt',
+        name: 'Sisters’ Crypt',
         icon: 'mausoleum',
         blurb: 'The crypt under the chapter house, where the sisters are laid in silence, in rows.',
         reward:
           'The Death Cloaks are raised here. Every Mausoleum you hold makes each of them harder to kill and harder to stop, and lets you keep fifty more.',
-        bonuses: [
-          { kind: 'faith' },
-          // People live in the tombs, and a level opens more of the vaults to live in. Small, because
-          // the reason to take a Mausoleum is the Death Cloaks and not the beds.
-          { kind: 'unit_slots', flat: 6 },
-        ],
+        /*
+         * The trait and nothing else (maintainer, 2026-10-23). A tomb's own `unit_slots` ladder
+         * went with its levels: it existed because a level opened more of the vaults to live in,
+         * and there are no levels here now. What a tomb houses is what every held block houses,
+         * ten beds a point of its district's difficulty (`unitSlotsForHolding`).
+         */
+        bonuses: [{ kind: 'faith' }],
         labels: [L('eerie', 3), L('dark', 3), L('crammed', 2)],
         contexts: ['indoor', 'urban'],
-        baseDefense: 3,
-        upgradeCost: 180,
-        upgrades: [
-          'The lamp is relit and the doors rehung. The families inside answer to you now.',
-          'The lower vaults are opened up. There is room in the dark for a great many more.',
-          'The tomb is yours in name as well: your mark is cut over the door, and the dead keep it.',
-        ],
+        weight: 3,
       },
     ],
   }),
@@ -3069,7 +3018,7 @@ const ARCA: readonly District[] = [
     locations: [
       {
         slug: 'choir',
-        name: 'The Choir',
+        name: 'Choir',
         icon: 'cinema',
         blurb:
           'Eight hundred voices and a light show, every night, for whoever holds the stalls. Anybody who works under it keeps their head.',
@@ -3082,7 +3031,7 @@ const ARCA: readonly District[] = [
         ],
         labels: [L('noisy', 4), L('dark', 3), L('crammed', 2), L('eerie', 1)],
         contexts: ['indoor'],
-        baseDefense: 2,
+        weight: 2,
         upgradeCost: 100,
         upgrades: [
           'The projector is rebuilt and the sound comes back. It stops being a silent film.',
@@ -3093,7 +3042,7 @@ const ARCA: readonly District[] = [
 
       {
         slug: 'rosewindow',
-        name: 'The Rose Window',
+        name: 'Rose Window',
         icon: 'chapel',
         blurb:
           'The light through it falls on everything you own, and on the people you send to stand beside your allies.',
@@ -3101,9 +3050,9 @@ const ARCA: readonly District[] = [
           'Everyone on your books holds together better under things that break people, and nobody runs because the person beside them did.',
         // 10 to 20 since 2026-10-14, the Viaduct's and the Platform's combat percentages; was 2 to 12.
         bonuses: [{ kind: 'ally_fight', percent: 10, ladder: [10, 12, 14, 16, 20] }],
-        labels: [L('eerie', 3), L('elevated', 3), L('cold', 2), L('open', 1)],
+        labels: [L('eerie', 3), L('elevated', 3), L('cold', 2)],
         contexts: ['indoor'],
-        baseDefense: 2,
+        weight: 2,
         upgradeCost: 120,
         upgrades: [
           'The roof is made good and the bell rings on the hour again.',
@@ -3114,7 +3063,7 @@ const ARCA: readonly District[] = [
 
       {
         slug: 'undercroft',
-        name: 'The Undercroft Stores',
+        name: 'Undercroft Stores',
         icon: 'stores',
         blurb:
           'Vaults under the floor deep enough for a siege. Everything you keep, you keep more of.',
@@ -3122,7 +3071,7 @@ const ARCA: readonly District[] = [
         bonuses: [{ kind: 'storage', percent: 10, ladder: [10, 13, 15, 18, 24] }],
         labels: [L('dark', 4), L('cold', 3), L('crammed', 2), L('wet', 1)],
         contexts: ['indoor'],
-        baseDefense: 4,
+        weight: 4,
         upgradeCost: 220,
         upgrades: [
           'The lower vaults are pumped and shelved. Twice the room.',
@@ -3133,7 +3082,7 @@ const ARCA: readonly District[] = [
 
       {
         slug: 'plate',
-        name: 'The Collection Plate',
+        name: 'Collection Plate',
         icon: 'market',
         blurb:
           'The cathedral’s takings, every hour of every day. Whoever holds the plate finds every improvement at home pays a little more.',
@@ -3141,7 +3090,7 @@ const ARCA: readonly District[] = [
         bonuses: [{ kind: 'modification_output', percent: 10, ladder: [10, 13, 15, 18, 24] }],
         labels: [L('crammed', 4), L('noisy', 4)],
         contexts: ['urban'],
-        baseDefense: 3,
+        weight: 3,
         upgradeCost: 130,
         upgrades: [
           'The pitches are numbered and rented instead of fought over.',
@@ -3152,7 +3101,7 @@ const ARCA: readonly District[] = [
 
       {
         slug: 'courtofarms',
-        name: 'The Court of Arms',
+        name: 'Court of Arms',
         icon: 'armory',
         blurb:
           'The cathedral guard’s armoury, which fits whoever holds it at the guard’s own price.',
@@ -3160,7 +3109,7 @@ const ARCA: readonly District[] = [
         bonuses: [{ kind: 'refit_discount', percent: 10, ladder: [10, 14, 18, 22, 30] }],
         labels: [L('crammed', 3), L('dark', 3), L('cold', 2), L('noisy', 1)],
         contexts: ['indoor'],
-        baseDefense: 6,
+        weight: 6,
         upgradeCost: 270,
         upgrades: [
           'The armourer’s bench is set up properly and somebody is on it every day.',
@@ -3171,7 +3120,7 @@ const ARCA: readonly District[] = [
 
       {
         slug: 'close',
-        name: 'The Cathedral Close',
+        name: 'Cathedral Close',
         icon: 'refugee_camp',
         blurb: 'The houses round the cathedral, every one of them full.',
         reward:
@@ -3182,7 +3131,7 @@ const ARCA: readonly District[] = [
         ],
         labels: [L('crammed', 4), L('noisy', 3), L('cold', 2)],
         contexts: ['open_ground', 'urban'],
-        baseDefense: 1,
+        weight: 1,
         upgradeCost: 170,
         upgrades: [
           'Standpipes and latrines. The camp stops being an outbreak waiting to happen.',
@@ -3193,27 +3142,22 @@ const ARCA: readonly District[] = [
 
       {
         slug: 'tomb',
-        name: 'The Bishops’ Crypt',
+        name: 'Bishops’ Crypt',
         icon: 'mausoleum',
         blurb:
           'Where the bishops are laid under the high altar, each one in a lamp-lit vault with his name over the door.',
         reward:
           'The Death Cloaks are raised here. Every Mausoleum you hold makes each of them harder to kill and harder to stop, and lets you keep fifty more.',
-        bonuses: [
-          { kind: 'faith' },
-          // People live in the tombs, and a level opens more of the vaults to live in. Small, because
-          // the reason to take a Mausoleum is the Death Cloaks and not the beds.
-          { kind: 'unit_slots', flat: 6 },
-        ],
+        /*
+         * The trait and nothing else (maintainer, 2026-10-23). A tomb's own `unit_slots` ladder
+         * went with its levels: it existed because a level opened more of the vaults to live in,
+         * and there are no levels here now. What a tomb houses is what every held block houses,
+         * ten beds a point of its district's difficulty (`unitSlotsForHolding`).
+         */
+        bonuses: [{ kind: 'faith' }],
         labels: [L('eerie', 4), L('dark', 2), L('cold', 2), L('crammed', 2)],
         contexts: ['indoor', 'urban'],
-        baseDefense: 3,
-        upgradeCost: 180,
-        upgrades: [
-          'The lamp is relit and the doors rehung. The families inside answer to you now.',
-          'The lower vaults are opened up. There is room in the dark for a great many more.',
-          'The tomb is yours in name as well: your mark is cut over the door, and the dead keep it.',
-        ],
+        weight: 3,
       },
     ],
   }),

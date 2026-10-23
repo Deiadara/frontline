@@ -76,7 +76,7 @@ const SCENARIOS: { name: string; attacking: Army; defending: Army; ground: Battl
     defending: { the_colossus: 1, ironsides: 6 },
     ground: battlefieldFor({
       locationName: 'The Graveyard',
-      ground: findLocation('steelbelt-bonefield')!,
+      ground: findLocation('steelbelt-junkyard')!,
       at: DAY,
     }),
   },

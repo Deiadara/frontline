@@ -997,6 +997,10 @@ export function combineEffects(territory: TerritoryEffects, crew: CrewEffects): 
       crew.missionSpoilsPercentByCity,
       territory.missionSpoilsPercentByCity,
     ),
+    moveTravelPercentByCity: mergeCounts(
+      crew.moveTravelPercentByCity,
+      territory.moveTravelPercentByCity,
+    ),
     missionTravelPercentByCity: mergeCounts(
       crew.missionTravelPercentByCity,
       territory.missionTravelPercentByCity,
@@ -1008,6 +1012,22 @@ export function combineEffects(territory: TerritoryEffects, crew: CrewEffects): 
     unitTierPercent: mergeTierCounts(crew.unitTierPercent, territory.unitTierPercent),
     unitMarks: mergeMarks(crew.unitMarks, territory.unitMarks),
     unitModifiers: mergeModifiers(crew.unitModifiers, territory.unitModifiers),
+    tagSources: mergeTagSources(crew.tagSources, territory.tagSources),
+    canteens: [...crew.canteens, ...territory.canteens],
+    tierMoraleChoices: [...crew.tierMoraleChoices, ...territory.tierMoraleChoices],
+    musterSuppliesFreeByTier: mergeCounts(
+      crew.musterSuppliesFreeByTier,
+      territory.musterSuppliesFreeByTier,
+    ),
+    lootPercentByTier: mergeCounts(crew.lootPercentByTier, territory.lootPercentByTier),
+    storagePercentByResource: mergeCounts(
+      crew.storagePercentByResource,
+      territory.storagePercentByResource,
+    ),
+    supplyDiscountByResource: mergeCounts(
+      crew.supplyDiscountByResource,
+      territory.supplyDiscountByResource,
+    ),
     musterCostByTier: mergeCounts(crew.musterCostByTier, territory.musterCostByTier),
     musterSpeedByTier: mergeCounts(crew.musterSpeedByTier, territory.musterSpeedByTier),
     offenseVsTierPercent: mergeCounts(crew.offenseVsTierPercent, territory.offenseVsTierPercent),
@@ -1025,6 +1045,7 @@ export function combineEffects(territory: TerritoryEffects, crew: CrewEffects): 
     dailyComponents: [...crew.dailyComponents, ...territory.dailyComponents],
     legendAuras: [...crew.legendAuras, ...territory.legendAuras],
     doorLevels: mergeMaxima(crew.doorLevels, territory.doorLevels),
+    doorDoubleLevels: mergeMaxima(crew.doorDoubleLevels, territory.doorDoubleLevels),
     goldenJobsByDistrict: mergeGoldenOdds(
       crew.goldenJobsByDistrict,
       territory.goldenJobsByDistrict,
@@ -1064,9 +1085,17 @@ type RecordChannel =
   | 'missionSpeedPercentByDistrict'
   | 'missionSpoilsPercentByCity'
   | 'missionTravelPercentByCity'
+  | 'moveTravelPercentByCity'
   | 'missionSpeedPercentByCity'
   | 'unitTierPercent'
   | 'unitMarks'
+  | 'tagSources'
+  | 'canteens'
+  | 'tierMoraleChoices'
+  | 'musterSuppliesFreeByTier'
+  | 'lootPercentByTier'
+  | 'storagePercentByResource'
+  | 'supplyDiscountByResource'
   | 'unitModifiers'
   | 'musterCostByTier'
   | 'musterSpeedByTier'
@@ -1083,6 +1112,7 @@ type RecordChannel =
   | 'dailyComponents'
   | 'legendAuras'
   | 'doorLevels'
+  | 'doorDoubleLevels'
   | 'goldenJobsByDistrict'
   // The three switches are folded above too. They are not records, but they are not summable
   // either, and this is the one list `combineEffects` narrows against.
@@ -1099,9 +1129,17 @@ const RECORD_CHANNELS = new Set<string>([
   'missionSpeedPercentByDistrict',
   'missionSpoilsPercentByCity',
   'missionTravelPercentByCity',
+  'moveTravelPercentByCity',
   'missionSpeedPercentByCity',
   'unitTierPercent',
   'unitMarks',
+  'tagSources',
+  'canteens',
+  'tierMoraleChoices',
+  'musterSuppliesFreeByTier',
+  'lootPercentByTier',
+  'storagePercentByResource',
+  'supplyDiscountByResource',
   'unitModifiers',
   'musterCostByTier',
   'musterSpeedByTier',
@@ -1118,6 +1156,7 @@ const RECORD_CHANNELS = new Set<string>([
   'dailyComponents',
   'legendAuras',
   'doorLevels',
+  'doorDoubleLevels',
   'goldenJobsByDistrict',
   'carriersFight',
   'steadyNerve',
@@ -1146,6 +1185,18 @@ function mergeMarks(
   const total: TerritoryEffects['unitMarks'] = { ...a };
   for (const [unitId, marks] of Object.entries(b)) {
     total[unitId] = [...new Set([...(total[unitId] ?? []), ...marks])];
+  }
+  return total;
+}
+
+/** Two folds' tag sources, counted per unit and tag (`TerritoryEffects.tagSources`). */
+function mergeTagSources(
+  a: TerritoryEffects['tagSources'],
+  b: TerritoryEffects['tagSources'],
+): TerritoryEffects['tagSources'] {
+  const total: TerritoryEffects['tagSources'] = { ...a };
+  for (const [unitId, tags] of Object.entries(b)) {
+    total[unitId] = mergeCounts(total[unitId] ?? {}, tags);
   }
   return total;
 }
@@ -1345,7 +1396,12 @@ export function mergeCrewEffects(into: CrewEffects, extra: CrewEffects): CrewEff
     } else if (key === 'labelImmunitySources') {
       // Names, not counts: the first source of a label keeps it.
       total[key] = { ...(b ?? {}), ...(a ?? {}) };
-    } else if (key === 'doorLevels') {
+    } else if (key === 'tagSources') {
+      total[key] = mergeTagSources(
+        (a ?? {}) as TerritoryEffects['tagSources'],
+        (b ?? {}) as TerritoryEffects['tagSources'],
+      );
+    } else if (key === 'doorLevels' || key === 'doorDoubleLevels') {
       total[key] = mergeMaxima(
         (a ?? {}) as Record<string, number>,
         (b ?? {}) as Record<string, number>,

@@ -50,6 +50,8 @@ describe('the backdrop stack', () => {
       'plate-district-last-platform',
       'plate-district-blockhouse',
       'plate-city-arca',
+      'plate-district-candlemarket',
+      'plate-district-gravefields',
     ];
     for (const key of elsewhere) expect(findAssetSpec(key), key).toBeDefined();
 

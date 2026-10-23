@@ -178,7 +178,7 @@ describe('each chair, from its seat points to where it is spent', () => {
 
       it('Engineer: takes the line off a held location', async () => {
         const { app, base, points } = await crewAtGrade('engineer', grade);
-        const id = 'steelbelt-bonefield';
+        const id = 'steelbelt-junkyard';
         const location = findLocation(id)!;
         const control = app.repos.city.control(id)!;
         app.repos.city.put({ ...control, holder: { kind: 'crew', baseId: base.id }, garrison: {} });

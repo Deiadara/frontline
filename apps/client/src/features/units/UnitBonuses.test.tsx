@@ -28,7 +28,7 @@ describe("a unit's supplies section", () => {
         unit={{
           ...unit,
           homeBonus: {
-            cost: [{ source: 'The Doghouse', note: 'Level 6', percent: 10 }],
+            cost: [{ source: 'Doghouse', note: 'Level 6', percent: 10 }],
             speed: [],
             supplies: [{ source: 'Its own ground', note: 'Less room', percent: -0.3 }],
           },

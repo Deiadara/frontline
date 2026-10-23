@@ -50,6 +50,7 @@ import {
   type ScheduledBattle,
   type SideAnalysis,
   type SkirmishEngine,
+  type SkirmishInput,
   type SkirmishOutcome,
   NO_BOOST,
   boostBundle,
@@ -399,14 +400,23 @@ export function alliesFor(
   side: BattleSide,
   principalId: string | undefined,
   now: Date,
-): { army: Army; fightPercent: number }[] {
-  const allies: { army: Army; fightPercent: number }[] = [];
+  /**
+   * Whether this side is attacking a gate: an attacking ally's own Blacksite held whole then pays
+   * its columns `gateAssaultPercent` more damage (batch A11, 2026-10-23).
+   */
+  assaultingGate = false,
+): NonNullable<SkirmishInput['attackerAllies']> {
+  const allies: { army: Army; fightPercent: number; offensePercent?: number }[] = [];
   for (const row of repos.sieges.side(battleId, side)) {
     if (row.baseId === null || row.baseId === principalId || forceSize(row.army) === 0) continue;
     const sender = repos.bases.findById(row.baseId);
     if (!sender) continue;
-    const fightPercent = standingEffectsFor(repos, sender, now).allyFightPercent;
-    if (fightPercent > 0) allies.push({ army: row.army, fightPercent });
+    const standing = standingEffectsFor(repos, sender, now);
+    const fightPercent = standing.allyFightPercent;
+    const offensePercent = assaultingGate ? standing.gateAssaultPercent : 0;
+    if (fightPercent > 0 || offensePercent > 0) {
+      allies.push({ army: row.army, fightPercent, ...(offensePercent > 0 && { offensePercent }) });
+    }
   }
   return allies;
 }
@@ -771,12 +781,17 @@ function holdsAnyDistrictWhole(repos: Repositories, base: Base): boolean {
   return districtsHeldWhole(repos, base.id).length > 0;
 }
 
-/** Pays out the two situational channels, and only where their condition actually holds. */
+/**
+ * Pays out the situational channels, and only where their condition actually holds: the allied and
+ * whole-district ones, and the Blacksite's damage for a crew attacking a gate (batch A11).
+ */
 function situational(
   effects: CrewEffects,
-  when: { allied: boolean; wholeDistrict: boolean },
+  when: { allied: boolean; wholeDistrict: boolean; attackingGate?: boolean },
 ): CrewEffects {
-  const offense = when.allied ? effects.alliedOffensePercent : 0;
+  const offense =
+    (when.allied ? effects.alliedOffensePercent : 0) +
+    (when.attackingGate === true ? effects.gateAssaultPercent : 0);
   const defense = when.wholeDistrict ? effects.wholeDistrictPercent : 0;
   if (offense === 0 && defense === 0) return effects;
   return {
@@ -1321,10 +1336,20 @@ function describeFleet(fleet: Fleet): string {
     .join(', ');
 }
 
-/** The roster with one officer laid up for twelve hours (`OFFICER_INJURY_HOURS`). Written by the settler and nowhere else. */
-function withInjury(commanders: readonly Commander[], officerId: string, now: Date): Commander[] {
+/**
+ * The roster with one officer laid up for twelve hours (`OFFICER_INJURY_HOURS`), less the owner's
+ * Saint Ferrous cut (`officer_healing`). Written by the settler and nowhere else.
+ */
+function withInjury(
+  commanders: readonly Commander[],
+  officerId: string,
+  now: Date,
+  healingPercent: number,
+): Commander[] {
   return commanders.map((officer) =>
-    officer.id === officerId ? { ...officer, injuredUntil: officerRecoveryAt(now) } : officer,
+    officer.id === officerId
+      ? { ...officer, injuredUntil: officerRecoveryAt(now, healingPercent) }
+      : officer,
   );
 }
 
@@ -1534,9 +1559,11 @@ function resolveOne(
         )
       : undefined;
 
+  const attackingGate = battle.target.kind === 'gate';
   const attackerEffects = situational(boosted(attackerStanding, attackerBoost), {
     allied: attackerAllied,
     wholeDistrict: holdsAnyDistrictWhole(repos, attacker),
+    attackingGate,
   });
   // ...the crew's `lead_*` channels and the rungs of the chair the leader sits in (`leadingAs`).
   const attackerFinal = attackerLead
@@ -1595,7 +1622,7 @@ function resolveOne(
     // Arca: ANTI-COMBINE pays against the regime's ground, and the Rose Window pays the
     // faction mates' columns on either side (`SideSetup.allies`).
     ...(battle.defender.kind === 'government' ? { defenderGovernment: true } : {}),
-    attackerAllies: alliesFor(repos, battle.id, 'attacker', attacker.id, now),
+    attackerAllies: alliesFor(repos, battle.id, 'attacker', attacker.id, now, attackingGate),
     defenderAllies: alliesFor(repos, battle.id, 'defender', defenderBase?.id, now),
     ...(defenderFinal && defenderBase
       ? {
@@ -1911,6 +1938,7 @@ function resolveOne(
     // the force that actually stood there rather than off what was sent, so a crew whose
     // Anodics never arrived is not paid for a din nobody heard.
     loud: hasLoud(assembled.attacking),
+    risen: outcome.risen.attacker,
   });
   if (defenderBase) {
     tallyBattleShape(repos, defenderBase.id, {
@@ -1923,6 +1951,7 @@ function resolveOne(
       // A defender never plants: a cell goes on ground its crew does **not** hold.
       planted: false,
       loud: hasLoud(assembled.defending),
+      risen: outcome.risen.defender,
     });
   }
 
@@ -2379,19 +2408,21 @@ function applyOutcome(repos: Repositories, input: SettleInput): Settlement {
    * exists to prevent. Every mixed case lost a flat half the same way.
    */
   /*
-   * Arca's two surcharges on the dead (`SkirmishOutcome.kills`): the Fight Pit pays the
-   * enemy's intimidated dead over again by its percent, and SPECTACLE pays the Dancer's kills
-   * twice. On top of the ordinary figure, which already counts those bodies once.
+   * The two surcharges on the dead (`SkirmishOutcome.kills`): SPECTACLE pays the Dancer's kills
+   * twice, and the Robot Pit pays the dead each side's Wonders of Engineering are credited with
+   * over again by its percent (batch A10, 2026-10-22; it paid on the intimidated dead before). On
+   * top of the ordinary figure, which already counts those bodies once. And the Martyrs' Ground on
+   * each side's own combat dead, per unit slot (batch A12, 2026-10-23), the same dead the
+   * Gravefields' XP reads; inside the floor below, so the fight's total is rounded down once.
    */
   const attackerExtra =
-    (infamyForKills(outcome.kills.defender.intimidated) * attackerGround.intimidatedInfamyPercent) /
-      100 +
-    infamyForKills(outcome.kills.defender.spectacle);
+    infamyForKills(outcome.kills.defender.spectacle) +
+    (infamyForKills(outcome.kills.defender.wonders) * attackerGround.wonderInfamyPercent) / 100 +
+    attackerGround.martyrInfamyPerSlot * unitSlotsUsed(attackerDead);
   const defenderExtra = defenderGround
-    ? (infamyForKills(outcome.kills.attacker.intimidated) *
-        defenderGround.intimidatedInfamyPercent) /
-        100 +
-      infamyForKills(outcome.kills.attacker.spectacle)
+    ? infamyForKills(outcome.kills.attacker.spectacle) +
+      (infamyForKills(outcome.kills.attacker.wonders) * defenderGround.wonderInfamyPercent) / 100 +
+      defenderGround.martyrInfamyPerSlot * unitSlotsUsed(defenderDead)
     : 0;
   const attackerInfamy = Math.floor(
     attackerExtra +
@@ -2785,7 +2816,8 @@ function applyOutcome(repos: Repositories, input: SettleInput): Settlement {
     const officer = input.lead[side];
     const owner = side === 'attacker' ? attacker : defenderBase;
     if (!officer || !owner || !input.injured[side]) continue;
-    repos.bases.updateCommanders(owner.id, withInjury(owner.commanders, officer.id, now));
+    const healing = standingEffectsFor(repos, owner, now).officerHealingPercent;
+    repos.bases.updateCommanders(owner.id, withInjury(owner.commanders, officer.id, now, healing));
   }
 
   /*
@@ -3072,6 +3104,7 @@ function breakIn(
     input.attacker.unitLoadouts,
     effects,
     effects.carrierLootFlat,
+    effects.lootPercentByTier,
   );
   /*
    * Seeded off the battle's **seed**, not its id, so a raid replays.

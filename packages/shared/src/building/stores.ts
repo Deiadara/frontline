@@ -46,10 +46,15 @@ export type StoreCeilings = Readonly<Record<ResourceKey, number>>;
 export function storeCeilings(
   buildings: readonly Building[],
   crewStorageCapacityPercent = 0,
+  /** One resource's shelf bigger still (`storagePercentByResource`, the Glasshouse Intake). */
+  byResource: PartialResources = {},
 ): StoreCeilings {
   const bulk = storageCapacity(buildings, crewStorageCapacityPercent);
   return Object.fromEntries(
-    RESOURCE_KEYS.map((key) => [key, storageCapacityFor(buildings, key, bulk)]),
+    RESOURCE_KEYS.map((key) => [
+      key,
+      storageCapacityFor(buildings, key, bulk, byResource[key] ?? 0),
+    ]),
   ) as StoreCeilings;
 }
 

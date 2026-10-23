@@ -28,7 +28,7 @@ What looks off. Two screens print a piece of that and neither prints the whole:
 
 - The Crew page's "Medic points (who walks home)" card prints the crew's raw points, without
   the Infirmary structure and without the share they are worth.
-- The Nexus panel's Infirmary line prints the structure's share *alone* through the curve ("28%
+- The Nexus panel's Infirmary line prints the structure's share _alone_ through the curve ("28%
   of the fallen back on their feet" at level 10). Because the curve bends, the structure is
   worth less than that on top of any other points: forty Infirmary points alone are 28%, but
   added to forty crew points they move the share from 28% to 40%, so they buy 12, not 28.
@@ -319,7 +319,7 @@ Nothing for you to decide this pass.
 `city/control.ts` (the territory fold), `crew/standing.ts` (the pamphlet fold), `battle/effects.ts`.
 Clean. A Pamphlet Wall's pins are read off the walls the crew itself holds, which is the same
 own-only rule the territory fold applies to every location's own pay (a mate's ground counts
-only towards a district being whole); the pins reach the engine as the *enemy's* territory, so
+only towards a district being whole); the pins reach the engine as the _enemy's_ territory, so
 the pinned unit is the one that fights the pinner at the penalty; the penalty lands on both
 damage and vitality, which is what the wall's panel and the districts doc say; and a legend's
 aura is a whole-district bonus the table earns, cast by the legend on everybody else in its
@@ -349,7 +349,7 @@ What looks off. A crew holding the chapel will see its units' Eerie weakness str
 and credited to a tower it may not hold; and a Dancer at a level-4 Stage shows Crammed and Wet
 as plain weaknesses while her fights ignore both.
 
-The choice. The card needs to know *why* a label is cancelled, per unit:
+The choice. The card needs to know _why_ a label is cancelled, per unit:
 
 - **A.** Each affinity row on the wire carries `cancelledBy` (the tower, the chapel's name, or
   "the Crimson Stage at level 4"), built on the server beside the rules the same way the door

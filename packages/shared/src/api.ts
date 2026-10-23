@@ -49,7 +49,11 @@ import { InventorySchema } from './items/inventory.js';
 import { ResourceKeySchema } from './resources.js';
 import { MarketClaimSchema, MarketOfferSchema, TradeBundleSchema } from './market/offers.js';
 import { SupplyBoardSchema, SupplyResourceSchema } from './market/supply.js';
-import { VendorAuctionResultSchema, VendorAuctionSchema } from './market/auction.js';
+import {
+  RunnerBuyNowSchema,
+  VendorAuctionResultSchema,
+  VendorAuctionSchema,
+} from './market/auction.js';
 import { VendorLineSchema, VendorSessionSchema } from './market/vendor.js';
 import { UnitModificationRaritySchema } from './units/modifications.js';
 import { IdSchema, IsoDateTimeSchema, REQUEST_AMOUNT_MAX, UsernameSchema } from './primitives.js';
@@ -218,6 +222,12 @@ export const MeResponseSchema = z.object({
    */
   buildBoostOil: z.number().int().nonnegative().optional(),
   /**
+   * What the burn takes off this crew's build queue (`buildBoostPercentFor`): 25, or 30 with
+   * Furnace Row Pumps at level 5 (2026-10-17). Optional for the same reason; a client without it
+   * prints `BUILD_BOOST_PERCENT`.
+   */
+  buildBoostPercent: z.number().int().positive().optional(),
+  /**
    * What the district makes an hour right now, per resource, the way the settle pays it: the
    * structures, the ground held, the crew's line speed and yields, and any disruption running.
    *
@@ -235,6 +245,8 @@ export const MeResponseSchema = z.object({
     .object({
       productionPercent: z.number(),
       storageCapacityPercent: z.number(),
+      // One resource's shelf bigger still (the Glasshouse Intake, 2026-10-17).
+      storagePercentByResource: FractionalResourcesSchema.optional(),
       resourceYieldPercent: FractionalResourcesSchema.optional(),
       // The Collection Plate's share per fitted modification; the structure window runs the same
       // rates over this object, and dropped it at the parser until 2026-10-11.
@@ -450,12 +462,6 @@ export const LocationViewSchema = z.object({
    */
   upgradingSince: IsoDateTimeSchema.nullable(),
   /**
-   * What an attacker has to beat. On this crew's own ground: the ground and whoever is standing on
-   * it. On anybody else's: the ground alone, because the standing part is a head count and a head
-   * count is what a spy job is for (maintainer, 2026-09-22).
-   */
-  defense: z.number().nonnegative(),
-  /**
    * How many are standing here: **only** for locations this crew holds. Null on anybody else's
    * ground, where nothing about the garrison is known until a spy report says it. It used to be a
    * blurred figure for free; the blur is gone with the intel it was sharpened by.
@@ -510,12 +516,32 @@ export const LocationViewSchema = z.object({
     .nullable()
     .default(null),
   /**
+   * The Undergrid Substation (2026-10-19): on or off (public, the dark is on the map), when the
+   * holder may next throw it, and the tier and reach a power cut lays at this level. Null elsewhere.
+   */
+  power: z
+    .object({
+      on: z.boolean(),
+      changesAt: IsoDateTimeSchema.nullable(),
+      tiers: z.number().int().positive(),
+      wholeCity: z.boolean(),
+    })
+    .nullable()
+    .default(null),
+  /**
    * The Reactor Shed (2026-10-14): the unit type made RADIOACTIVE (public, it is on the holder's
    * cards and in their fights), and for the holder when the lock lifts and what they may name.
    * Null on every other location.
    */
   reactor: z
     .object({
+      /**
+       * What naming a unit does here: RADIOACTIVE at the Reactor Shed, or the Shift Canteen's flat
+       * damage and vitality on a Rabble type (2026-10-17), which reuses this picker and its route.
+       * At the Statue of the Revolutionary (`tier`, 2026-10-18) the choice is a unit tier, and
+       * `unitId` and the options' ids are tier ids.
+       */
+      purpose: z.enum(['radioactive', 'canteen', 'tier']).default('radioactive'),
       unitId: z.string().nullable(),
       changesAt: IsoDateTimeSchema.nullable(),
       options: z.array(z.object({ id: z.string(), name: z.string() })),
@@ -533,11 +559,15 @@ export const LocationViewSchema = z.object({
     })
     .nullable()
     .default(null),
-  /** The Trophy Hall: kills by unit id since it was taken, and what the wall pays today. */
+  /**
+   * A trophy hall (the Trophy Hall or the Courtroom): kills by unit id since it was taken, what the
+   * wall pays today, and the base player XP paid with it.
+   */
   trophies: z
     .object({
       counted: z.record(z.string(), z.number().int().nonnegative()),
       perDay: PartialResourcesSchema,
+      xpPerDay: z.number().int().nonnegative().default(0),
     })
     .nullable()
     .default(null),
@@ -701,9 +731,17 @@ export const ThrowLampsRequestSchema = z.object({
 });
 export type ThrowLampsRequest = z.infer<typeof ThrowLampsRequestSchema>;
 
+/** `POST /city/power`: switch the Undergrid Substation on or off (2026-10-19). */
+export const ThrowPowerRequestSchema = z.object({
+  locationId: z.string().min(1),
+  on: z.boolean(),
+});
+export type ThrowPowerRequest = z.infer<typeof ThrowPowerRequestSchema>;
+
 /** `POST /city/reactor`: name the Reactor Shed's RADIOACTIVE unit type (2026-10-14). */
 export const ChooseReactorRequestSchema = z.object({
   locationId: z.string().min(1),
+  /** The picker's option: a unit id, or a tier id at the Statue of the Revolutionary. */
   unitId: z.string().min(1),
 });
 export type ChooseReactorRequest = z.infer<typeof ChooseReactorRequestSchema>;
@@ -778,8 +816,10 @@ export const UnitOptionSchema = z.object({
       label: z.string(),
       description: z.string(),
       when: z.string(),
-      /** The sheet's signature, drawn in gold (`UnitSpec.goldenModifiers`). Absent means plain. */
+      /** The sheet's signature, drawn first among the gold (`UnitSpec.goldenModifiers`). */
       golden: z.boolean().optional(),
+      /** A ground-context tag (URBAN, UNDERGROUND), drawn blue; absent means gold (2026-10-19). */
+      ground: z.boolean().optional(),
     }),
   ),
   /**
@@ -815,7 +855,7 @@ export const UnitOptionSchema = z.object({
     z.object({
       id: EnvLabelIdSchema,
       label: z.string().min(1),
-      /** `+11` / `−8` per tier, or `Immune`. */
+      /** `+10% per tier` / `-10% per tier`, or `Immune` (2026-10-19). */
       note: z.string().min(1),
       good: z.boolean(),
       /**
@@ -837,6 +877,18 @@ export const UnitOptionSchema = z.object({
   doorLevel: z.number().int().min(1).nullable().default(null),
   doorSteps: z.array(z.string()).default([]),
   /**
+   * The doubling ground's reading of the same ladder (the Ascension Clinic for the Juggernauts,
+   * batch A12): its name, the level the crew holds it at or null, and the doubled steps with their
+   * tags at II. Absent for a unit with no such ground.
+   */
+  doubledDoor: z
+    .object({
+      name: z.string(),
+      level: z.number().int().min(1).nullable(),
+      steps: z.array(z.string()),
+    })
+    .optional(),
+  /**
    * §A4: percentage points this unit's *own* ground takes off, on top of `musterCostReduction`,
    * and a cut paid on its tier alone (the Hiring Hall's on the rabble).
    *
@@ -850,6 +902,17 @@ export const UnitOptionSchema = z.object({
    */
   homeCostReduction: z.number().optional(),
   homeSpeedBonus: z.number().optional(),
+  /**
+   * This unit musters with no supplies on the bill (Carrier-tier units with the Steelbelt held
+   * whole, 2026-10-17): the route charges `musterCost` with `suppliesCutPercent`, and the card quotes it
+   * the same way. Optional out of the parser, read as `?? false`.
+   */
+  suppliesFree: z.boolean().optional(),
+  /**
+   * The plain share off this unit's supplies line (`musterCost`'s `suppliesCutPercent`): Glasshouse
+   * Fields held whole pays 20, and a free Carrier 100. Optional, read as `?? 0`.
+   */
+  suppliesCutPercent: z.number().optional(),
   /**
    * The two figures above as named lines, for this unit's own Bonuses page.
    *
@@ -1370,6 +1433,13 @@ export const MissionOfferSchema = z.object({
    */
   golden: z.boolean().default(false),
   goldenPercent: z.number().int().nonnegative().default(0),
+  /**
+   * The Annexe Uplink (2026-10-19): a Miscellaneous job the Uplink found, marked "Found by Annexe
+   * Uplink", paying `specialPercent` more resources and XP (the quote already carries both) and
+   * sure of a blueprint page the crew does not hold.
+   */
+  special: z.boolean().optional(),
+  specialPercent: z.number().int().nonnegative().optional(),
 });
 export type MissionOffer = z.infer<typeof MissionOfferSchema>;
 
@@ -2164,6 +2234,11 @@ export const CrewStandingResponseSchema = z.object({
    */
   carrierFlat: z.number().default(0),
   /**
+   * More loot by tier (`lootPercentByTier`, the Steelbelt held whole pays the Carriers 25%,
+   * 2026-10-17), spent by the same settles and quoted by the same screens as `carrierFlat`.
+   */
+  lootPercentByTier: z.record(z.string(), z.number()).optional(),
+  /**
    * Cap Counter's cut of a job's caps (`withMissionCaps`), off the same standing fold and for the
    * same reason: the return pays it, and a crew that is out is quoted what it will bring home.
    */
@@ -2191,6 +2266,8 @@ export type CrewStandingResponse = z.infer<typeof CrewStandingResponseSchema>;
 export const VendorOfferSchema = z.object({
   line: VendorLineSchema,
   auction: VendorAuctionSchema.nullable(),
+  /** The Tideline Market's buy-now on this lot, for a crew holding one; null otherwise. */
+  buyNow: RunnerBuyNowSchema.nullable().optional(),
 });
 export type VendorOffer = z.infer<typeof VendorOfferSchema>;
 
@@ -2278,6 +2355,11 @@ export const MarketResponseSchema = z.object({
    * supply price function takes last. Optional out of the parser; read it as `?? 0`.
    */
   supplyCutPercent: z.number().optional(),
+  /**
+   * ...and the cut on one material's line alone, added to it for that line (the Fieldgate
+   * Market's supplies, 2026-10-17). Optional out of the parser; read it as `?? {}`.
+   */
+  supplyCutByResource: FractionalResourcesSchema.optional(),
 });
 export type MarketResponse = z.infer<typeof MarketResponseSchema>;
 

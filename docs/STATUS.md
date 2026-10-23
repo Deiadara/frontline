@@ -234,7 +234,7 @@ army row.
 **Every NPC place was undefended.** `startingControl` seeded `garrison: {}`, so the whole city map
 could be taken by one Razor for free: found by trying to write a test that needed somebody to fight
 and discovering there was never anybody there. Places are now garrisoned off the district's
-difficulty and the place's `baseDefense` (Steelbelt holds 3-8, the Combine Spire 17), the Combine
+difficulty and the place's `weight` (Steelbelt holds 3-8, the Combine Spire 17), the Combine
 fields regulars where looters field rabble, and a new crew is issued eight Razors rather than four
 because four cannot take the easiest place in the game: measured, 0 wins in 40.
 

@@ -96,7 +96,8 @@ function openStack(): Repositories {
 const auth = (token: string): { authorization: string } => ({ authorization: `Bearer ${token}` });
 
 /** A plot whose kind pays `loot_capacity`, which no officer and no perk does. */
-const PAWN_SHOP = 'steelbelt-pawn';
+// The Chandlery: Toolhouse Pawn pays mission caps since the Ashfall rework (2026-10-17).
+const PAWN_SHOP = 'neon-docks-chandler';
 
 async function signIn(app: FastifyInstance): Promise<string> {
   const registered = await app.inject({

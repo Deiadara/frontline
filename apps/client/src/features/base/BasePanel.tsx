@@ -231,7 +231,9 @@ export function BasePanel() {
           style={{ top: 'var(--scene-safe-top, var(--scene-top, var(--hud-h, 0px)))' }}
         >
           <div className="pointer-events-auto flex w-full max-w-2xl flex-col gap-2">
-            {burning && <BurnNotice economy={base.economy} now={now} />}
+            {burning && (
+              <BurnNotice economy={base.economy} now={now} percent={me.data?.buildBoostPercent} />
+            )}
             {levelUp && (
               <LevelUpBanner
                 levelUp={levelUp}
@@ -321,6 +323,7 @@ export function BasePanel() {
           quotes={me.data?.buildQuotes}
           clocks={me.data?.buildClocks}
           boostOil={me.data?.buildBoostOil}
+          boostPercent={me.data?.buildBoostPercent}
           serverNow={baseQuery.data?.serverNow}
           receivedAt={baseQuery.dataUpdatedAt}
           pending={build.isPending}

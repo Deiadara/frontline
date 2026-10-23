@@ -44,6 +44,7 @@ import { officerDuty } from '../crew/duty.js';
 import { settleAndResolveMissions } from '../missions/resolve.js';
 import { missionXpBonusPercent, takeLevelUp } from '../progression/award.js';
 import { goldenPercentFor } from '../missions/golden.js';
+import { specialTermsFor } from '../missions/special.js';
 import type { StoredMission } from '../db/repos/missions.js';
 import { rampFor } from '../missions/pricing.js';
 import { placeLocked } from '../battle/lock.js';
@@ -207,6 +208,8 @@ export function registerMissionRoutes(app: FastifyInstance): void {
           missionCapsPercent,
           leadLootPercent,
           goldenJobsByDistrict,
+          specialJobPercent,
+          specialJobLevel,
         }) => ({
           speedPercent: missionSpeedPercent,
           districtSpeedPercent: missionSpeedPercentByDistrict,
@@ -216,6 +219,8 @@ export function registerMissionRoutes(app: FastifyInstance): void {
           capsPercent: missionCapsPercent,
           leadLootPercent,
           goldenJobs: goldenJobsByDistrict,
+          // The Annexe Uplink's finds on the Miscellaneous board (`missions/special.ts`).
+          uplink: { specialJobPercent, specialJobLevel },
           xpBonusPercent: missionXpBonusPercent(app.repos, settlement.base),
           // The opening band, which shortens the first runs and pays the premium that keeps them
           // worth taking (`missions.ramp.ts`).
@@ -424,6 +429,8 @@ export function registerMissionRoutes(app: FastifyInstance): void {
       areaId,
       // The Bounty Wall's premium, frozen with the rest of the card's terms (`golden.ts`).
       goldenPercent: goldenPercentFor(book, areaId, boardKey, template),
+      // ...and the Annexe Uplink's find, if this card is one (`special.ts`).
+      special: specialTermsFor(book, base.id, areaId, boardKey, template.id),
       // A fight's chance is what the practice fights say this leader is worth with this force
       // (`fight-leaders.ts`), frozen for the report; a plain job keeps its attribute grade.
       ...(template.kind === 'battle'
@@ -651,6 +658,8 @@ export function registerMissionRoutes(app: FastifyInstance): void {
             missionCapsPercent,
             leadLootPercent,
             goldenJobsByDistrict,
+            specialJobPercent,
+            specialJobLevel,
           }) => ({
             speedPercent: missionSpeedPercent,
             districtSpeedPercent: missionSpeedPercentByDistrict,
@@ -660,6 +669,7 @@ export function registerMissionRoutes(app: FastifyInstance): void {
             capsPercent: missionCapsPercent,
             leadLootPercent,
             goldenJobs: goldenJobsByDistrict,
+            uplink: { specialJobPercent, specialJobLevel },
             xpBonusPercent: missionXpBonusPercent(app.repos, settled),
             ramp: rampFor(app.repos, settled),
           }))(standingEffectsFor(app.repos, settled, now)),

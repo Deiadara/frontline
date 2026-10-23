@@ -2,6 +2,8 @@ import {
   FACTION_CARD_SPECS,
   FACTION_RANK_LABELS,
   describeCardBonus,
+  describeCardReads,
+  describeEmptySeatBonus,
   describeOnboarding,
   plateAspect,
   type FactionMember,
@@ -125,7 +127,8 @@ function Seat({
           </p>
           <p className="mt-1.5 font-body text-[12px] leading-snug text-ink-200">
             {FACTION_CARD_SPECS[member.card].aspect} at {member.cardMark}:{' '}
-            {describeCardBonus(member.card, member.cardMark)} for the table.
+            {describeCardBonus(member.card, member.cardMark, member.cardBoost ?? null)} for the
+            table.
           </p>
           {onboarding && (
             <p
@@ -194,8 +197,16 @@ function Seat({
 /**
  * A place nobody is in.
  *
- * It is a control for a rank that can fill it and a plain plate for one that cannot, because a
- * button that refuses everybody who presses it is worse than no button.
+ * It presses through to the invite for a rank that can fill it and explains itself only for one
+ * that cannot, because a button that refuses everybody who presses it is worse than no button.
+ * `HoverCard` is both: given no `onActivate` its trigger takes a help cursor, makes no sound and
+ * does nothing on a press.
+ *
+ * Either way the note says what the card would be worth (maintainer, 2026-10-23). An empty seat
+ * pays nothing, so there is no holder and no grade to read a figure off, and the line names the
+ * channel without one ({@link describeEmptySeatBonus}) where a held seat prints the holder's own
+ * number. Three dashed plates in a row used to be the only part of the table that said nothing
+ * about what it was for.
  */
 function EmptySeat({
   at,
@@ -207,36 +218,48 @@ function EmptySeat({
   canAsk: boolean;
   onInvite: () => void;
 }) {
-  const plate = (
-    <span className="glass-strong flex w-full items-center gap-2.5 rounded-sm border border-dashed border-surface-500/70 px-2 py-1.5 text-left">
-      <CardGlyph card={CARD_BY_SLOT[at] ?? 'joker'} className="h-11 opacity-70" />
-      <span className="flex min-w-0 flex-1 flex-col leading-tight">
-        <span className="truncate font-display text-[12px] uppercase tracking-[0.14em] text-ink-300">
-          Empty seat
-        </span>
-        <span className="truncate font-body text-[12px] text-ink-400">
-          {canAsk ? 'Ask somebody in' : 'A chief fills it'}
-        </span>
-      </span>
-    </span>
-  );
-
-  if (!canAsk) {
-    return (
-      <span className={cn(PLATE, 'block')} data-testid={`faction-empty-seat-${at}`}>
-        {plate}
-      </span>
-    );
-  }
+  const card = CARD_BY_SLOT[at] ?? 'joker';
+  const spec = FACTION_CARD_SPECS[card];
   return (
-    <button
-      type="button"
-      onClick={onInvite}
+    <HoverCard
+      className={cn(PLATE, canAsk && 'transition-opacity hover:opacity-90')}
+      label={canAsk ? 'Ask somebody to take this seat' : `Empty seat: ${spec.name}`}
+      // Spread rather than a ternary ending in `undefined`: under `exactOptionalPropertyTypes` an
+      // optional prop is absent or a function, and absent is what makes the trigger help-only.
+      {...(canAsk ? { onActivate: onInvite } : {})}
       data-testid={`faction-empty-seat-${at}`}
-      aria-label="Ask somebody to take this seat"
-      className={cn(PLATE, 'block transition-opacity hover:opacity-90')}
+      card={
+        <>
+          <p className="font-display text-[11px] uppercase tracking-[0.16em] text-brass-300">
+            {spec.name} · {spec.aspect}
+          </p>
+          <p className="mt-1.5 font-body text-[12px] leading-snug text-ink-200">
+            {spec.blurb} Reads {describeCardReads(card)}.
+          </p>
+          <p
+            className="mt-1.5 font-body text-[12px] leading-snug text-ink-200"
+            data-testid={`empty-seat-bonus-${at}`}
+          >
+            {describeEmptySeatBonus(card)}, for everybody at the table. How much depends on who
+            takes the seat and how well they hold it. Nobody is in it, so it pays nothing.
+          </p>
+          <p className="mt-2 font-body text-[11px] italic text-ink-400">
+            {canAsk ? 'Press to ask somebody in.' : 'A chief or the leader fills it.'}
+          </p>
+        </>
+      }
     >
-      {plate}
-    </button>
+      <span className="glass-strong flex w-full items-center gap-2.5 rounded-sm border border-dashed border-surface-500/70 px-2 py-1.5 text-left">
+        <CardGlyph card={card} className="h-11 opacity-70" />
+        <span className="flex min-w-0 flex-1 flex-col leading-tight">
+          <span className="truncate font-display text-[12px] uppercase tracking-[0.14em] text-ink-300">
+            Empty seat
+          </span>
+          <span className="truncate font-body text-[12px] text-ink-400">
+            {canAsk ? 'Ask somebody in' : 'A chief fills it'}
+          </span>
+        </span>
+      </span>
+    </HoverCard>
   );
 }

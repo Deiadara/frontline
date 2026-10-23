@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  EVERY_LOCATION,
   MUSTER_COST_PER_LOCATION_LEVEL,
   bonusesAt,
-  findLocation,
   findPerk,
   findResearchItem,
   unifiedBonusFor,
@@ -44,18 +44,27 @@ describe('the general muster cuts', () => {
 
   it('works an Armory up from 1 to 6, where it was 12 to 66', () => {
     // One a step over the five-level ladder (2026-10-06), the last level a double step (2026-10-09).
-    const ladder = Array.from({ length: 5 }, (_, index) =>
-      costOf(bonusesAt(findLocation('blacksite-armory')!, index + 1)),
-    );
+    // Folded by hand: both Armories stopped cutting musters (the Blacksite's in batch A10, the
+    // Combine's in batch A11), and no ground pays a general cut now.
+    expect(
+      EVERY_LOCATION.some((location) =>
+        location.bonuses.some((bonus) => bonus.kind === 'muster_cost' && bonus.tier === undefined),
+      ),
+    ).toBe(false);
+    const armory = { bonuses: [{ kind: 'muster_cost' as const, percent: 1 }] };
+    const ladder = Array.from({ length: 5 }, (_, index) => costOf(bonusesAt(armory, index + 1)));
     expect(ladder).toEqual([1, 2, 3, 4, 6]);
     for (let index = 1; index < ladder.length; index += 1) {
       expect(ladder[index]!, `level ${index + 1}`).toBeGreaterThanOrEqual(ladder[index - 1]!);
     }
   });
 
-  it('pays 2 for holding the Steelbelt whole, and 2 a level for a unit on its own ground', () => {
-    const steelbelt = unifiedBonusFor('steelbelt')?.bonus;
-    expect(steelbelt?.kind === 'muster_cost' ? steelbelt.percent : Number.NaN).toBe(2);
+  it('pays nothing general for the Steelbelt whole any more, and 2 a level on a unit`s own ground', () => {
+    // The Belt's Carriers muster with no supplies instead (Ashfall rework, 2026-10-17).
+    expect(unifiedBonusFor('steelbelt')?.bonus).toEqual({
+      kind: 'tier_supplies_free',
+      tier: 'carrier',
+    });
     // Two a level since the ladder went to five (2026-10-06): 8 at the top, where 9 stood.
     expect(MUSTER_COST_PER_LOCATION_LEVEL).toBe(2);
   });

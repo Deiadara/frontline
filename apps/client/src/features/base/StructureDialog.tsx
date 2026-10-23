@@ -101,6 +101,8 @@ interface StructureDialogProps {
    * Nine). Absent, the burn is priced off the structures alone.
    */
   boostOil?: number | undefined;
+  /** `/me`'s `buildBoostPercent`: what the burn takes off, 25 or 30 (Furnace Row Pumps at 5). */
+  boostPercent?: number | undefined;
   /** The district read's clock and when it arrived: `useServerClock`'s two arguments, for the burn. */
   serverNow: string | undefined;
   receivedAt: number | undefined;
@@ -129,6 +131,7 @@ export function StructureDialog({
   quotes,
   clocks,
   boostOil,
+  boostPercent,
   serverNow,
   receivedAt,
   pending,
@@ -189,7 +192,11 @@ export function StructureDialog({
   // line that quotes it reads the same fold the settle does.
   // The people's and the ground's (the Undercroft Stores), as the settle fills the shelves.
   const crewStorage = productionYield?.storageCapacityPercent ?? 0;
-  const ceilings = storeCeilings(buildings, crewStorage);
+  const ceilings = storeCeilings(
+    buildings,
+    crewStorage,
+    productionYield?.storagePercentByResource ?? {},
+  );
   // A price no amount of waiting reaches: the stores cannot hold it.
   const over = cost !== null && !affordable ? overTheStores(cost, ceilings) : null;
   // People and ground together (the Printworks held whole): `effects` is people-only, so the
@@ -439,6 +446,7 @@ export function StructureDialog({
             onBoost={onBoost}
             boostPending={boostPending}
             boostOil={boostOil}
+            boostPercent={boostPercent ?? BUILD_BOOST_PERCENT}
             onGo={onGo}
             onPayroll={() => setPayrollOpen(true)}
             ceilings={ceilings}
@@ -967,6 +975,7 @@ function StructureAction({
   onBoost,
   boostPending,
   boostOil,
+  boostPercent,
   onGo,
   onPayroll,
   ceilings,
@@ -978,6 +987,7 @@ function StructureAction({
   onBoost: () => void;
   boostPending: boolean;
   boostOil: number | undefined;
+  boostPercent: number;
   onGo: (path: string) => void;
   onPayroll: () => void;
   /** What the stores can hold, so a price past them says so rather than "short". */
@@ -993,6 +1003,7 @@ function StructureAction({
           onBoost={onBoost}
           pending={boostPending}
           oil={boostOil ?? buildBoostOilCost(base.buildings)}
+          percent={boostPercent}
           ceilings={ceilings}
         />
       );
@@ -1075,6 +1086,7 @@ function BurnButton({
   onBoost,
   pending,
   oil,
+  percent,
   ceilings,
 }: {
   base: Base;
@@ -1084,6 +1096,8 @@ function BurnButton({
   pending: boolean;
   /** The server's price for the burn (`/me`'s `buildBoostOil`), which the door charges. */
   oil: number;
+  /** What it takes off (`/me`'s `buildBoostPercent`), which the purchase re-times with. */
+  percent: number;
   ceilings: StoreCeilings;
 }) {
   // The district read's own clock, so a skewed machine reads the same burn as everyone else.
@@ -1097,7 +1111,9 @@ function BurnButton({
       className="inline-flex"
       data-testid="build-boost"
       data-tip={
-        over ? `${BUILD_BOOST_OIL_LINE(oil)} ${overTheStoresText(over)}` : BUILD_BOOST_OIL_LINE(oil)
+        over
+          ? `${BUILD_BOOST_OIL_LINE(oil, percent)} ${overTheStoresText(over)}`
+          : BUILD_BOOST_OIL_LINE(oil, percent)
       }
     >
       {remainingMs > 0 ? (
@@ -1132,8 +1148,8 @@ function BurnButton({
  * a queue of six ten-hour orders lost about fifteen hours to one burn the copy priced at thirty
  * minutes.
  */
-const BUILD_BOOST_OIL_LINE = (oil: number): string =>
-  `${oil} oil takes ${BUILD_BOOST_PERCENT}% off the time left on every order already queued, and off any order placed in the next ${BUILD_BOOST_HOURS} hours.`;
+const BUILD_BOOST_OIL_LINE = (oil: number, percent: number): string =>
+  `${oil} oil takes ${percent}% off the time left on every order already queued, and off any order placed in the next ${BUILD_BOOST_HOURS} hours.`;
 
 /**
  * Why there is no next level, and whether that is the end of the road or a thing to go and do.

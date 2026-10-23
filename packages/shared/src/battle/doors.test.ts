@@ -229,7 +229,7 @@ describe('the rules that read the other side', () => {
     const plain = sheet('wardens');
     const flats: Partial<TerritoryEffects> = {
       unitStatFlats: [
-        { stat: 'range', flat: 10, rule: 'guard', source: 'The Cloister Wall' },
+        { stat: 'range', flat: 10, rule: 'guard', source: 'Cloister Wall' },
         { stat: 'penetration', flat: 7, tier: 'heavy' },
         { stat: 'armor', flat: 5, damageType: 'energy' },
       ],
@@ -237,8 +237,8 @@ describe('the rules that read the other side', () => {
     const wardens = sheet('wardens', flats);
     expect(wardens.range).toBe(plain.range + 10);
     // Each flat that lands is a reason naming its plot, so the report can say where it came from.
-    expect(wardens.reasons).toContain('+10 range (The Cloister Wall)');
-    expect(sheet('razors', flats).reasons).not.toContain('+10 range (The Cloister Wall)');
+    expect(wardens.reasons).toContain('+10 range (Cloister Wall)');
+    expect(sheet('razors', flats).reasons).not.toContain('+10 range (Cloister Wall)');
     expect(wardens.penetration).toBe(
       plain.penetration + (unit('wardens').tier === 'heavy' ? 7 : 0),
     );
@@ -369,7 +369,7 @@ describe('what the doors do when the dying strike back', () => {
     const wardens = (fight: Simulation) => fight.defender.stacks[0]!.effective.armor;
     expect(wardens(kept)).toBe(sheet('wardens', {}, {}, true).armor);
     expect(wardens(cut)).toBeLessThan(wardens(kept));
-    // One strip per round she fired, opening volley included, never below zero.
+    // One strip per round she fired, opening hit included, never below zero.
     expect(wardens(cut)).toBeGreaterThanOrEqual(0);
     expect(wardens(cut)).toBe(
       Math.max(0, wardens(kept) - PAPERCUT_ARMOR * (cut.rounds.length + 1)),
@@ -417,6 +417,23 @@ describe('the ledgers of the dead', () => {
     const hers = l3.kills.defender.spectacle['civic_levy'] ?? 0;
     expect(hers).toBeGreaterThan(0);
     expect(hers).toBeLessThanOrEqual(l3.defender.stacks[0]!.started - l3.defender.stacks[0]!.alive);
+  });
+
+  it('credits the Wonders of Engineering their share of the bodies, and nobody else (the Robot Pit)', () => {
+    const fight = (army: Record<string, number>) =>
+      simulate({
+        seed: 'robot-pit',
+        attacker: { name: 'A', army, defending: false },
+        defender: { name: 'D', army: { civic_levy: 30 }, defending: true },
+      });
+    expect(unit('road_reavers').tier).toBe('wonder');
+    const mixed = fight({ road_reavers: 4, razors: 10 });
+    const theirs = mixed.kills.defender.wonders['civic_levy'] ?? 0;
+    const fell = mixed.defender.stacks[0]!.started - mixed.defender.stacks[0]!.alive;
+    expect(theirs).toBeGreaterThan(0);
+    expect(theirs).toBeLessThan(fell);
+    // No Wonder on the field, nothing credited.
+    expect(fight({ razors: 10 }).kills.defender.wonders).toEqual({});
   });
 });
 
@@ -471,11 +488,15 @@ describe('the door writes its rules on the sheet', () => {
     const numbers = new Set(['offense', 'vitality', 'range', 'evasion', 'speed', 'stealth']);
     const labels = new Set(['ignoredLabels', 'homeLabels']);
     const congregation = new Set(['congregationPerSlot', 'congregationCap']);
+    // Not a perk but how the others are paid: twice over, rules at II (batch A12, `doorPerksFor`).
+    const how = new Set(['doubled']);
     const listed = new Set(
       DOOR_UNIT_IDS.flatMap((id) => doorRuleSteps(id).map((step) => step.ruleId)),
     );
     for (const field of Object.keys(NO_DOOR_PERKS)) {
-      if (numbers.has(field) || labels.has(field) || congregation.has(field)) continue;
+      if (numbers.has(field) || labels.has(field) || congregation.has(field) || how.has(field)) {
+        continue;
+      }
       const rule = { lastChancePercent: 'last_chance', papercutArmor: 'papercut' }[field] ?? field;
       expect(listed.has(rule as never), field).toBe(true);
     }

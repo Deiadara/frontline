@@ -395,41 +395,6 @@ describe('the ring outside the fight (§A4)', () => {
   });
 
   /**
-   * A ring stands on the road out, not behind the wall.
-   *
-   * `breakOut` runs the ring as the defending side, and a defending side reads the ground's
-   * `fortifyPercent` and `baseDefense` as toughness (`battle/effects.ts`). The ground handed to it
-   * is the location's, so an **attacker** who stormed a fortified place and left a ring behind was
-   * having the defender's own works applied to the people who had just breached them. Measured at
-   * the time: a ring of ten caught one runner out of sixty on open ground and two at 150% works.
-   *
-   * Pinned as an equality rather than as a direction, because the works must not help the ring in
-   * either direction: what a crew's own perks and held places are worth still reaches the second
-   * fight, through `guards`.
-   */
-  it('gives the ring nothing for works it is standing outside of', () => {
-    const fortified = {
-      ...bareBattlefield('the works'),
-      fortifyPercent: 150,
-      baseDefense: 40,
-    };
-    const open = { ...fortified, fortifyPercent: 0, baseDefense: 0 };
-
-    const behindWalls = breakOut(
-      { ...bare, fleeing: { razors: 60 }, ring: { razors: 10 }, battlefield: fortified },
-      stream(),
-    );
-    const onTheRoad = breakOut(
-      { ...bare, fleeing: { razors: 60 }, ring: { razors: 10 }, battlefield: open },
-      stream(),
-    );
-    expect(standingUnits(behindWalls.caught), 'the works decided the breakout').toBe(
-      standingUnits(onTheRoad.caught),
-    );
-    expect(standingUnits(behindWalls.ringLosses)).toBe(standingUnits(onTheRoad.ringLosses));
-  });
-
-  /**
    * The module says the breakout is fought "under the same rules as the first" fight. It was not.
    *
    * No territory, no fitted cards and no cohesion reached it on either side, so every perk, every

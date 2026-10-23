@@ -1,4 +1,9 @@
-import { UNIT_MODIFIERS, type UnitModifierId, type UnitModifierSpec } from '../units/index.js';
+import {
+  SQUASH_SPEED,
+  UNIT_MODIFIERS,
+  type UnitModifierId,
+  type UnitModifierSpec,
+} from '../units/index.js';
 import type { Effective } from './effects.js';
 import { MORALE_THRESHOLDS } from './morale.js';
 
@@ -20,8 +25,10 @@ import { MORALE_THRESHOLDS } from './morale.js';
  *    than the first. Subtractive armour is what makes a heavy unit unkillable by anything cheap.
  * 3. **Engagement**: reach and closing. This is the range/speed half of the design, and the two
  *    terms are deliberately asymmetric; see {@link engagementEdge}.
- * 4. **Situational modifiers that depend on the target**: `vs_armor` and `vs_low_morale`. The
- *    other contexts are properties of the ground and were resolved once in `effects.ts`.
+ * 4. **Situational modifiers that depend on the target**: `vs_low_morale` and `vs_slow`. The
+ *    other contexts are properties of the ground and were resolved once in `effects.ts`. Armour
+ *    Piercing (`vs_armor`, +30% at armour 25 or more) left the game on 2026-10-19 for penetration
+ *    on the sheets that carried it.
  */
 
 /**
@@ -86,9 +93,6 @@ export function terrorShare(morale: number): number {
   if (morale < BREAKING_MORALE) return 1;
   return morale < SHAKEN_MORALE ? SHAKEN_TERROR_SHARE : 0;
 }
-
-/** At or above this armour a target counts as armoured, and `vs_armor` sheets switch on. */
-export const ARMORED_THRESHOLD = 25;
 
 /**
  * How much of a target's dodge this attacker's own sheet takes away, 0..1 (`tracking`).
@@ -214,11 +218,12 @@ export function targetBonusPercent(
   let percent = 0;
   for (const id of modifiers) {
     const modifier = UNIT_MODIFIERS[id];
-    if (modifier.context === 'vs_armor' && defender.armor >= ARMORED_THRESHOLD) {
-      percent += modifier.percent;
-    }
     if (modifier.context === 'vs_low_morale') {
       percent += modifier.percent * terrorShare(defenderMorale);
+    }
+    // SQUASH: anything slower than the line takes the whole of it (2026-10-19).
+    if (modifier.context === 'vs_slow' && defender.speed < SQUASH_SPEED) {
+      percent += modifier.percent;
     }
   }
   return percent;

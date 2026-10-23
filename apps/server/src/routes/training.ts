@@ -252,6 +252,8 @@ export function registerTrainingRoutes(app: FastifyInstance): void {
       // modifications are worth up to 83 points that a board reading `effects` never quoted.
       haulPercent: standing.lootCapacityPercent,
       carrierFlat: standing.carrierLootFlat,
+      // ...and the tiers that carry more (the Steelbelt held whole, the Carriers, 2026-10-17).
+      lootPercentByTier: standing.lootPercentByTier,
       missionCapsPercent: standing.missionCapsPercent,
       payrollPercent: standing.payrollPercent,
       // The crew's own spy totals, for the Master of Whispers' seat (2026-10-07).

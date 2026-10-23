@@ -71,7 +71,7 @@ async function makeStack(winner: 'attacker' | 'defender'): Promise<Stack> {
   const purse = app.repos.bases.findById(baseId)!.economy;
   app.repos.bases.updateEconomy(baseId, { ...purse, infamy: DECLARE_INFAMY_COST * 8 });
 
-  const control = app.repos.city.control('steelbelt-bonefield');
+  const control = app.repos.city.control('steelbelt-junkyard');
   if (control) {
     app.repos.city.put({ ...control, holder: { kind: 'crew', baseId }, garrison: {} });
   }

@@ -17,6 +17,7 @@ import {
   GAUNTLET_UNLOCKED_UNITS,
   COMBINE_UNITS,
   PLAYER_UNITS,
+  UNITS_PENDING_AN_AREA,
   SPAWNED_UNITS,
   UNIT_CATALOG,
   isCombineUnit,
@@ -86,7 +87,7 @@ import {
   type Army,
 } from './muster.js';
 import { BuildQueueSchema } from '../building/queue.js';
-import { UNIT_SLOTS_PER_LOCATION, districtUnitSlotCapacity } from '../building/unit-slots.js';
+import { districtUnitSlotCapacity } from '../building/unit-slots.js';
 import { MAX_LOCATION_LEVEL, noTerritoryEffects } from '../city/locations.js';
 
 /**
@@ -318,7 +319,7 @@ describe('the catalogue (§A5)', () => {
     }
     // And every modifier in the table is actually carried by somebody: a condition the engine
     // would have to implement for nobody is a condition worth deleting.
-    // ...on a sheet, or handed over by ground (`unit_modifier`: Arch Nineteen's golden Terror).
+    // ...on a sheet, or handed over by ground (`unit_modifier`: the Psychic Ward's Terror).
     const carried = new Set([
       ...UNIT_CATALOG.flatMap((unit) => unit.modifiers),
       ...EVERY_LOCATION.flatMap((location) =>
@@ -501,8 +502,8 @@ describe('unlocking them (§A5)', () => {
     // Twelve until 2026-09-18, when the two carriers moved onto the Nexus that signs them; ten
     // until 2026-10-02, when every unit mustered there was given a Gauntlet level (P2-B).
     // ...and twenty four since the Death Cloaks (2026-10-06), twenty nine since every legendary
-    // asks for Gauntlet 15 and the Geppetto joined them (2026-10-09).
-    expect(gated).toHaveLength(29);
+    // asks for Gauntlet 15 and the Geppetto joined them (2026-10-09), thirty with Fish (2026-10-17).
+    expect(gated).toHaveLength(30);
     for (const id of GAUNTLET_UNLOCKED_UNITS) {
       expect(gauntletLevelFor(id), id).toBeGreaterThanOrEqual(1);
       expect(gauntletLevelFor(id), id).toBeLessThanOrEqual(BUILDING_MAX_LEVEL);
@@ -519,15 +520,23 @@ describe('unlocking them (§A5)', () => {
   });
 
   /** §B6: no unit may become unreachable, which is the other half of moving every gate at once. */
-  it('leaves every unit with a gate, and every gate reachable', () => {
+  it('leaves every unit with a gate, and every gate reachable but the ones awaiting an area', () => {
     for (const unit of PLAYER_UNITS) {
       expect(unit.requires.length, unit.id).toBeGreaterThan(0);
-      expect(isUnitUnlocked(unit, EVERYTHING), unit.id).toBe(true);
+      // The Loose End has no ground until a new area is written (2026-10-17).
+      expect(isUnitUnlocked(unit, EVERYTHING), unit.id).toBe(
+        !UNITS_PENDING_AN_AREA.includes(unit.id),
+      );
     }
+    expect(describeRequirement(findUnit('the_loose_end')!.requires[1]!)).toBe(
+      'No place trains it yet',
+    );
   });
 
-  it('lets a crew at the top of every tree field everything', () => {
-    expect(unlockedUnits(EVERYTHING)).toHaveLength(PLAYER_UNITS.length);
+  it('lets a crew at the top of every tree field everything there is ground for', () => {
+    expect(unlockedUnits(EVERYTHING)).toHaveLength(
+      PLAYER_UNITS.length - UNITS_PENDING_AN_AREA.length,
+    );
   });
 
   it('needs more than one kind of progress for the units worth having', () => {
@@ -725,12 +734,14 @@ describe('unlocking them (§A5)', () => {
     expect(gated.length).toBeGreaterThan(0);
     for (const { id } of gated) {
       for (const unit of unitsUnlockedByLocation(id)) {
-        // Ground listed on a `location` clause, or one named place (the Mess Room, 2026-10-09).
+        // Ground listed on a `location` clause, one named place (the Mess Room, 2026-10-09), or a
+        // door clause's other way in (the Ascension Clinic, batch A12).
         expect(
           unit.requires.some(
             (n) =>
               (n.kind === 'location' && n.locationIds.includes(id)) ||
-              (n.kind === 'place' && n.locationId === id),
+              (n.kind === 'place' && [n.locationId, ...(n.orLocationIds ?? [])].includes(id)) ||
+              (n.kind === 'door' && (n.orLocationIds ?? []).includes(id)),
           ),
         ).toBe(true);
       }
@@ -773,14 +784,20 @@ describe('making them (§A5)', () => {
     expect(wellHoused).toBeGreaterThan(housed);
   });
 
-  /** And the ground raises it too, which is what makes taking a location worth beds. */
+  /**
+   * And the ground raises it too, which is what makes taking a location worth beds.
+   *
+   * A plain figure on the channel rather than a count of locations: what the ground is worth is
+   * `unit-slots.test.ts`'s question, and since 2026-10-23 it depends on which district the
+   * location is in. This is only that the channel reaches the ceiling, point for point.
+   */
   it('houses more people for every location the crew holds', () => {
     const bare = districtUnitSlotCapacity([building('quarters', 4)], noTerritoryEffects());
     const holding = districtUnitSlotCapacity([building('quarters', 4)], {
       ...noTerritoryEffects(),
-      unitSlotBonus: UNIT_SLOTS_PER_LOCATION * 3,
+      unitSlotBonus: 90,
     });
-    expect(holding - bare).toBe(UNIT_SLOTS_PER_LOCATION * 3);
+    expect(holding - bare).toBe(90);
   });
 
   it('counts a Colossus as rather more than one soldier', () => {
@@ -1133,8 +1150,10 @@ describe('rating stats and open figures (§A5)', () => {
  * for also takes longer to put on the street, which is what stops a deep-gated unit from being both
  * the strongest thing you own and the quickest thing to replace.
  *
- * Measured rather than asserted: the correlation is 0.98 today, and the floor is well under it so
- * that ordinary retuning stays free.
+ * Measured rather than asserted: the correlation was 0.98 when this was written, and the floor is
+ * under it so that ordinary retuning stays free. Batch A10 put the Ironsides behind an Outer Berm
+ * without lengthening their 240 seconds and took it to 0.83, so the floor came down to 0.8 for a
+ * day; batch A12 doubled their clock to 480 (2026-10-23) and the floor is back at 0.85.
  */
 describe('the bench clock climbs with the campaign', () => {
   const LOCATION_WEIGHT = 12;

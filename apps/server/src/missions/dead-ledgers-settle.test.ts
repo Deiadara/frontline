@@ -31,9 +31,9 @@ import type * as Battle from './battle.js';
 
 /**
  * Arca's three readings of the dead reach a battle job's settle (maintainer, 2026-10-06:
- * "all units that were intimidated", "each unit that dies in battle"): the Fight Pit's surcharge
- * on the enemy's intimidated dead, SPECTACLE's on the Dancer's kills and the Gravefields' XP on
- * the crew's own. The declared-fight settle paid all three and a job paid none. The engine side,
+ * "each unit that dies in battle"): the Pit's surcharge (on the enemy's intimidated dead until
+ * batch A10, on what the crew's Wonders kill since), SPECTACLE's on the Dancer's kills and the
+ * Gravefields' XP on the crew's own. The declared-fight settle paid all three and a job paid none. The engine side,
  * that a job files the ledgers at all, is `dead-ledgers.test.ts`.
  */
 
@@ -47,13 +47,13 @@ import type * as Battle from './battle.js';
  */
 const held = vi.hoisted((): { ground: Partial<CrewEffects> } => ({ ground: {} }));
 // Hoisted with the mock that reads them, since a mock factory cannot see the module's own consts.
-const { FORCE, LOST, KILLED, INTIMIDATED, SPECTACLE } = vi.hoisted(
-  (): Record<'FORCE' | 'LOST' | 'KILLED' | 'INTIMIDATED' | 'SPECTACLE', Army> => ({
+const { FORCE, LOST, KILLED, SPECTACLE, WONDERS } = vi.hoisted(
+  (): Record<'FORCE' | 'LOST' | 'KILLED' | 'SPECTACLE' | 'WONDERS', Army> => ({
     FORCE: { razors: 20 },
     LOST: { razors: 3 },
     KILLED: { civic_levy: 4 },
-    INTIMIDATED: { civic_levy: 2 },
     SPECTACLE: { civic_levy: 1 },
+    WONDERS: { civic_levy: 3 },
   }),
 );
 
@@ -65,8 +65,8 @@ vi.mock('./battle.js', async (importOriginal) => {
     lost: LOST,
     recovered: 0,
     killed: KILLED,
-    intimidatedKills: INTIMIDATED,
     spectacleKills: SPECTACLE,
+    wonderKills: WONDERS,
     robotsMade: 0,
     home: { razors: 17 },
     carrying: { razors: 17 },
@@ -167,33 +167,35 @@ async function settledJob(
 }
 
 describe('what the settle pays off a job for the dead', () => {
-  it('adds the Pit and SPECTACLE surcharges to the infamy, at the job rate', async () => {
+  it('adds the Robot Pit and SPECTACLE surcharges to the infamy, at the job rate', async () => {
     const bare = await settledJob('bare', {});
-    const pit = await settledJob('pit', { intimidatedInfamyPercent: 100 });
+    const pit = await settledJob('pit', { wonderInfamyPercent: 40 });
     const ordinary = MISSION_INFAMY_DELTA.battle.success + missionInfamyForBattle(KILLED, {});
-    // The Dancer's double pays with no Pit at all; the Pit adds the intimidated on top.
+    const ledgers = { spectacleKills: SPECTACLE, wonderKills: WONDERS };
+    // The Dancer's double pays with no Pit at all; the Pit adds the Wonders' kills on top.
     expect(bare.mission.infamyPaid).toBe(
-      Math.round(
-        earnedInfamy(
-          ordinary +
-            missionInfamySurcharge({ intimidatedKills: INTIMIDATED, spectacleKills: SPECTACLE }, 0),
-          bare.gain,
-        ),
-      ),
+      Math.round(earnedInfamy(ordinary + missionInfamySurcharge(ledgers, 0), bare.gain)),
     );
     expect(pit.mission.infamyPaid).toBe(
-      Math.round(
-        earnedInfamy(
-          ordinary +
-            missionInfamySurcharge(
-              { intimidatedKills: INTIMIDATED, spectacleKills: SPECTACLE },
-              100,
-            ),
-          pit.gain,
-        ),
-      ),
+      Math.round(earnedInfamy(ordinary + missionInfamySurcharge(ledgers, 40), pit.gain)),
     );
     expect(pit.mission.infamyPaid).toBeGreaterThan(bare.mission.infamyPaid!);
+  });
+
+  // The Martyrs' Ground (batch A12, 2026-10-23): the crew's own dead by unit slot, rounded down.
+  it('adds the Martyrs` Ground on the crew`s own dead, by unit slot, rounded down', async () => {
+    const bare = await settledJob('bare', {});
+    const martyrs = await settledJob('martyrs', { martyrInfamyPerSlot: 0.5 });
+    const ordinary = MISSION_INFAMY_DELTA.battle.success + missionInfamyForBattle(KILLED, {});
+    const ledgers = { spectacleKills: SPECTACLE, wonderKills: WONDERS };
+    const remembered = Math.floor(0.5 * unitSlotsUsed(LOST));
+    expect(remembered).toBeGreaterThan(0);
+    expect(martyrs.mission.infamyPaid).toBe(
+      Math.round(
+        earnedInfamy(ordinary + missionInfamySurcharge(ledgers, 0) + remembered, martyrs.gain),
+      ),
+    );
+    expect(martyrs.mission.infamyPaid).toBeGreaterThan(bare.mission.infamyPaid!);
   });
 
   it('banks the Choir Loft share of a run XP, not only prints it', async () => {

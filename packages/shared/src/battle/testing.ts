@@ -28,8 +28,8 @@ export function skirmishOutcome(partial: Partial<SkirmishOutcome> = {}): Skirmis
     winnerLosses: {},
     turned: {},
     kills: {
-      attacker: { intimidated: {}, spectacle: {} },
-      defender: { intimidated: {}, spectacle: {} },
+      attacker: { intimidated: {}, spectacle: {}, wonders: {} },
+      defender: { intimidated: {}, spectacle: {}, wonders: {} },
     },
     executed: 0,
     executedForce: {},
@@ -41,6 +41,7 @@ export function skirmishOutcome(partial: Partial<SkirmishOutcome> = {}): Skirmis
     brokeThrough: true,
     officers: { attacker: null, defender: null },
     jam: { attacker: 0, defender: 0 },
+    risen: { attacker: 0, defender: 0 },
     ...partial,
   };
 }

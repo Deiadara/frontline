@@ -125,6 +125,8 @@ function InFlightRow({
     bagPercent: number;
     /** The Straw Sack's bags: flat slots on every carrier. */
     carrierFlat: number;
+    /** More loot by tier (`lootPercentByTier`, the Steelbelt's Carriers). */
+    tierLoot?: Partial<Record<string, number>>;
     rules: LineRules;
     capsPercent: number;
     /** What the return adds to the frozen XP (`MissionsResponse.xpBonusPercent`). */
@@ -151,6 +153,7 @@ function InFlightRow({
               carry.bagPercent,
               carry.rules,
               carry.carrierFlat,
+              carry.tierLoot ?? {},
             ),
             RESOURCE_KG,
           ),
@@ -425,6 +428,7 @@ export function MissionsPage() {
         ceilings: storeCeilings(
           held.buildings,
           me.data?.productionYield?.storageCapacityPercent ?? 0,
+          me.data?.productionYield?.storagePercentByResource ?? {},
         ),
       }
     : undefined;
@@ -606,6 +610,7 @@ export function MissionsPage() {
                         loadouts: me.data?.base?.unitLoadouts ?? {},
                         bagPercent: standing.data?.haulPercent ?? 0,
                         carrierFlat: standing.data?.carrierFlat ?? 0,
+                        tierLoot: standing.data?.lootPercentByTier ?? {},
                         rules: crewLineRules(
                           roster.data?.carriersFight ?? false,
                           standing.data?.marks ?? {},
@@ -709,6 +714,7 @@ export function MissionsPage() {
                   // §A4: the crew's own bag, so the dialog quotes the haul the settle will pay.
                   bagPercent={standing.data?.haulPercent ?? 0}
                   carrierFlat={standing.data?.carrierFlat ?? 0}
+                  tierLoot={standing.data?.lootPercentByTier ?? {}}
                   marks={standing.data?.marks ?? {}}
                   carriersFight={roster.data?.carriersFight ?? false}
                   // §C3: what the crew takes off the road, so the dialog quotes the run it walks.

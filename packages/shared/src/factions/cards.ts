@@ -187,25 +187,57 @@ export function cardMark(card: FactionCard, attributes: Attributes): OfficerMark
  * scaling down by grade as before). A ten-point card is a B's 7 and an F-'s nothing; the Jack's
  * twenty-five is a B's 16.
  */
-export function cardValue(card: FactionCard, mark: OfficerMark): number {
-  return Math.round((FACTION_CARD_SPECS[card].upTo * markIndex(mark)) / (OFFICER_MARKS.length - 1));
+export function cardValue(card: FactionCard, mark: OfficerMark, boostPercent = 0): number {
+  const graded = (FACTION_CARD_SPECS[card].upTo * markIndex(mark)) / (OFFICER_MARKS.length - 1);
+  // The Command Uplink's lift (batch A11, 2026-10-23), on the graded figure and rounded once: the
+  // Ace's 10 at S+ is 13 with the Uplink at level 1 and 15 at level 5.
+  return Math.round(graded * (1 + boostPercent / 100));
 }
 
-/** What the card does at a mark, in the player's words: the line under a card and its hover. */
-export function describeCardBonus(card: FactionCard, mark: OfficerMark): string {
-  const value = cardValue(card, mark);
-  switch (card) {
-    case 'ace_spades':
-      return `+${value}% damage when attacking`;
-    case 'king_diamonds':
-      return `+${value}% vitality when defending`;
-    case 'queen_hearts':
-      return `+${value}% mission rewards and experience`;
-    case 'jack_clubs':
-      return `+${value}% infamy from battles`;
-    case 'joker':
-      return `Luck ${value}: better odds of rarer pages and components`;
-  }
+/**
+ * What each card pays on, in the player's words and with no figure attached.
+ *
+ * Written once because it is said twice: with the holder's number in front of it
+ * ({@link describeCardBonus}), and at a seat nobody is in without one
+ * ({@link describeEmptySeatBonus}). A `Record` over the union rather than a switch, so a sixth
+ * card cannot be dealt without a phrase to go under it.
+ */
+const CARD_PAYS: Readonly<Record<FactionCard, string>> = {
+  ace_spades: 'damage when attacking',
+  king_diamonds: 'vitality when defending',
+  queen_hearts: 'mission rewards and experience',
+  jack_clubs: 'infamy from battles',
+  joker: 'the luck on every page and component draw',
+};
+
+/**
+ * What the card does at a mark, in the player's words: the line under a card and its hover. A card
+ * the holder's Command Uplink lifts says so, with the lifted figure (batch A11, 2026-10-23).
+ */
+export function describeCardBonus(
+  card: FactionCard,
+  mark: OfficerMark,
+  boost: { percent: number; source: string } | null = null,
+): string {
+  const value = cardValue(card, mark, boost?.percent ?? 0);
+  // The Joker pays luck rather than a percentage, so it is the one card with its own grammar.
+  const line =
+    card === 'joker'
+      ? `Luck ${value}: better odds of rarer pages and components`
+      : `+${value}% ${CARD_PAYS[card]}`;
+  return boost ? `${line} (boosted by ${boost.source})` : line;
+}
+
+/**
+ * The same bonus with the figure taken off it, for a seat nobody is in (maintainer, 2026-10-23).
+ *
+ * An empty seat is worth nothing, so there is no number to print and printing a zero would be
+ * worse than printing nothing: it reads as a card that does not work. What the hover is for is
+ * saying what the seat *would* pay the table, which is what makes an empty chair worth filling
+ * rather than a dashed outline in a row of five.
+ */
+export function describeEmptySeatBonus(card: FactionCard): string {
+  return `Adds a bonus to ${CARD_PAYS[card]}`;
 }
 
 /** "Strength, Strategy and Authority": what the card reads, for the members list. */

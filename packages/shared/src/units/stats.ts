@@ -56,14 +56,14 @@ export const DAMAGE_TYPE_LABELS: Record<DamageType, string> = {
  */
 export const COMBAT_CONTEXTS = [
   'urban',
-  'dark',
   'indoor',
   'open_ground',
   'underground',
   'vs_structure',
-  'vs_armor',
   'vs_evasive',
   'vs_low_morale',
+  /** A target slower than `SQUASH_SPEED` (SQUASH, the Junkyard at level 5, 2026-10-19). */
+  'vs_slow',
   'outnumbered',
   'defending',
 ] as const;
@@ -85,14 +85,13 @@ export type CombatContext = z.infer<typeof CombatContextSchema>;
  */
 export const COMBAT_CONTEXT_LABELS: Record<CombatContext, { name: string; when: string }> = {
   urban: { name: 'Urban', when: 'in urban ground' },
-  dark: { name: 'Unlit', when: 'on unlit ground' },
   indoor: { name: 'Indoor', when: 'inside a structure' },
   open_ground: { name: 'Open ground', when: 'in the open' },
   underground: { name: 'Underground', when: 'below street level' },
   vs_structure: { name: 'Gated', when: 'against defenders behind a gate' },
-  vs_armor: { name: 'Armoured enemy', when: 'against armour' },
   vs_evasive: { name: 'Evasive enemy', when: 'against anything that dodges' },
   vs_low_morale: { name: 'Shaken enemy', when: 'against a shaken enemy' },
+  vs_slow: { name: 'Slow enemy', when: 'against anything with speed under 40' },
   outnumbered: { name: 'Outnumbered', when: 'when outnumbered' },
   defending: { name: 'Holding ground', when: 'when holding ground' },
 };
@@ -117,7 +116,13 @@ export interface UnitModifierSpec {
    * gives the target gone against them (`effects.ts`, `matchup.ts`). Neither is a bonus on a
    * number, so neither is summed into `contextBonusPercent`.
    */
-  affects?: 'offense' | 'toughness' | 'both' | 'evasion' | 'gate';
+  affects?: 'offense' | 'toughness' | 'both' | 'evasion' | 'gate' | 'opening';
+  /**
+   * A ground affinity rather than a mechanism (maintainer, 2026-10-19): the tag is named after the
+   * ground context it reads, worth a flat {@link GROUND_CONTEXT_PERCENT}, and drawn blue. Every
+   * other modifier is drawn gold.
+   */
+  ground?: true;
   /**
    * The clause the card prints after "Counts", when the context's own is not the whole truth.
    *
@@ -138,38 +143,50 @@ export interface UnitModifierSpec {
  * the same way, and so the engine has a finite set of conditions to implement rather than an open
  * vocabulary.
  */
+/**
+ * What a ground-context tag is worth (maintainer, 2026-10-19): a flat 10% where its context holds,
+ * the same for every unit. A context has no tiers, so this is the whole figure; a label affinity is
+ * the same 10% a tier (`GROUND_AFFINITY_PERCENT`).
+ */
+export const GROUND_CONTEXT_PERCENT = 10;
+
+/** SQUASH's line: a target with speed under this takes double damage (2026-10-19). */
+export const SQUASH_SPEED = 40;
+
 export const UNIT_MODIFIERS = {
+  /*
+   * The five ground-context tags (maintainer, 2026-10-19): each named exactly as the context it
+   * reads on a location's "Fights as" row, +10% damage where it holds, drawn blue. They were Urban
+   * Bonus (+20%), Night Operations (+20%), Close Quarters (+25%), Open Field (+25%) and Tunnel Rat
+   * (+25%); the ids stay.
+   */
   urban_bonus: {
-    label: 'Urban Bonus',
-    description: 'Hits harder in the streets it grew up in.',
+    label: 'Urban',
+    description: 'Hits 10% harder in urban ground, the streets it grew up in.',
     context: 'urban',
-    percent: 20,
-  },
-  night_operations: {
-    label: 'Night Operations',
-    description: 'Hits harder in the dark, where the enemy is half blind.',
-    // Ground, not hour. The clock used to decide this and it made a floodlit yard at ten at night
-    // count while a pitch-black sewer at noon did not. See `DARK_GROUND_TIER`.
-    context: 'dark',
-    percent: 20,
+    percent: GROUND_CONTEXT_PERCENT,
+    ground: true,
   },
   close_quarters: {
-    label: 'Close Quarters',
-    description: 'Hits harder indoors, where range stops mattering.',
+    label: 'Indoor',
+    description: 'Hits 10% harder indoors, where range stops mattering.',
     context: 'indoor',
-    percent: 25,
+    percent: GROUND_CONTEXT_PERCENT,
+    ground: true,
   },
   open_field: {
-    label: 'Open Field',
-    description: 'Hits harder when it has room to move.',
+    label: 'Open ground',
+    description: 'Hits 10% harder in the open, where it has room to move.',
     context: 'open_ground',
-    percent: 25,
+    percent: GROUND_CONTEXT_PERCENT,
+    ground: true,
   },
   tunnel_rat: {
-    label: 'Tunnel Rat',
-    description: 'Hits harder below the street, where most things get lost.',
+    label: 'Underground',
+    description: 'Hits 10% harder below the street, where most things get lost.',
     context: 'underground',
-    percent: 25,
+    percent: GROUND_CONTEXT_PERCENT,
+    ground: true,
   },
   /*
    * The gate is not there for these (maintainer, 2026-09-26).
@@ -186,12 +203,6 @@ export const UNIT_MODIFIERS = {
     context: 'vs_structure',
     percent: 100,
     affects: 'gate',
-  },
-  armor_piercing: {
-    label: 'Armour Piercing',
-    description: 'Hits armoured targets harder. Built for the plate it will meet.',
-    context: 'vs_armor',
-    percent: 30,
   },
   /**
    * The other half of a pair that was missing one.
@@ -226,22 +237,24 @@ export const UNIT_MODIFIERS = {
     label: 'Terror',
     // Two tiers (maintainer, 2026-09-29): `terrorShare` in `battle/matchup.ts`, which a test holds
     // these figures to.
-    description:
-      'Hits a shaken enemy (morale under 60) 14% harder, and a wavering one (under 35) 35% harder.',
-    context: 'vs_low_morale',
-    percent: 35,
-  },
-  /*
-   * Terror as Arch Nineteen hands it to the Hollow Men at level 5 (maintainer, 2026-10-13): the same
-   * rule a little stronger, drawn in gold. 40 at a wavering target where the ordinary one is 35,
-   * so 16 at a shaken one through the same `terrorShare`. Never on a sheet: granted alone.
-   */
-  golden_terror: {
-    label: 'Terror',
+    // One Terror for every unit that has it (maintainer, 2026-10-19: one source of truth per
+    // tag), at the strength Arch Nineteen's golden variant had: 40 at a wavering target, so 16 at
+    // a shaken one. It was 35 and 14, with a separate `golden_terror` at 40 and 16.
     description:
       'Hits a shaken enemy (morale under 60) 16% harder, and a wavering one (under 35) 40% harder.',
     context: 'vs_low_morale',
     percent: 40,
+  },
+  /*
+   * The Junkyard hands this to the Colossus at level 5 (maintainer, 2026-10-19): double damage on
+   * anything with speed under `SQUASH_SPEED`, read per exchange in `targetBonusPercent`. Never on
+   * a sheet: granted alone, in gold.
+   */
+  squash: {
+    label: 'Squash',
+    description: 'Any unit with speed below 40 takes double damage from it.',
+    context: 'vs_slow',
+    percent: 100,
   },
   last_stand: {
     label: 'Last Stand',
@@ -264,24 +277,20 @@ export const UNIT_MODIFIERS = {
     affects: 'both',
   },
   /*
-   * Two things off one tag, and the card has to say both (bug pass, 2026-09-19).
-   *
-   * The percentage below is an ordinary urban bonus and is what `when` describes. The *other*
-   * half is `ambushShare` in `battle/engine.ts`: an opening exchange before the defender is in
-   * position, which fires on any ground at all, only for the attacker, and in proportion to how
-   * far this side out-stealths the people it is walking into.
-   *
-   * The description used to name only that second half while the card printed "Counts in urban
-   * ground" under it, so the one sentence a player reads gave the wrong condition for the
-   * mechanic it described and no condition at all for the number. Both are named now.
+   * The opening strike and nothing else (maintainer, 2026-10-19). It was also +25% damage in urban
+   * ground; that half is gone. What stays is `ambushShare` in `battle/engine.ts`: an opening
+   * exchange before the defender is in position, on any ground, only for the attacker, in
+   * proportion to how far this side out-stealths the people it is walking into. `percent` is 0 and
+   * `affects: 'opening'` keeps it out of every percentage sum; the context is never read.
    */
   ambush: {
     label: 'Ambush',
     description:
-      'Hits harder in the streets, and when attacking gets a free exchange before the enemy is ready. Worth most against those who never spotted them.',
+      'When attacking, gets a free exchange before the enemy is ready. Worth most against those who never spotted them.',
     context: 'urban',
-    percent: 25,
-    when: 'in urban ground, and on any ground at all for the opening exchange',
+    percent: 0,
+    affects: 'opening',
+    when: 'when attacking, on any ground',
   },
 } as const;
 

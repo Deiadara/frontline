@@ -41,7 +41,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe('the Move dialog opened from a location', () => {
   it('walks units from home onto the place it was opened on', () => {
     draw({ kind: 'location', locationId: 'steelbelt-press' });
-    expect(screen.getByTestId('move-to')).toHaveTextContent('No. 4 Press House');
+    expect(screen.getByTestId('move-to')).toHaveTextContent('Press House');
     expect(screen.getByTestId('move-from')).toHaveTextContent('Your District');
   });
 

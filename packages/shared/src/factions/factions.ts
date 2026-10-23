@@ -256,6 +256,12 @@ export const FactionMemberSchema = z.object({
   card: FactionCardSchema,
   cardMark: OfficerMarkSchema,
   /**
+   * What the holder's Command Uplink lifts the card by, and the ground's name, or null (batch A11,
+   * 2026-10-23). The table is paid the lifted figure; the room prints it with a "boosted by" line.
+   * Absent when the card is not lifted.
+   */
+  cardBoost: z.object({ percent: z.number().nonnegative(), source: z.string() }).optional(),
+  /**
    * When the seat's Onboarding ends, or null when it is settled (`FACTION_SEAT_ONBOARDING_MS`):
    * the card pays nothing until then, and the leader cannot move anybody into or out of it.
    */

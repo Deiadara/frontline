@@ -41,6 +41,11 @@ export const FeatsResponseSchema = z.object({
    * not agree with.
    */
   waste: z.record(z.string(), FeatWasteSchema).default({}),
+  /**
+   * Percent more resources and XP every feat pays this crew (Chrome Row held whole, 2026-10-18).
+   * The screen draws each reward through `liftedFeatReward` with it, as the claim pays.
+   */
+  rewardPercent: z.number().nonnegative().default(0),
   /** Finished and waiting to be collected. The number in the red square on the bottom bar. */
   ready: z.number().int().nonnegative(),
   /** How many have been collected, ever, for the line at the top of the screen. */

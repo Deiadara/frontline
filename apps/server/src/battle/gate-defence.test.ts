@@ -74,6 +74,7 @@ interface World {
   app: FastifyInstance;
   db: AppDatabase;
   raiderToken: string;
+  raiderBaseId: string;
   victimBaseId: string;
   seen: SkirmishInput[];
 }
@@ -113,7 +114,14 @@ async function makeWorld(): Promise<World> {
   const victim = await register(app, 'victim');
   db.prepare('UPDATE bases SET district_id = ? WHERE id = ?').run(HOME, victim.baseId);
 
-  return { app, db, raiderToken: raider.token, victimBaseId: victim.baseId, seen };
+  return {
+    app,
+    db,
+    raiderToken: raider.token,
+    raiderBaseId: raider.baseId,
+    victimBaseId: victim.baseId,
+    seen,
+  };
 }
 
 /** The victim's structures, with a Gate standing at `level` and nothing else changed. */
@@ -249,5 +257,76 @@ describe('Ironmouth held whole, at the gate', () => {
     expect(withIt!.unitOffensePercent - without!.unitOffensePercent).toBe(5);
     expect(withIt!.unitVitalityPercent - without!.unitVitalityPercent).toBe(5);
     expect(withIt!.defensePercent).toBeCloseTo(without!.defensePercent, 6);
+  });
+});
+
+/** Hands `baseId` every location in `districtId`, at `level`. */
+function holdWhole(world: World, districtId: string, baseId: string, level = 1): void {
+  for (const location of findDistrict(districtId)!.locations) {
+    const control = world.app.repos.city.control(location.id)!;
+    world.app.repos.city.put({
+      ...control,
+      holder: { kind: 'crew', baseId },
+      level,
+      garrison: {},
+    });
+  }
+}
+
+/**
+ * The Blacksite held whole, "Taught to Take Walls" (batch A11, maintainer 2026-10-23): the crew
+ * attacking a gate hits 5% harder, and takes nothing more.
+ */
+describe('the Blacksite held whole, attacking a gate', () => {
+  it('pays the attacker five points of damage and no vitality', async () => {
+    const plain = await makeWorld();
+    raiseGate(plain, GATE_LEVEL);
+    await fightAtTheGate(plain);
+    const without = plain.seen[0]?.attackerTerritory;
+
+    const held = await makeWorld();
+    raiseGate(held, GATE_LEVEL);
+    holdWhole(held, 'blacksite', held.raiderBaseId);
+    await fightAtTheGate(held);
+    const withIt = held.seen[0]?.attackerTerritory;
+
+    expect(without && withIt, 'both fights must reach the engine').toBeTruthy();
+    expect(withIt!.gateAssaultPercent).toBe(5);
+    expect(withIt!.unitOffensePercent - without!.unitOffensePercent).toBe(5);
+    expect(withIt!.unitVitalityPercent).toBe(without!.unitVitalityPercent);
+  });
+});
+
+/**
+ * The Household Barricade (batch A11, maintainer 2026-10-23): the crew defending its own gate, or
+ * a captured one it holds, fights 10% better, 20% at level 5. Its defence went.
+ */
+describe('the Household Barricade, defending a gate', () => {
+  it('pays the garrison its ladder on damage and vitality, and nothing on the defence', async () => {
+    const plain = await makeWorld();
+    raiseGate(plain, GATE_LEVEL);
+    await fightAtTheGate(plain);
+    const without = plain.seen[0]?.defenderTerritory;
+
+    for (const [level, percent] of [
+      [1, 10],
+      [5, 20],
+    ] as const) {
+      const held = await makeWorld();
+      raiseGate(held, GATE_LEVEL);
+      const control = held.app.repos.city.control('ccs-household')!;
+      held.app.repos.city.put({
+        ...control,
+        holder: { kind: 'crew', baseId: held.victimBaseId },
+        level,
+        garrison: {},
+      });
+      await fightAtTheGate(held);
+      const withIt = held.seen[0]?.defenderTerritory;
+      expect(withIt!.gateFightPercent, `level ${level}`).toBe(percent);
+      expect(withIt!.unitOffensePercent - without!.unitOffensePercent).toBe(percent);
+      expect(withIt!.unitVitalityPercent - without!.unitVitalityPercent).toBe(percent);
+      expect(withIt!.defensePercent).toBeCloseTo(without!.defensePercent, 6);
+    }
   });
 });

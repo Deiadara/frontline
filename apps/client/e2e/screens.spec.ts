@@ -684,15 +684,15 @@ test('the unit roster shows what is fielded and what is still locked (§A5)', as
   await expect(
     page.getByTestId('unit-the-colossus').or(page.getByTestId('unit-the_colossus')),
   ).toBeVisible();
-  // The Colossus is assembled standing up, on a crane: either of the two scaffolds, named with
-  // their districts since location types left the game (2026-10-14), "Hold X in Y, or Z in W".
+  // The Colossus is put together at the Junkyard and nowhere else since 2026-10-19 (it was either
+  // of the two scaffolds), named with its district: "Hold X in Y".
   //
   // Read off the hover rather than off the card, because that is where the whole list lives: the
   // card names the first two clauses and counts the rest, so that a unit gated on four things is
   // not a card cut off mid-word. The dossier prints every clause on a line of its own.
   await page.getByTestId('unit-the_colossus').getByText('Locked').hover();
   await expect(
-    page.getByText('Hold The Unfinished Faculty in The Annexes, or The Unfinished Wing in CCS', {
+    page.getByText('Hold Junkyard in Steelbelt', {
       exact: true,
     }),
   ).toBeVisible();

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   ATLAS_UNIFIED_BONUSES,
-  REACTOR_LOCK_MS,
+  LOCATION_CHOICE_LOCK_MS,
   findLocation,
   noTerritoryEffects,
   reactorChangesAt,
@@ -110,12 +110,14 @@ describe('the Reactor Shed', () => {
 
   it('locks a choice for 12 hours', () => {
     const at = new Date('2026-10-14T00:00:00.000Z');
-    expect(REACTOR_LOCK_MS).toBe(12 * 3_600_000);
+    expect(LOCATION_CHOICE_LOCK_MS).toBe(12 * 3_600_000);
     expect(reactorChangesAt(null, at)).toBeNull();
     expect(reactorChangesAt(at.toISOString(), new Date(at.getTime() + 3_600_000))).toBe(
-      new Date(at.getTime() + REACTOR_LOCK_MS).toISOString(),
+      new Date(at.getTime() + LOCATION_CHOICE_LOCK_MS).toISOString(),
     );
-    expect(reactorChangesAt(at.toISOString(), new Date(at.getTime() + REACTOR_LOCK_MS))).toBeNull();
+    expect(
+      reactorChangesAt(at.toISOString(), new Date(at.getTime() + LOCATION_CHOICE_LOCK_MS)),
+    ).toBeNull();
   });
 });
 

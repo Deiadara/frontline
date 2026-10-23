@@ -3,6 +3,7 @@ import { BUILDING_KINDS } from '../building/kinds.js';
 import { EXECUTIONER_THRESHOLD, SYNDIC_ARMOR, SYNDIC_PENETRATION } from '../city/combine.js';
 import { MISC_AREA_ID } from '../missions.areas.js';
 import { MAX_LOCATION_LEVEL } from '../city/locations.js';
+import { SIGNAL_SOURCE_IDS } from '../city/signal-sources.js';
 import {
   CHAPEL_LOCATIONS,
   COMBINE_DISTRICTS,
@@ -3810,6 +3811,66 @@ const FRONTIER: FeatSpec[] = [
       target: MAUSOLEUMS.length,
     },
   ]),
+  /*
+   * Ashfall's Signal Sources (batch A12, maintainer 2026-10-23), the first city's trait as the tombs
+   * are Arca's. One opens the Cyphon, and every one held lets the crew keep fifty more of them and
+   * gives each of them five more evasion, so the ladder runs on what a crew holds.
+   */
+  ...chain('signal', 'signal_sources_held', [
+    {
+      id: 'signal_1',
+      name: 'On the Air',
+      blurb: 'Hold a Signal Source in Ashfall. Something out there starts answering you.',
+      era: 'early',
+      size: 'medium',
+      reward: wages('early', 'medium'),
+      target: 1,
+    },
+    {
+      id: 'signal_2',
+      name: 'A Network',
+      blurb: 'Four Signal Sources held at once. Every Cyphon you keep is harder to hit for it.',
+      era: 'mid',
+      size: 'medium',
+      reward: wages('mid', 'medium'),
+      target: 4,
+    },
+    {
+      id: 'signal_3',
+      name: 'Every Mast in Ashfall',
+      blurb: 'Every Signal Source in the city held on the same evening. The whole city hears you.',
+      era: 'late',
+      size: 'large',
+      reward: rise(7, 'coin'),
+      // One in each contested district, derived so a Source added to the map moves the top rung.
+      target: SIGNAL_SOURCE_IDS.length,
+    },
+  ]),
+  ...chain(
+    'cyphons',
+    'units_mustered_of',
+    [
+      {
+        id: 'cyphons_1',
+        name: 'Signal Received',
+        blurb: 'Muster a Cyphon. It needs a Signal Source to take its orders off.',
+        era: 'mid',
+        size: 'small',
+        reward: kit('mid', 'small'),
+        target: 1,
+      },
+      {
+        id: 'cyphons_2',
+        name: 'A Chorus of Them',
+        blurb: 'Fifty Cyphons mustered, which is one Source’s worth of them.',
+        era: 'late',
+        size: 'medium',
+        reward: kit('late', 'medium'),
+        target: 50,
+      },
+    ],
+    'cyphon',
+  ),
   ...chain(
     'cloaks',
     'units_mustered_of',
@@ -3844,6 +3905,64 @@ const FRONTIER: FeatSpec[] = [
       },
     ],
     'death_cloaks',
+  ),
+  /*
+   * Ironsides (batch A10, maintainer 2026-10-22): trained only where a crew holds an Ironsides
+   * muster ground, the Outer Berm first, so the ladder is the Berm's as much as theirs.
+   */
+  ...chain(
+    'ironsides',
+    'units_mustered_of',
+    [
+      {
+        id: 'ironsides_1',
+        name: 'Behind the Berm',
+        blurb: 'Muster ten Ironsides. They come out of the Outer Berm or nowhere.',
+        era: 'mid',
+        size: 'small',
+        reward: kit('mid', 'small'),
+        target: 10,
+      },
+      {
+        id: 'ironsides_2',
+        name: 'A Wall That Walks',
+        blurb: 'A hundred Ironsides mustered over the life of the crew.',
+        era: 'late',
+        size: 'medium',
+        reward: kit('late', 'medium'),
+        target: 100,
+      },
+    ],
+    'ironsides',
+  ),
+  /*
+   * Fish (maintainer, 2026-10-17): defensive Rabble with GUARD at Gauntlet 5, so a mid-game muster
+   * and then a line of them.
+   */
+  ...chain(
+    'fish',
+    'units_mustered_of',
+    [
+      {
+        id: 'fish_1',
+        name: 'Off the Quay',
+        blurb: 'Muster a squad of Fish. They hold a line the way they hold a net.',
+        era: 'mid',
+        size: 'small',
+        reward: purse('mid', 'small'),
+        target: 1,
+      },
+      {
+        id: 'fish_2',
+        name: 'A Wall of Oilskin',
+        blurb: 'A hundred Fish mustered. Nothing comes over the crates while they stand there.',
+        era: 'late',
+        size: 'medium',
+        reward: kit('late', 'medium'),
+        target: 100,
+      },
+    ],
+    'fish',
   ),
   /*
    * The parts bin, both ways (maintainer, 2026-10-09): components the ground hands over at the
@@ -3983,6 +4102,55 @@ const FRONTIER: FeatSpec[] = [
       target: 10,
     },
   ]),
+  /*
+   * The Shift Canteen (Ashfall rework, 2026-10-17): naming the Rabble type it feeds, at most once
+   * in twelve hours, on the Steelbelt at difficulty 2, so earlier than the Reactor Shed.
+   */
+  ...chain('canteen', 'canteen_choices', [
+    {
+      id: 'canteen_1',
+      name: 'Second Helpings',
+      blurb: 'Name the Rabble the Shift Canteen feeds. They come back from the line heavier.',
+      era: 'early',
+      size: 'small',
+      reward: purse('early', 'small'),
+      target: 1,
+    },
+    {
+      id: 'canteen_2',
+      name: 'The Menu Changes',
+      blurb:
+        'Ten choices at the Shift Canteen. The cooks know every one of your crews by its order.',
+      era: 'mid',
+      size: 'small',
+      reward: purse('mid', 'small'),
+      target: 10,
+    },
+  ]),
+  /*
+   * The Statue of the Revolutionary (Ashfall rework, 2026-10-18): naming the tier it stands for,
+   * at most once in twelve hours, on difficulty-4 ground.
+   */
+  ...chain('statue_tier', 'tier_choices', [
+    {
+      id: 'statue_tier_1',
+      name: 'What It Stands For',
+      blurb: 'Name the kind of fighter the Statue of the Revolutionary stands for.',
+      era: 'mid',
+      size: 'small',
+      reward: purse('mid', 'small'),
+      target: 1,
+    },
+    {
+      id: 'statue_tier_2',
+      name: 'A Statue for Everyone',
+      blurb: 'Ten choices at the Statue. Every kind of fighter in the city has stood under it.',
+      era: 'late',
+      size: 'small',
+      reward: purse('late', 'small'),
+      target: 10,
+    },
+  ]),
   ...chain('robots', 'robots_made', [
     {
       id: 'robots_1',
@@ -4018,6 +4186,69 @@ const FRONTIER: FeatSpec[] = [
       id: 'lamps_2',
       name: 'Keeper of the Wicks',
       blurb: 'Twenty changes of the lamps. Every crew in the cutting has learnt to look up first.',
+      era: 'late',
+      size: 'small',
+      reward: kit('late', 'small'),
+      target: 20,
+    },
+  ]),
+  // The Annexe Uplink's special missions (Ashfall rework, 2026-10-19): a small chain.
+  ...chain('uplink_jobs', 'uplink_jobs_won', [
+    {
+      id: 'uplink_jobs_1',
+      name: 'Something on the Wire',
+      blurb: 'Win a job the Annexe Uplink found on your Miscellaneous board.',
+      era: 'mid',
+      size: 'small',
+      reward: purse('mid', 'small'),
+      target: 1,
+    },
+    {
+      id: 'uplink_jobs_2',
+      name: 'Listening Post',
+      blurb: 'Ten jobs the Uplink found, won. The Annexes hear everything first.',
+      era: 'late',
+      size: 'small',
+      reward: purse('late', 'small'),
+      target: 10,
+    },
+  ]),
+  // UNDEAD (Ashfall rework, 2026-10-19): Frankenstein's Lab at level 5, the Abomination rising.
+  ...chain('undead', 'battles_won_undead', [
+    {
+      id: 'undead_1',
+      name: 'It Will Not Stay Down',
+      blurb: 'Win a fight your Abomination died in and got up from.',
+      era: 'late',
+      size: 'medium',
+      reward: kit('late', 'medium'),
+      target: 1,
+    },
+    {
+      id: 'undead_2',
+      name: 'Back From the Slab',
+      blurb: 'Ten wins with a death in them that did not take.',
+      era: 'late',
+      size: 'medium',
+      reward: kit('late', 'medium'),
+      target: 10,
+    },
+  ]),
+  // The Undergrid Substation (Ashfall rework, 2026-10-19): the city's power, on the lamps' pattern.
+  ...chain('power', 'power_thrown', [
+    {
+      id: 'power_1',
+      name: 'Lights Out',
+      blurb: 'Switch the Undergrid Substation off, or back on. The streets go the way you say.',
+      era: 'mid',
+      size: 'small',
+      reward: kit('mid', 'small'),
+      target: 1,
+    },
+    {
+      id: 'power_2',
+      name: 'Hand on the Breaker',
+      blurb: 'Twenty throws of the city’s power. Every crew in the Undergrid keeps a torch now.',
       era: 'late',
       size: 'small',
       reward: kit('late', 'small'),
@@ -6233,6 +6464,40 @@ const TRADE: FeatSpec[] = [
       size: 'large',
       target: 1_200,
       reward: rise(6, 'coin'),
+    },
+  ]),
+  /*
+   * The Tideline Market's buy-now (Ashfall rework, 2026-10-17): one lot a game day off the Runner
+   * at its opening price, for the crew holding the market. A day held is a buy at most, so the top
+   * rung asks for about six weeks of holding it and using it.
+   */
+  ...chain('buynow', 'runner_buy_nows', [
+    {
+      id: 'buynow_1',
+      name: 'First Pick of the Barrow',
+      blurb: 'Buy a lot off the Runner at his opening price, before anybody else can bid.',
+      era: 'early',
+      size: 'small',
+      target: 1,
+      reward: purse('early', 'small'),
+    },
+    {
+      id: 'buynow_2',
+      name: 'He Sets Up at Your Pitch',
+      blurb: 'Ten lots bought now at the Tideline. The Runner opens his barrow facing your stall.',
+      era: 'mid',
+      size: 'small',
+      target: 10,
+      reward: purse('mid', 'small'),
+    },
+    {
+      id: 'buynow_3',
+      name: 'Nothing Reaches the Auction',
+      blurb: 'Forty lots bought at the opening price. The other crews bid on what you left.',
+      era: 'late',
+      size: 'medium',
+      target: 40,
+      reward: purse('late', 'medium'),
     },
   ]),
   /*

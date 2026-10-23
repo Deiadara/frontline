@@ -62,7 +62,7 @@ const fight = (id: string, at: string, side: 'attacker' | 'defender' = 'attacker
   at,
   userId: 'user-Sable',
   name: 'Sable_Ninth',
-  targetName: 'The Tideline Market',
+  targetName: 'Tideline Market',
   side,
   units: 0,
 });
@@ -110,8 +110,8 @@ describe('what the table has been up to', () => {
       }),
     );
     expect(entries.map((entry) => entry.text)).toEqual([
-      'You sent 12 to The Tideline Market',
-      'Sable_Ninth called a fight at The Tideline Market',
+      'You sent 12 to Tideline Market',
+      'Sable_Ninth called a fight at Tideline Market',
       'Nikos asked somebody in, and nobody has answered',
       'Sable_Ninth came to the table',
       'The Ninth Circle was put together',
@@ -148,6 +148,6 @@ describe('what the table has been up to', () => {
         log: [fight('b1', '2026-08-12T03:30:00.000Z', 'defender')],
       }),
     );
-    expect(entries[0]?.text).toBe('Sable_Ninth is being come for at The Tideline Market');
+    expect(entries[0]?.text).toBe('Sable_Ninth is being come for at Tideline Market');
   });
 });

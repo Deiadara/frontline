@@ -24,6 +24,7 @@ import {
   missionInfamyForKills,
   applyPlayerXp,
   createCommander,
+  withMissionCaps,
   OFFICER_ROLES,
   findMissionTemplate,
   missionRewards,
@@ -34,7 +35,6 @@ import {
   UNIT_CATALOG,
   effectiveSpeed,
   upgradedStats,
-  MAX_LOCATION_LEVEL,
   UNIT_MODIFICATIONS,
   leading,
   makeAttributes,
@@ -58,6 +58,7 @@ import {
   missionCompletesAt,
   VEHICLE_IDS,
   missionCarry,
+  missionCityPercentIn,
 } from '@frontline/shared';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -370,11 +371,13 @@ function roadFor(
   bandMinutes: number,
   speed: number,
   effects: { missionSpeedPercent: number; travelSpeedPercent: number },
+  /** The city's own cut on the road (`missionCityPercentIn`), where the test's crew holds one. */
+  cityPercent = 0,
 ): number {
   return hastenedRoadMinutes(
     bandMinutes,
     speed,
-    effects.missionSpeedPercent + Math.max(0, effects.travelSpeedPercent),
+    effects.missionSpeedPercent + Math.max(0, effects.travelSpeedPercent) + cityPercent,
   );
 }
 
@@ -2164,20 +2167,22 @@ describe('vehicles on a mission (§C3)', () => {
     // Every board, so this crew's own deal (2026-10-08) carries a long road somewhere.
     holdEveryBoard(stack.repos, stack.base.id);
     pastTheOpening(stack);
-    const skate = CITY_LOCATIONS.find((location) => location.id === 'steelbelt-ramp');
-    if (!skate) throw new Error('no Skate Ground on the map');
-    const control = stack.repos.city.control(skate.id);
-    if (!control) throw new Error(`no control row for ${skate.id}`);
-    stack.repos.city.put({
-      ...control,
-      holder: { kind: 'crew', baseId: stack.base.id },
-      level: MAX_LOCATION_LEVEL,
-      garrison: {},
-    });
+    // Unit speed off the people (2026-10-17): the Slag Bowl paid it until the Ashfall rework, and no
+    // ground does now. Ten officers who each know the roads (Road Captain, +5%) are +50%, on a
+    // slow sheet so the road is long enough for it to move by whole minutes.
+    // Never the Cartographer's chair, whose passive cuts the road's base and is not under test.
+    const officers = OFFICER_ROLES.filter((role) => role !== 'cartographer')
+      .slice(0, 10)
+      .map((role, index) =>
+        createCommander(`off-road-${index}`, `Road Captain ${index}`, role, {}, ['road_captain']),
+      );
+    stack.repos.bases.updateCommanders(stack.base.id, officers);
+    const base = stack.repos.bases.findById(stack.base.id)!;
+    stack.repos.bases.updateArmy(base.id, { ...base.army, ironsides: 4 }, base.musterQueue);
 
     // An officer leads it, because `leading` is the fold the route launches an officer-led run
     // from, and the perk channels under test are an officer's rather than the Overseer's.
-    const leaderId = withOfficer(stack);
+    const leaderId = officers[0]!.id;
     const effects = leading(
       standingEffectsFor(stack.repos, stack.repos.bases.findById(stack.base.id)!),
     );
@@ -2192,7 +2197,7 @@ describe('vehicles on a mission (§C3)', () => {
         templateId: template.id,
         areaId,
         ...cardOn(areaId, grade),
-        force: { razors: 4 },
+        force: { ironsides: 4 },
         vehicles: {},
         leaderId,
       },
@@ -2200,14 +2205,18 @@ describe('vehicles on a mission (§C3)', () => {
     expect(res.statusCode, res.body.slice(0, 200)).toBe(200);
 
     const band = TRAVEL_BAND_MINUTES[template.travelBand];
-    const printed = findUnit('razors')!.stats.speed;
+    const printed = findUnit('ironsides')!.stats.speed;
     const quickened = effectiveSpeed(printed, { percent: effects.unitSpeedPercent });
+    // Every board held, so the Old Customs Run's Ashfall cut is on the road too (2026-10-19).
+    const city = missionCityPercentIn(effects.missionTravelPercentByCity, base.districtId, areaId);
     expect(res.json<{ mission: Mission }>().mission.travelMinutes).toBe(
-      roadFor(band, quickened, effects),
+      roadFor(band, quickened, effects, city),
     );
     // The teeth: the printed sheet is a different number on this leg, so the assertion above
     // cannot pass by reading the channel and by ignoring it both.
-    expect(roadFor(band, printed, effects)).toBeGreaterThan(roadFor(band, quickened, effects));
+    expect(roadFor(band, printed, effects, city)).toBeGreaterThan(
+      roadFor(band, quickened, effects, city),
+    );
   });
 
   /**
@@ -2223,13 +2232,16 @@ describe('vehicles on a mission (§C3)', () => {
     const stack = await makeStack('laced');
     holdEveryBoard(stack.repos, stack.base.id);
     pastTheOpening(stack);
-    // The largest of them, so the two sheets are more than a rounding step apart on this road.
+    // The largest of them, on a slow sheet, so the two sheets are more than a rounding step apart
+    // even on a day whose longest road is the 20-minute band (2026-10-17: Razors at 45 rounded
+    // both sheets to 6 minutes once the Runners' Tunnel paid 5 points at level 1 rather than 12).
     const quickening = [...UNIT_MODIFICATIONS]
       .sort((a, b) => (b.effect.speed ?? 0) - (a.effect.speed ?? 0))
       .find((spec) => (spec.effect.speed ?? 0) > 0 && spec.fits === undefined);
     if (!quickening) throw new Error('no universal card adds speed');
     const base = stack.repos.bases.findById(stack.base.id)!;
-    stack.repos.bases.updateUnitLoadouts(base.id, { razors: [quickening.id] });
+    stack.repos.bases.updateArmy(base.id, { ...base.army, ironsides: 4 }, base.musterQueue);
+    stack.repos.bases.updateUnitLoadouts(base.id, { ironsides: [quickening.id] });
     const leaderId = withOfficer(stack);
     const effects = leading(
       standingEffectsFor(stack.repos, stack.repos.bases.findById(stack.base.id)!),
@@ -2244,7 +2256,7 @@ describe('vehicles on a mission (§C3)', () => {
         templateId: template.id,
         areaId,
         ...cardOn(areaId, grade),
-        force: { razors: 4 },
+        force: { ironsides: 4 },
         vehicles: {},
         leaderId,
       },
@@ -2252,16 +2264,20 @@ describe('vehicles on a mission (§C3)', () => {
     expect(res.statusCode, res.body.slice(0, 200)).toBe(200);
 
     const band = TRAVEL_BAND_MINUTES[template.travelBand];
-    const sheet = findUnit('razors')!.stats;
+    const sheet = findUnit('ironsides')!.stats;
     const printed = effectiveSpeed(sheet.speed, { percent: effects.unitSpeedPercent });
     const fitted = effectiveSpeed(upgradedStats(sheet, [quickening.id]).speed, {
       percent: effects.unitSpeedPercent,
     });
     expect(fitted).toBeGreaterThan(printed);
+    // Every board held, so the Old Customs Run's Ashfall cut is on the road too (2026-10-19).
+    const city = missionCityPercentIn(effects.missionTravelPercentByCity, base.districtId, areaId);
     expect(res.json<{ mission: Mission }>().mission.travelMinutes).toBe(
-      roadFor(band, fitted, effects),
+      roadFor(band, fitted, effects, city),
     );
-    expect(roadFor(band, printed, effects)).toBeGreaterThan(roadFor(band, fitted, effects));
+    expect(roadFor(band, printed, effects, city)).toBeGreaterThan(
+      roadFor(band, fitted, effects, city),
+    );
   });
 });
 
@@ -2513,6 +2529,9 @@ describe('§D5: a leader shortens the road and not the cheque', () => {
   }
 
   /** A crew with one officer on the books who knows a short way, seated and fit to lead. */
+  /** The force the Short Way cases send: see `crewWithAShortWay`. */
+  const SLOW = { ironsides: 4 };
+
   async function crewWithAShortWay(username: string): Promise<{ stack: Stack; leaderId: string }> {
     const stack = await makeStack(username);
     // The Short Way is a fact about the full board's road: see `pastTheOpening`.
@@ -2521,6 +2540,11 @@ describe('§D5: a leader shortens the road and not the cheque', () => {
     holdEveryBoard(stack.repos, stack.base.id);
     const officer = createCommander('off-short', 'Ilva Rask', 'field_commander', {}, ['short_way']);
     stack.repos.bases.updateCommanders(stack.base.id, [officer]);
+    // A slow sheet, so the road is long enough for a tenth off to move it by a whole minute even
+    // on a day whose longest road is the 20-minute band (2026-10-17: on Razors both runs rounded
+    // to 6 minutes once the Runners' Tunnel paid 5 points at level 1 rather than 12).
+    const base = stack.repos.bases.findById(stack.base.id)!;
+    stack.repos.bases.updateArmy(base.id, { ...base.army, ironsides: 8 }, base.musterQueue);
     return { stack, leaderId: officer.id };
   }
 
@@ -2529,6 +2553,7 @@ describe('§D5: a leader shortens the road and not the cheque', () => {
     template: MissionTemplate,
     areaId: string,
     leaderId?: string,
+    force: Record<string, number> = { razors: 4 },
   ): Promise<Mission> {
     const res = await stack.app.inject({
       method: 'POST',
@@ -2538,7 +2563,7 @@ describe('§D5: a leader shortens the road and not the cheque', () => {
         templateId: template.id,
         areaId,
         ...cardFor(areaId, template.id, 7, undefined, missionDealer(stack.base)),
-        force: { razors: 4 },
+        force,
         vehicles: {},
         ...(leaderId === undefined ? {} : { leaderId }),
       },
@@ -2553,7 +2578,7 @@ describe('§D5: a leader shortens the road and not the cheque', () => {
     const { stack, leaderId } = await crewWithAShortWay('short_way_led');
     const { template, areaId } = aLongRoadToday(stack);
 
-    const withLeader = await launch(stack, template, areaId, leaderId);
+    const withLeader = await launch(stack, template, areaId, leaderId, SLOW);
     stack.repos.missions.markResolved(withLeader.id, {
       outcome: 'success',
       rewards: {},
@@ -2562,7 +2587,7 @@ describe('§D5: a leader shortens the road and not the cheque', () => {
     });
     // Led by the Overseer, who is nobody's officer and carries no book of perks: the §D5 channels
     // are an officer's, so this is the same run without the Short Way on it.
-    const without = await launch(stack, template, areaId, stack.overseerId);
+    const without = await launch(stack, template, areaId, stack.overseerId, SLOW);
 
     // The control: the perk is worth something on this leg, so the equalities below are a claim
     // about the pricing rather than a comparison of two identical runs.
@@ -2613,7 +2638,7 @@ describe('§D5: a leader shortens the road and not the cheque', () => {
       ?.offers.find((offer) => offer.templateId === template.id);
     if (!quoted) throw new Error(`fixture: ${template.id} is not on ${areaId}'s board`);
 
-    const mission = await launch(stack, template, areaId, leaderId);
+    const mission = await launch(stack, template, areaId, leaderId, SLOW);
 
     // The card and the row, tied together: `pricedTimings` is the one function behind both.
     expect(mission.pricedMinutes).toBe(quoted.totalMinutes);
@@ -2646,14 +2671,19 @@ describe('§D5: a leader shortens the road and not the cheque', () => {
 
     const mission = await launch(stack, template, areaId, officer.id);
     expect(
-      scaledSpoils(
-        missionRewards(
-          template,
-          'success',
-          pricedTotalMinutes(mission),
-          mission.grade ?? undefined,
+      withMissionCaps(
+        scaledSpoils(
+          missionRewards(
+            template,
+            'success',
+            pricedTotalMinutes(mission),
+            mission.grade ?? undefined,
+          ),
+          mission.payPercent,
         ),
-        mission.payPercent,
+        // ...and the held ground's cut of the caps (Toolhouse Pawn, 2026-10-17), as the return pays it.
+        standingEffectsFor(stack.repos, stack.repos.bases.findById(stack.base.id)!)
+          .missionCapsPercent,
       ),
     ).toEqual(quoted.ledRewards);
   });

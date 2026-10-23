@@ -63,8 +63,13 @@ import { settleEach } from '../world/guard.js';
 import { tellPagesFound } from '../social/pages.js';
 import {
   bidderNames,
+  buyNowCharge,
+  buyNowsLeft,
+  closedThisVisit,
+  heldBy,
   latestLotResultsFor,
   projectVendorAuction,
+  type RunnerBuyNowRefusal,
   type VendorBidRefusal,
 } from './auction.js';
 
@@ -394,25 +399,40 @@ export function projectMarket(
    */
   const bids = visit ? repos.vendorAuctions.bidsOn(visit.day, visit.session) : [];
   const usernames = bidderNames(repos, bids);
+  // The Tideline Market's buy-now (2026-10-17): how many this crew has left on the Runner's day,
+  // or null for a crew holding no market, which is told nothing about it.
+  const buyNowsAllowed = standingEffectsFor(repos, base, now).runnerBuyNows;
+  const buyNowsToday =
+    visit && buyNowsAllowed > 0 ? buyNowsLeft(repos, base, base.ownerId, visit.day, now) : 0;
   const stock = visit
     ? vendorStockFor(day, cityId).map((line) => {
         const left = Math.max(0, line.stock - vendorSoldCount(repos, day, line.id));
         // At most one sale a visit, and the line is gone with the day: a two-stock line nobody won
         // on the first visit has one sale left in it, not two.
         const visitsLeft = vendorSessionsFor(day).length - visit.session;
+        // A lot a buy-now took this visit is off the auction until he comes back.
+        const open = left > 0 && !closedThisVisit(repos, visit, line.id);
+        const lotBids = bids.filter((bid) => bid.lineId === line.id);
         return {
           line: { ...line, stock: Math.min(left, visitsLeft) },
           // Nothing left on the line is nothing to bid on: the city cleared him out on an earlier
           // visit, and he will not have another until tomorrow's barrow is drawn.
-          auction:
-            left > 0
-              ? projectVendorAuction({
-                  reader: base.ownerId,
-                  visit,
-                  line,
-                  bids: bids.filter((bid) => bid.lineId === line.id),
-                  usernames,
-                })
+          auction: open
+            ? projectVendorAuction({
+                reader: base.ownerId,
+                visit,
+                line,
+                bids: lotBids,
+                usernames,
+              })
+            : null,
+          buyNow:
+            open && buyNowsAllowed > 0
+              ? buyNowQuote(
+                  buyNowCharge(repos, base, line, now),
+                  buyNowsToday,
+                  base.resources.caps + heldBy(lotBids, base.ownerId),
+                )
               : null,
         };
       })
@@ -459,15 +479,19 @@ export function projectMarket(
       base.resources,
       bulk,
       repos.market.supplyUsed(base.id, day),
-      (key) => storageCapacityFor(base.buildings, key, bulk),
+      (key) =>
+        storageCapacityFor(base.buildings, key, bulk, standing.storagePercentByResource[key] ?? 0),
       ground,
       trader,
       // The Long Bond's cut off the run alone (2026-10-09), quoted where it is charged.
       standing.supplyDiscountPercent,
+      // ...and the Fieldgate Market's on supplies alone (2026-10-17).
+      standing.supplyDiscountByResource,
     ),
     barterRate: brokerRate(base.level, ground, trader, standing.brokerRatePercent),
     traderPoints: trader,
     supplyCutPercent: standing.supplyDiscountPercent,
+    supplyCutByResource: standing.supplyDiscountByResource,
     // The raw sum, which every shared price function curves for itself: see the schema field.
     marketDiscountPercent: ground,
     // §G4: the two things the Blueprints screen cannot see for itself. Read from the same base
@@ -519,7 +543,8 @@ export function buySupply(
   const standing = standingEffectsFor(repos, base, now);
   const discount = standing.marketDiscountPercent;
   const trader = standing.chairPoints.trader ?? null;
-  const cut = standing.supplyDiscountPercent;
+  // The Long Bond's cut on every line, and the Fieldgate Market's on supplies alone (2026-10-17).
+  const cut = standing.supplyDiscountPercent + (standing.supplyDiscountByResource[key] ?? 0);
   const price = supplyPrice(key, units, discount, trader, cut);
 
   const refusal = supplyRefusal({
@@ -562,6 +587,7 @@ export function buySupply(
 export type MarketRefusal =
   // The barrow's own, spelled by the module that owns the lot rules.
   | VendorBidRefusal
+  | RunnerBuyNowRefusal
   | 'too_small'
   | 'same_resource'
   | 'unknown_offer'
@@ -620,7 +646,9 @@ export function barter(
       discount,
       trader,
       give,
-      standing.supplyDiscountPercent,
+      // The run's cut on the goods side of the trade, the Fieldgate Market's supplies included.
+      standing.supplyDiscountPercent +
+        (standing.supplyDiscountByResource[give === 'caps' ? want : give] ?? 0),
     ),
   );
   // The quote floors, and valuing by worth means ten of a cheap thing can buy less than one of a
@@ -934,6 +962,20 @@ function payOutOfEscrowFirst(
   return { owed, left };
 }
 
+/**
+ * A lot's buy-now as the screen draws it: the price, and the reason the press would be refused,
+ * worded as the route words it, so the button is greyed before the server has to say no.
+ */
+function buyNowQuote(
+  price: number,
+  left: number,
+  purse: number,
+): { price: number; refusal: string | null } {
+  const refusal: MarketRefusal | null =
+    left <= 0 ? 'buy_now_used' : purse < price ? 'cannot_afford' : null;
+  return { price, refusal: refusal === null ? null : marketRefusalText(refusal) };
+}
+
 /** The figures a refusal may name. Only `too_low` reads them. */
 export interface RefusalFigures {
   /** The least this crew could have bid. */
@@ -968,6 +1010,8 @@ export const MARKET_REFUSAL_TEXT: Record<
       ? `He will not take under ${minimum}`
       : `Somebody is at ${leading}. You need at least ${minimum}`,
   cannot_afford: 'You cannot cover that',
+  no_buy_now: 'Only the crew holding the Tideline Market can buy straight off the Runner',
+  buy_now_used: 'You have had your buy off the Runner today. The next one is tomorrow',
   // Not "at two lots": the number is `MAX_OPEN_LOTS` and the screen prints what is left on every
   // read, so a refusal that baked the figure in would be a second place for it to go stale.
   too_many_lots: 'You have money on every lot you can hold. Let one close first',

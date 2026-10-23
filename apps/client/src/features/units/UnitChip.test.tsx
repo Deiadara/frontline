@@ -2,6 +2,7 @@ import {
   ENV_LABEL_CATALOG,
   UNIT_MODIFIERS,
   findUnit,
+  groundAffinityRows,
   type EnvLabelId,
   type UnitSpec,
 } from '@frontline/shared';
@@ -10,7 +11,6 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { UnitChip } from './UnitChip';
-import { unitAffinities } from './UnitSheet';
 
 /**
  * A chip is the only place most of the catalogue is ever drawn, and for the Combine's units it is
@@ -47,7 +47,7 @@ function openCard(unitId: string): HTMLElement {
 
 /** One label this unit is measurably better on, and one it is worse on. */
 function bothWays(sheet: UnitSpec) {
-  const rows = unitAffinities(sheet);
+  const rows = groundAffinityRows(sheet);
   const helped = rows.find((row) => row.good);
   const hurt = rows.find((row) => !row.good);
   if (!helped || !hurt) throw new Error(`${sheet.id} needs a sheet cutting both ways`);
@@ -56,7 +56,7 @@ function bothWays(sheet: UnitSpec) {
 
 /** This sheet's row for one named label, which is how a claim about fog stays a claim about fog. */
 function rowFor(sheet: UnitSpec, id: EnvLabelId) {
-  const row = unitAffinities(sheet).find((candidate) => candidate.id === id);
+  const row = groundAffinityRows(sheet).find((candidate) => candidate.id === id);
   if (!row) throw new Error(`${sheet.id} says nothing about ${id}`);
   return row;
 }
@@ -82,7 +82,8 @@ describe('the sheet behind a unit chip', () => {
     }
 
     /*
-     * The whole point: open ground is where this one wants to be and fog is where it comes apart.
+     * The whole point: a position looking down is where this one wants to be and fog is where it
+     * comes apart. It was OPEN until 2026-10-23, when that label left the game.
      *
      * Read off the roster card's own marks band (`marks-<id>`) since 2026-09-20, because that is
      * the card a chip opens now. The rate moved with it: on this template a characteristic is a
@@ -90,11 +91,11 @@ describe('the sheet behind a unit chip', () => {
      * has always kept it.
      */
     const rows = within(card).getByTestId('marks-suppressor');
-    const helped = rowFor(sheet, 'open');
+    const helped = rowFor(sheet, 'elevated');
     const hurt = rowFor(sheet, 'foggy');
-    expect(helped.good, 'open ground is a Suppressor strength').toBe(true);
+    expect(helped.good, 'high ground is a Suppressor strength').toBe(true);
     expect(hurt.good, 'fog is what beats one').toBe(false);
-    expect(rows).toHaveTextContent(ENV_LABEL_CATALOG.open.name);
+    expect(rows).toHaveTextContent(ENV_LABEL_CATALOG.elevated.name);
     expect(rows).toHaveTextContent(ENV_LABEL_CATALOG.foggy.name);
   });
 

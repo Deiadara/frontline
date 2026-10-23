@@ -92,7 +92,9 @@ describe('ground that stopped opening what others like it open', () => {
       if (others !== null) {
         const unit = findUnit(others)!;
         expect(
-          missingRequirements(unit, context).some((need) => need.kind === 'location'),
+          missingRequirements(unit, context).some(
+            (need) => need.kind === 'location' || need.kind === 'place',
+          ),
           id,
         ).toBe(true);
         expect(homeMusterSource(unit, heldLocationLevels(repos, base)), id).toBeNull();

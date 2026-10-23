@@ -455,6 +455,7 @@ export function UnitsPage() {
                   discountPercent: data.musterCostReduction + (unit.homeCostReduction ?? 0),
                   suppliesPercent: data.musterSuppliesReduction ?? 0,
                   veteranPercent: data.musterVeteranReduction ?? 0,
+                  suppliesCutPercent: unit.suppliesCutPercent ?? 0,
                   // §B6, the same sum on the clock: crew-wide plus this unit's own ground.
                   speedPercent: data.musterSpeedBonus + (unit.homeSpeedBonus ?? 0),
                   // What the route's own gates read, so Muster is greyed rather than refused.
@@ -480,6 +481,7 @@ export function UnitsPage() {
                                 data.musterCostReduction + (unit.homeCostReduction ?? 0),
                                 data.musterSuppliesReduction ?? 0,
                                 data.musterVeteranReduction ?? 0,
+                                unit.suppliesCutPercent ?? 0,
                               ),
                             );
                           }

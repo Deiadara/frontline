@@ -9,10 +9,14 @@ import {
   groundStateOf,
   isHeldBy,
   lampsLit,
+  powerOn,
   isCombatUnit,
   isUnitUnlocked,
   reactorChangesAt,
   spendResources,
+  UNIT_TIER_LABELS,
+  UNIT_TIERS,
+  UnitTierSchema,
   type Base,
   type GroundState,
   type Location,
@@ -21,7 +25,13 @@ import {
 import type { Repositories } from '../db/repos/index.js';
 import { adminCaps, adminWaives } from '../admin/mode.js';
 import { AppError } from '../errors.js';
-import { tallyLampsThrown, tallyReactorChosen } from '../feats/tally.js';
+import {
+  tallyCanteenChosen,
+  tallyLampsThrown,
+  tallyPowerThrown,
+  tallyReactorChosen,
+  tallyTierChosen,
+} from '../feats/tally.js';
 import { unlockContextFor } from '../units/muster.js';
 
 /**
@@ -87,7 +97,14 @@ function heldGround(
   repos: Repositories,
   base: Base,
   locationId: string,
-  kind: 'noise_switch' | 'pamphlets' | 'lamps_switch' | 'reactor_choice',
+  kind:
+    | 'noise_switch'
+    | 'pamphlets'
+    | 'lamps_switch'
+    | 'power_switch'
+    | 'reactor_choice'
+    | 'canteen_choice'
+    | 'tier_morale_choice',
   what: string,
 ): { location: Location; control: LocationControl } {
   const location = findLocation(locationId);
@@ -175,9 +192,42 @@ export function throwLamps(
 }
 
 /**
+ * Switches the Undergrid Substation on or off (`POST /city/power`, maintainer 2026-10-19): the
+ * lamps' rules exactly. Holder only, not within `LAMPS_COOLDOWN_MS` of the last throw, and asking
+ * for the state it is already in is refused. Off is the switch thrown (`powerOn`), so a capture,
+ * which clears the switch, hands the generator over running.
+ */
+export function throwPower(
+  repos: Repositories,
+  base: Base,
+  locationId: string,
+  on: boolean,
+  now: Date,
+): LocationControl {
+  const { location, control } = heldGround(repos, base, locationId, 'power_switch', 'power');
+  if (powerOn(control) === on) {
+    throw new AppError(
+      'PLACE_UNAVAILABLE',
+      `The power at ${location.name} is already ${on ? 'on' : 'off'}`,
+    );
+  }
+  const changesAt = switchChangesAt(groundStateOf(control), now, LAMPS_COOLDOWN_MS);
+  if (changesAt !== null) {
+    throw new AppError(
+      'PLACE_UNAVAILABLE',
+      `The power was switched recently. It can be switched again in ${timeLeft(changesAt, now)}`,
+    );
+  }
+  const next: LocationControl = { ...control, switchedOn: !on, switchedAt: now.toISOString() };
+  repos.city.put(next);
+  tallyPowerThrown(repos, base.id);
+  return next;
+}
+
+/**
  * Names the Reactor Shed's RADIOACTIVE unit (`POST /city/reactor`, maintainer 2026-10-14). Holder
  * only; a unit type the crew can field (unlocked, and one that fights); and not within
- * `REACTOR_LOCK_MS` of the last choice. Naming the unit already chosen is refused, since it would
+ * `LOCATION_CHOICE_LOCK_MS` of the last choice. Naming the unit already chosen is refused, since it would
  * spend the lock on nothing.
  */
 export function chooseReactor(
@@ -187,14 +237,27 @@ export function chooseReactor(
   unitId: string,
   now: Date,
 ): LocationControl {
-  const { location, control } = heldGround(repos, base, locationId, 'reactor_choice', 'reactor');
+  /*
+   * Two places name a unit on this picker, route and pair of fields: the Reactor Shed
+   * (RADIOACTIVE) and the Shift Canteen (a Rabble type fed, 2026-10-17). The Berm named a unit
+   * type to GUARD at level 5 until it became a Signal Source (batch A12, 2026-10-23).
+   */
+  const purpose = choicePurposeOf(findLocation(locationId));
+  if (purpose === 'tier') return chooseTier(repos, base, locationId, unitId, now);
+  const { location, control } = heldGround(repos, base, locationId, PURPOSE_KIND[purpose], purpose);
   const unit = findUnit(unitId);
+  if (purpose === 'canteen' && unit !== undefined && unit.tier !== 'rabble') {
+    throw new AppError(
+      'PLACE_UNAVAILABLE',
+      `${location.name} feeds Rabble, and ${unit.name} are not`,
+    );
+  }
   if (!unit || !isCombatUnit(unit) || !isUnitUnlocked(unit, unlockContextFor(repos, base))) {
     throw new AppError('PLACE_UNAVAILABLE', 'You cannot field that unit');
   }
   const state = groundStateOf(control);
   if (state.reactorUnit === unitId) {
-    throw new AppError('PLACE_UNAVAILABLE', `${unit.name} are already Radioactive`);
+    throw new AppError('PLACE_UNAVAILABLE', ALREADY_NAMED[purpose](location.name, unit.name));
   }
   const changesAt = reactorChangesAt(state.reactorChosenAt, now);
   if (changesAt !== null) {
@@ -209,8 +272,83 @@ export function chooseReactor(
     reactorChosenAt: now.toISOString(),
   };
   repos.city.put(next);
-  tallyReactorChosen(repos, base.id);
+  if (purpose === 'canteen') tallyCanteenChosen(repos, base.id);
+  else tallyReactorChosen(repos, base.id);
   return next;
+}
+
+/**
+ * Names the Statue of the Revolutionary's tier (maintainer, 2026-10-18), on the Reactor Shed's
+ * route and fields: the tier id sits in `reactorUnit`. Holder only; any tier but the Carriers,
+ * whether or not the crew fields one yet; and not within `LOCATION_CHOICE_LOCK_MS` of the last choice.
+ */
+function chooseTier(
+  repos: Repositories,
+  base: Base,
+  locationId: string,
+  tierId: string,
+  now: Date,
+): LocationControl {
+  const { location, control } = heldGround(
+    repos,
+    base,
+    locationId,
+    PURPOSE_KIND.tier,
+    'tier to name',
+  );
+  const tier = UnitTierSchema.safeParse(tierId);
+  if (!tier.success || tier.data === 'carrier') {
+    throw new AppError('PLACE_UNAVAILABLE', `${location.name} stands for a fighting tier`);
+  }
+  const state = groundStateOf(control);
+  if (state.reactorUnit === tier.data) {
+    throw new AppError(
+      'PLACE_UNAVAILABLE',
+      `${location.name} already stands for the ${UNIT_TIER_LABELS[tier.data]}`,
+    );
+  }
+  const changesAt = reactorChangesAt(state.reactorChosenAt, now);
+  if (changesAt !== null) {
+    throw new AppError(
+      'PLACE_UNAVAILABLE',
+      `${location.name}'s choice is locked. It can be changed again in ${timeLeft(changesAt, now)}`,
+    );
+  }
+  const next: LocationControl = {
+    ...control,
+    reactorUnit: tier.data,
+    reactorChosenAt: now.toISOString(),
+  };
+  repos.city.put(next);
+  tallyTierChosen(repos, base.id);
+  return next;
+}
+
+/** What naming something does at a place: the Reactor Shed's or the Shift Canteen's unit, or the Statue's tier. */
+export type ChoicePurpose = 'reactor' | 'canteen' | 'tier';
+
+/** The tiers the Statue may stand for: every one but the Carriers, which never fight. */
+export const STATUE_TIERS = UNIT_TIERS.filter((tier) => tier !== 'carrier');
+
+const PURPOSE_KIND = {
+  reactor: 'reactor_choice',
+  canteen: 'canteen_choice',
+  tier: 'tier_morale_choice',
+} as const satisfies Record<ChoicePurpose, string>;
+
+const ALREADY_NAMED: Record<
+  Exclude<ChoicePurpose, 'tier'>,
+  (place: string, unit: string) => string
+> = {
+  reactor: (_place, unit) => `${unit} are already Radioactive`,
+  canteen: (place, unit) => `${place} already feeds ${unit}`,
+};
+
+/** Which picker a place carries, read off its catalogue entry; the shed's when it names none. */
+export function choicePurposeOf(location: Location | undefined): ChoicePurpose {
+  if (location?.bonuses.some((bonus) => bonus.kind === 'canteen_choice')) return 'canteen';
+  if (location?.bonuses.some((bonus) => bonus.kind === 'tier_morale_choice')) return 'tier';
+  return 'reactor';
 }
 
 /** A pin names a unit the game has, and no unit twice. */

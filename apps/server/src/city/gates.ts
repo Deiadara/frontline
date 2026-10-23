@@ -183,7 +183,15 @@ export function raiseCapturedGate(
    * Applied at the order like the queue's, not at the settle: the burn buys the clock you start,
    * so a gate ordered inside the two hours keeps its short clock even if the burn runs out first.
    */
-  const seconds = adminSeconds(gateRaiseSeconds(base, toLevel, now), admin);
+  const seconds = adminSeconds(
+    gateRaiseSeconds(
+      base,
+      toLevel,
+      now,
+      standingEffectsFor(repos, base, now).buildBoostExtraPercent,
+    ),
+    admin,
+  );
   const charge = adminCost(capturedGateCost(toLevel, pricing), admin);
   const started: CapturedGate = {
     districtId,
@@ -284,9 +292,16 @@ export function settleCapturedGates(repos: Repositories, now: Date): number {
  * half did not read the burn: a crew with a Generator running was shown the full clock and handed a
  * shorter one, which is the one thing a clock on a button must not do.
  */
-export function gateRaiseSeconds(base: Base, toLevel: number, now: Date): number {
-  const off = buildBoostPercent(base.economy.buildBoostUntil, now);
-  return Math.round(capturedGateSeconds(toLevel) * (1 - off / 100));
+export function gateRaiseSeconds(
+  base: Base,
+  toLevel: number,
+  now: Date,
+  /** The ground's deeper burn (`buildBoostExtraPercent`, Furnace Row Pumps). */
+  extra = 0,
+): number {
+  // Crane Site took a share off this clock until batch A12 (2026-10-23).
+  const off = buildBoostPercent(base.economy.buildBoostUntil, now, extra);
+  return Math.max(1, Math.round(capturedGateSeconds(toLevel) * (1 - off / 100)));
 }
 
 export function capturedGatesFor(repos: Repositories, base: Base, now: Date): CapturedGateView[] {
@@ -312,7 +327,14 @@ export function capturedGatesFor(repos: Repositories, base: Base, now: Date): Ca
       districtName: findDistrict(districtId)?.name ?? districtId,
       level: gate.level,
       nextCost: atCeiling ? null : capturedGateCost(next, pricing),
-      nextSeconds: atCeiling ? null : gateRaiseSeconds(base, next, now),
+      nextSeconds: atCeiling
+        ? null
+        : gateRaiseSeconds(
+            base,
+            next,
+            now,
+            standingEffectsFor(repos, base, now).buildBoostExtraPercent,
+          ),
       upgradingUntil: gate.upgradingUntil,
       upgradingSince: gate.upgradingSince,
       defensePercent: capturedGateDefensePercent(gate.level),

@@ -176,12 +176,12 @@ test('gives every unit a Bonuses tag carrying the crew-wide lines and its own', 
   await expect(hounds.getByText('Unit Costing')).toBeVisible();
   await expect(hounds.getByText('The Gauntlet').first()).toBeVisible();
   // ...and the private half, which rides on this row alone.
-  await expect(hounds.getByText('The Doghouse').first()).toBeVisible();
+  await expect(hounds.getByText('Doghouse').first()).toBeVisible();
   // 10 crew-wide off the bill plus the Doghouse's own 10.
   await expect(page.getByTestId('unit-bonuses-total-cost')).toHaveText('20%');
   // ...and the held ground's flat points on the sheet, each naming its plot (2026-10-13).
   await expect(page.getByTestId('unit-ground-stats-cyber_dogs')).toContainText(
-    '+10 range (The Cloister Wall)',
+    '+10 range (Cloister Wall)',
   );
   await settleFonts(page);
   await page.screenshot({ path: 'screenshots/unit-bonuses-ground.png' });
@@ -192,7 +192,7 @@ test('gives every unit a Bonuses tag carrying the crew-wide lines and its own', 
   const razors = page.getByTestId('unit-bonuses-razors');
   await expect(razors).toBeVisible();
   await expect(razors.getByText('Unit Costing')).toBeVisible();
-  await expect(razors.getByText('The Doghouse')).toHaveCount(0);
+  await expect(razors.getByText('Doghouse')).toHaveCount(0);
   // The crew-wide 10 and nothing else: no private ground, so no private line.
   await expect(page.getByTestId('unit-bonuses-total-cost')).toHaveText('10%');
   await settleFonts(page);
@@ -317,13 +317,17 @@ test('a drawn line separates a unit tag from what the unit hits with', async ({ 
       marksBottom: Math.round(marks.getBoundingClientRect().bottom),
       ruleTop: Math.round(rule.getBoundingClientRect().top),
       damageTop: Math.round(damage.getBoundingClientRect().top),
-      marksText: marks.textContent?.trim().slice(0, 20) ?? '',
+      marksId:
+        marks.querySelector('[data-testid^="marks-"]')?.getAttribute('data-testid') ??
+        marks.getAttribute('data-testid') ??
+        '',
     };
   });
 
   expect(geometry, 'the damage line has nothing before it').not.toBeNull();
-  // It is the keywords above it, not some other row that happened to be there.
-  expect(geometry?.marksText).toContain('Armour Piercing');
+  // It is the keywords above it, not some other row that happened to be there. (It read the
+  // Juggernauts' Armour Piercing until the tag left the game, 2026-10-19.)
+  expect(geometry?.marksId).toBe('marks-juggernauts');
   // Drawn, and drawn at a width somebody can see.
   expect(geometry?.border).not.toBe('0px');
   expect(geometry?.colour).not.toBe('rgba(0, 0, 0, 0)');

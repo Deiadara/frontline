@@ -191,7 +191,7 @@ describe('Wall Breaker: the gate does nothing against the Colossus', () => {
   });
 });
 
-describe('Opening Volley: a shot away before the lines form', () => {
+describe('Opening Hit: a shot away before the lines form', () => {
   it('reports a side as opening fire only when something on it carries the mark', () => {
     const withSnipers = fight({ snipers: 10 }, { razors: 20 }, 'first-0');
     expect(opensFire(withSnipers.attacker)).toBe(true);

@@ -266,4 +266,43 @@ describe('the cards at the table', () => {
     expect(mateNow(LATER()).missionXpPercent).toBe(cardValue('queen_hearts', 'B+'));
     expect(mateNow(new Date()).tableAttackOffensePercent).toBeGreaterThan(0);
   });
+
+  /*
+   * The Command Uplink (batch A11, maintainer 2026-10-23): the holder's own card pays 30% more,
+   * 50% at level 5, and the whole table is paid the lifted figure; Onboarding still holds it back.
+   */
+  it('lifts the card of a holder who holds the Command Uplink, for the whole table', async () => {
+    // 100 in each of the three the Ace reads is an S+: the card's whole 10.
+    const sheet: Attributes = {
+      ...DEFAULT_ATTRIBUTES,
+      strength: 100,
+      strategy: 100,
+      authority: 100,
+    };
+    const { app, leader, before, screen, mateNow } = await table(sheet);
+    const holdUplink = (level: number) => {
+      const control = app.repos.city.control('ccs-uplink')!;
+      app.repos.city.put({
+        ...control,
+        holder: { kind: 'crew', baseId: leader.baseId },
+        level,
+        garrison: {},
+      });
+    };
+    const ace = async () => (await screen()).find((member) => member.userId === leader.userId);
+    expect((await ace())?.cardMark).toBe('S+');
+    expect((await ace())?.cardBoost).toBeUndefined();
+
+    holdUplink(1);
+    expect((await ace())?.cardBoost).toEqual({ percent: 30, source: 'Command Uplink' });
+    // Onboarding first: the lifted card pays nothing until the seat has settled.
+    expect(mateNow(new Date()).tableAttackOffensePercent).toBe(before.tableAttackOffensePercent);
+    expect(mateNow(LATER()).tableAttackOffensePercent - before.tableAttackOffensePercent).toBe(13);
+    expect(describeCardBonus('ace_spades', 'S+', { percent: 30, source: 'Command Uplink' })).toBe(
+      '+13% damage when attacking (boosted by Command Uplink)',
+    );
+
+    holdUplink(5);
+    expect(mateNow(LATER()).tableAttackOffensePercent - before.tableAttackOffensePercent).toBe(15);
+  });
 });

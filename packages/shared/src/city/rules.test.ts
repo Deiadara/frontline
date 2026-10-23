@@ -183,10 +183,19 @@ describe('what the waiver`s sources pay instead (maintainer, 2026-10-15)', () =>
     expect(peerLift(['crane_hand']).vehicleCapacityPercent).toBe(10);
   });
 
-  it('leaves the two yards their vitality and nothing else', () => {
-    for (const id of ['steelbelt-bonefield', 'blacksite-motorpool']) {
-      expect(findLocation(id)?.bonuses, id).toEqual([{ kind: 'unit_vitality', percent: 10 }]);
-    }
+  // The Motor Pool kept its vitality until batch A10 (2026-10-22); it seats more on every machine
+  // since, on a written ladder.
+  it('gives the Motor Pool seats on every machine and nothing else', () => {
+    expect(findLocation('blacksite-motorpool')?.bonuses.map((bonus) => bonus.kind)).toEqual([
+      'vehicle_capacity',
+    ]);
+    // The Breaker's Yard was reworked after (batch A3, 2026-10-17) and is the Junkyard since batch
+    // A8 (2026-10-19): the Colossus's ladder and SQUASH, its vitality long gone.
+    expect(findLocation('steelbelt-junkyard')?.bonuses.map((bonus) => bonus.kind)).toEqual([
+      'unit_stat_flat',
+      'unit_stat_flat',
+      'unit_modifier',
+    ]);
   });
 });
 

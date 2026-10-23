@@ -174,10 +174,6 @@ describe('the Anodics', () => {
     expect(worth('anodics', envLabel('crammed', 2))).toBeGreaterThan(20);
   });
 
-  it('pays for it in the open', () => {
-    expect(worth('anodics', envLabel('open', 2))).toBeLessThan(-15);
-  });
-
   /** A press hall at four in the morning: the ground they were designed for. */
   it('is worth bringing to a loud, tight, frightening room', () => {
     const pressHall = [envLabel('noisy', 3), envLabel('crammed', 2), envLabel('eerie', 2)];
@@ -212,9 +208,14 @@ describe('a verdict over several labels', () => {
 });
 
 describe('how much of a force fits', () => {
-  it('narrows with Crammed and widens with Open', () => {
+  /*
+   * Crammed narrows and nothing widens (2026-10-23). `Open` paid 10% of the width a tier and went
+   * with the label; the width of open ground is `FRONTAGE_BY_CONTEXT.open_ground`, which is 48
+   * against a corridor's 10 and says it once.
+   */
+  it('narrows with Crammed and is left alone by every other label', () => {
     expect(frontageFactor([envLabel('crammed', 3)])).toBeLessThan(1);
-    expect(frontageFactor([envLabel('open', 3)])).toBeGreaterThan(1);
+    expect(frontageFactor([envLabel('elevated', 3), envLabel('windy', 4)])).toBe(1);
     expect(frontageFactor([])).toBe(1);
   });
 

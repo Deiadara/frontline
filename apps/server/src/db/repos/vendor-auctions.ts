@@ -1,4 +1,5 @@
 import { visitClosesAt } from '@frontline/shared';
+import type { Statement } from 'better-sqlite3';
 import type { AppDatabase } from '../index.js';
 import { lookbackFloor } from './lookback.js';
 
@@ -73,6 +74,15 @@ export interface VendorAuctionsRepo {
   unsettled(now: Date): UnsettledLot[];
   results(day: string, session: number): VendorLotResult[];
   recordResult(result: VendorLotResult): void;
+  /**
+   * A lot taken off the auction by a buy-now (the Tideline Market, 0158): its result row, written
+   * at the moment of the buy and flagged, so the close skips it and the daily rule can count it.
+   */
+  recordBuyNow(result: VendorLotResult): void;
+  /** How many lots this account bought now on one Runner's day. */
+  buyNowsBy(userId: string, day: string): number;
+  /** Whether one lot's result was a buy-now rather than a close. */
+  wasBoughtNow(day: string, session: number, lineId: string): boolean;
 }
 
 interface BidRow {
@@ -183,6 +193,12 @@ export function createVendorAuctionsRepo(db: AppDatabase): VendorAuctionsRepo {
      ON CONFLICT (day, session, line_id) DO NOTHING`,
   );
 
+  // Prepared on first use: `bought_now` arrives with 0158, and a repo built over an older schema
+  // (the migration tests) must not fail at construction.
+  let recordBuyNowStmt: Statement | undefined;
+  let buyNowsStmt: Statement | undefined;
+  let boughtNowStmt: Statement | undefined;
+
   return {
     bidsFor(day, session, lineId) {
       return (bidsForStmt.all(day, session, lineId) as BidRow[]).map(rowToBid);
@@ -235,6 +251,34 @@ export function createVendorAuctionsRepo(db: AppDatabase): VendorAuctionsRepo {
         result.price,
         result.settledAt,
       );
+    },
+    recordBuyNow(result) {
+      (recordBuyNowStmt ??= db.prepare(
+        `INSERT INTO vendor_lot_results (${RESULT_COLUMNS}, bought_now)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 1)
+         ON CONFLICT (day, session, line_id) DO NOTHING`,
+      )).run(
+        result.day,
+        result.session,
+        result.lineId,
+        result.item,
+        result.winnerUserId,
+        result.price,
+        result.settledAt,
+      );
+    },
+    buyNowsBy(userId, day) {
+      const row = (buyNowsStmt ??= db.prepare(
+        `SELECT COUNT(*) AS n FROM vendor_lot_results
+          WHERE winner_user_id = ? AND day = ? AND bought_now = 1`,
+      )).get(userId, day) as { n: number };
+      return row.n;
+    },
+    wasBoughtNow(day, session, lineId) {
+      const row = (boughtNowStmt ??= db.prepare(
+        `SELECT bought_now FROM vendor_lot_results WHERE day = ? AND session = ? AND line_id = ?`,
+      )).get(day, session, lineId) as { bought_now: number } | undefined;
+      return row?.bought_now === 1;
     },
   };
 }

@@ -7,10 +7,10 @@ import {
   fittedOn,
   statFlatReasons,
   EVERY_LOCATION,
-  COMBAT_CONTEXT_LABELS,
   PLAYER_UNITS,
-  UNIT_MODIFIERS,
   unitRules,
+  ruleAtLevel,
+  tagLevel,
   adHocArmyLabel,
   fieldedUnit,
   markedUnit,
@@ -29,20 +29,20 @@ import {
   upgradedStats,
   type FittedSlot,
   type UnitModificationSpec,
-  type UnitModifierSpec,
   fittedFor,
   findUnitModification,
   modificationsForUnit,
   homeMusterSource,
   slotsFor,
-  ENV_LABEL_CATALOG,
-  ENV_LABEL_IDS,
   type TerritoryEffects,
+  signalRuleText,
   type UnitSpec,
+  groundAffinityRows,
+  modifierRow,
 } from '@frontline/shared';
 import type { Repositories } from '../db/repos/index.js';
 import { benchFigure, homeOnTopOf, homeSuppliesLines, musterBreakdownFor } from './breakdown.js';
-import { heldCapRoom, musterRatesFor, unlockContextFor } from './muster.js';
+import { heldCapRoom, musterRatesFor, ratesForUnit, unlockContextFor } from './muster.js';
 import { mergeArmies, removeForce } from '../battle/forces.js';
 import { moveDestinationsFor, postedUnits } from '../moves/moves.js';
 import { standingEffectsFor } from '../crew/standing.js';
@@ -92,14 +92,6 @@ export function garrisonedUnits(repos: Repositories, base: Base): Army {
 }
 
 /**
- * §A4: the labels this unit reacts to unusually, in the player's words.
- *
- * Read off `affinities` and `immuneTo` only, never off the stat-driven baseline. That is the whole
- * editorial decision here: every unit in the game has an opinion about every label, and printing
- * thirteen rows of them would make the one line that matters unfindable. What a card shows is what
- * its *sheet does not already say*, and the sheet is right there under it.
- */
-/**
  * What stops each ground label biting this crew's unit, by name (maintainer, 2026-10-15).
  *
  * The three sources the engine reads (`battle/effects.ts`), named the way a hover says them: a held
@@ -134,49 +126,31 @@ function labelCancellations(
   return cancelled;
 }
 
-function groundAffinities(
-  unit: UnitSpec,
-  cancelled: Partial<Record<EnvLabelId, string>> = {},
-): UnitOption['affinities'] {
-  const rows: UnitOption['affinities'] = [];
-  for (const id of ENV_LABEL_IDS) {
-    const immune = unit.immuneTo?.includes(id) ?? false;
-    const per = unit.affinities?.[id] ?? 0;
-    if (!immune && per === 0) continue;
-    /*
-     * Both halves, when a sheet carries both (bug pass, 2026-09-19).
-     *
-     * `UnitSpec.immuneTo` says in as many words that the two compose: "Labels whose baseline
-     * simply does not apply. The affinity, if any, still does." This read them as alternatives,
-     * so a sheet with an immunity *and* an affinity to the same label dropped the word "Immune"
-     * and, worse, drew the row in the green reserved for something the unit is good at while the
-     * figure in it was negative: a chip that says a unit likes ground it is measurably worse on.
-     *
-     * No sheet carries both today, which is exactly why it is worth fixing rather than noting: a
-     * defect nothing in the catalogue can reach is one nobody finds when a sheet finally reaches
-     * it. `groundAffinities.test.ts` puts a sheet in that state to prove the row.
-     */
-    const rate = `${per > 0 ? '+' : ''}${per}% per tier`;
-    rows.push({
-      id,
-      label: ENV_LABEL_CATALOG[id].name,
-      note: per === 0 ? 'Immune' : immune ? `Immune, ${rate}` : rate,
-      // The affinity decides the colour whenever there is one: a unit that shrugs off the
-      // baseline and is still worse for being there has not been handed a good place to stand.
-      good: per === 0 ? immune : per > 0,
-      // Only a weakness can be cancelled: a label a unit is good on is not bitten by.
-      cancelledBy: per < 0 ? (cancelled[id] ?? null) : null,
-    });
-  }
-  return rows;
-}
-
 /**
  * The marks this crew's sheet actually carries: the granted ones in (`fieldedUnit`), and AD HOC
  * ARMY named at the level the crew's Crate Ring stands at.
  */
+/**
+ * The doubling ground's ladder for this unit (the Ascension Clinic for the Juggernauts, batch A12):
+ * where it is, the level the crew holds it at, and the steps it pays. Nothing for a unit with none.
+ */
+function doubledDoorOf(unit: UnitSpec, effects: TerritoryEffects): Pick<UnitOption, 'doubledDoor'> {
+  const ground = EVERY_LOCATION.find((location) =>
+    location.bonuses.some((bonus) => bonus.kind === 'unit_door_double' && bonus.unitId === unit.id),
+  );
+  if (!ground || !unit.doubledDoorSteps) return {};
+  return {
+    doubledDoor: {
+      name: ground.name,
+      level: effects.doorDoubleLevels[unit.id] ?? null,
+      steps: [...unit.doubledDoorSteps],
+    },
+  };
+}
+
 function rulesThisCrewCarries(unit: UnitSpec, effects: TerritoryEffects): UnitOption['rules'] {
-  return unitRules(fieldedUnit(unit, effects)).map((rule) =>
+  const fielded = fieldedUnit(unit, effects);
+  return unitRules(fielded).map((rule) =>
     // AD HOC ARMY reads the crew's Crate Ring: its name at level 5, and the robot the card draws.
     rule.id === 'ad_hoc_army'
       ? {
@@ -184,7 +158,17 @@ function rulesThisCrewCarries(unit: UnitSpec, effects: TerritoryEffects): UnitOp
           label: adHocArmyLabel(effects.adHocArmyLevel),
           level: effects.adHocArmyLevel,
         }
-      : rule,
+      : // SIGNAL reads the crew's own count: the cap and the evasion it stands at (batch A12).
+        rule.id === 'signal'
+        ? {
+            ...rule,
+            description: signalRuleText(effects.signalSources),
+            level: effects.signalSources,
+          }
+        : // A tag two held places grant reads II, with the doubled sentence (`units/tag-levels.ts`).
+          tagLevel(fielded, rule.id) === 2
+          ? { ...rule, ...ruleAtLevel(rule.id, 2), level: 2 }
+          : rule,
   );
 }
 
@@ -280,18 +264,17 @@ export function projectUnits(repos: Repositories, base: Base, now: Date): UnitsR
       // refits everybody" has to mean for a player not to find it maddening.
       stats: upgradedStats(unit.stats, fittedFor(base.unitLoadouts, unit.id)),
       // Off the sheet this crew fields, so a modifier its ground hands over is on the card too
-      // (Arch Nineteen's golden Terror, `unit_modifier`, 2026-10-13).
-      modifiers: markedUnit(unit, effects).modifiers.map((id) => ({
-        label: UNIT_MODIFIERS[id].label,
-        description: UNIT_MODIFIERS[id].description,
-        // The context's clause unless the entry overrides it: one modifier does two things and
-        // the context only describes one of them. See `UnitModifierSpec.when`.
-        when:
-          (UNIT_MODIFIERS[id] as UnitModifierSpec).when ??
-          COMBAT_CONTEXT_LABELS[UNIT_MODIFIERS[id].context].when,
-        // The sheet's signature, drawn in gold (the Breakers' Breaching, 2026-10-09).
-        ...(markedUnit(unit, effects).goldenModifiers?.includes(id) ? { golden: true } : {}),
-      })),
+      // (the Psychic Ward's Terror, `unit_modifier`, 2026-10-13).
+      // A modifier two held places hand over is listed twice on the sheet and drawn once, as II.
+      // One row per modifier through the shared `modifierRow`, so the card names and colours a tag
+      // the way the catalogue card does: `II` when two sources hand it over, gold for the sheet's
+      // signature first, blue for a ground tag (2026-10-19).
+      modifiers: [...new Set(markedUnit(unit, effects).modifiers)].map((id) =>
+        modifierRow(id, {
+          doubled: markedUnit(unit, effects).modifiers.filter((one) => one === id).length > 1,
+          golden: markedUnit(unit, effects).goldenModifiers?.includes(id) === true,
+        }),
+      ),
       /*
        * The marks this crew's sheet actually carries, granted ones included (`unit_mark`), and
        * the rules its door pays at the level held (`doorUnit`).
@@ -302,13 +285,17 @@ export function projectUnits(repos: Repositories, base: Base, now: Date): UnitsR
        * hiding one it is, which is worse than showing neither.
        */
       rules: rulesThisCrewCarries(unit, effects),
-      affinities: groundAffinities(unit, labelCancellations(repos, unit, effects)),
+      affinities: groundAffinityRows(unit, labelCancellations(repos, unit, effects)),
       cost: unit.cost,
       musterSeconds: unit.musterSeconds,
       unitSlots: unit.unitSlots,
       // ...and the Hiring Hall's cut on its tier, which the route charges through `ratesForUnit`
       // and the page quoted without until 2026-10-11, so Max offered rabble at the wrong price.
       homeCostReduction: (home?.cost.percent ?? 0) + (rates.costPercentByTier[unit.tier] ?? 0),
+      ...((rates.suppliesFreeByTier?.[unit.tier] ?? 0) > 0 ? { suppliesFree: true } : {}),
+      ...(ratesForUnit(rates, unit).suppliesCutPercent
+        ? { suppliesCutPercent: ratesForUnit(rates, unit).suppliesCutPercent }
+        : {}),
       // ...and Telemetry Hill's on its tier's clock, the same way (2026-10-09).
       homeSpeedBonus: (home?.speed.percent ?? 0) + (rates.speedPercentByTier[unit.tier] ?? 0),
       /*
@@ -329,6 +316,7 @@ export function projectUnits(repos: Repositories, base: Base, now: Date): UnitsR
       // A unit raised on an authored door: the best door level held, and the ladder it climbs.
       doorLevel: effects.doorLevels[unit.id] ?? null,
       doorSteps: [...(unit.doorSteps ?? [])],
+      ...doubledDoorOf(unit, effects),
       owned: base.army[unit.id] ?? 0,
       slots: slotsFor(base.unitLoadouts, unit.id).map(describeSlot),
       // Off the same rule `slotRefusal` reads, so a greyed card and a `does_not_fit` agree.

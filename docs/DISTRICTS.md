@@ -43,8 +43,46 @@ authored under, which is what the tables below print in brackets.
 
 ## Ashfall at a glance
 
-Ashfall, "the Frontline", has twelve districts: eight contested holding 60 locations between them,
-and four residential plots holding none.
+Ashfall, "the Frontline", has twelve districts: eight contested holding 61 locations between them,
+and four residential plots holding none. (60 until the Steelbelt's Scrap Outpost, 2026-10-23.)
+
+## The Signal Sources
+
+Ashfall's one trait, as the Mausoleums are Arca's and the railway is Terminus's (batch A12,
+maintainer 2026-10-23). Every contested district holds one **Signal Source**
+(`SIGNAL_SOURCE_IDS` in `city/signal-sources.ts`), its sheet says so beside the district's name,
+and it does one thing, `signal_source`, and nothing else:
+
+| District          | Signal Source      | Id                       |
+| ----------------- | ------------------ | ------------------------ |
+| Neon Docks        | Crane Site         | `neon-docks-cranegate`   |
+| Steelbelt         | Scrap Outpost      | `steelbelt-outpost`      |
+| Glasshouse Fields | Berm               | `glasshouse-fields-berm` |
+| The Annexes       | Unfinished Faculty | `annexes-scaffold`       |
+| Chrome Row        | Cathode Tower      | `chrome-row-cathode`     |
+| Blacksite         | Watchtower         | `blacksite-watchtower`   |
+| The Undergrid     | Laundry Stair      | `undergrid-lair`         |
+| CCS               | Command Broadcast  | `ccs-broadcast`          |
+
+- Holding any one lets the crew muster the **Cyphon**, a Wonder of Engineering raised at the
+  Garage: 380 damage, 90 vitality, speed 60, armour 20, range 60, morale 70, stealth 40,
+  penetration 20, evasion 25, intimidation 5, explosive, two unit slots, 180 seconds a batch base,
+  300 caps, 30 supplies, 80 scrap, 40 oil and 20 HQ metal, resistant to ballistic (20) and weak to
+  energy (-35). OPEN GROUND and ELEVATED are its good ground, WET and FOGGY its bad. No portrait
+  yet: the card draws the silhouette until the art lands.
+- **SIGNAL:** a crew may keep fifty Cyphons for every Signal Source it holds
+  (`UnitSpec.capPerHold`, `SIGNAL_CAP_PER_SOURCE`), counted everywhere its people stand and on
+  the bench, and each Cyphon gains +5 evasion per Source held (`SIGNAL_EVASION_PER_SOURCE`). The
+  card's SIGNAL hover prints the crew's own cap and evasion.
+- **CROWD CONTROL:** +5% damage for every whole hundred unit slots the enemy side fields in the
+  fight (`CROWD_CONTROL_PERCENT_PER_100_SLOTS`).
+
+What each of them did before went with it: the Crane Site's location and gate clock, the Berm's
+GUARD figures and its level-5 GUARD pick, the Unfinished Faculty's upgrade discount and sixth build
+slot, the Cathode Tower's Signals and stealth, the Watchtower's spy points, the Laundry Stair's
+Chemical damage and the Command Broadcast's social attributes. A Signal Source has **no levels**: no upgrade, no price, no pips on its sheet, and holding it is
+all there is. A saved row from before 2026-10-23 that carries a level is read as level 1 everywhere
+(`heldLevel`), beds included.
 
 ## Two kinds of ground
 
@@ -84,10 +122,35 @@ times the location's own figure. Captured gates outside the home district cap at
 and timed as two of the home Gate's and worth 5% of defence; the home district's own structures
 keep their 20 levels.
 
-A unit tag a location grants from a level (SAFE DISTANCE, DRUNK, GOOD BOY, ROOFTOP, PERCEPTION,
-AD HOC ARMY II) is on the unit card before the crew has it, greyed out with a cross, and its hover
+A unit tag a location grants from a level (SAFE DISTANCE, DRUNK, GOOD BOY, PERCEPTION,
+and the rest) is on the unit card before the crew has it, greyed out with a cross, and its hover
 says what it does and how to get it ("Hold Box Nine at level 5"); granted, it draws as any other
 rule (maintainer, 2026-10-09; `city/level-tags.ts`).
+
+A tag two held locations grant to the same unit is level II, its effect doubled, and reads II only
+while both are held (maintainer, 2026-10-17). The II is never drawn as a locked tag of its own: the
+card names the tag as held, "Good Boy II", with the doubled sentence. What doubling means per tag is
+one table, `units/tag-levels.ts` (`TAG_FIGURES`, `TAG_LEVEL_II`); the fold counts the places in
+`tagSources`, and `markedUnit` stamps the level the engine reads. Only three tags can reach II today
+(maintainer, 2026-10-17, `TAGS_WITH_LEVEL_II`): Good Boy, Drunk and Holds the Line. The other rows
+keep their definitions and stay at I however many places grant them. Every tag is one chip shown at
+its current level: AD HOC ARMY reads AD HOC ARMY II in place at a level-5 Crate Ring, and no tag
+draws a separate greyed II.
+
+| Tag                           | Level I                                                          | Level II                                                          |
+| ----------------------------- | ---------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Holds the Line                | Morale does not drop                                             | Morale does not drop, and intimidation cannot stop it firing      |
+| Safe Distance (not open)      | Intimidation half as effective; range below 50 cannot target     | Intimidation a quarter as effective; range below 70 cannot target |
+| Drunk                         | Rabble first, +10% against them                                  | Rabble first, +20% against them                                   |
+| Good Boy                      | +10 morale per covered Rabble unit; a dog covers its own 2 slots | +20 morale per covered Rabble unit; a dog covers 4 slots          |
+| Perception (not open)         | Enemy stealth halved                                             | Enemy stealth quartered                                           |
+| Radioactive (not open)        | A dead body's vitality on its killer over 5 rounds               | Twice its vitality                                                |
+| A granted modifier (not open) | Its percentage once                                              | Counted twice: +32% on a shaken target, +80% on a wavering one    |
+
+Where two places grant one tag today: the Kennels and the Doghouse (GOOD BOY on Cyberhounds), the
+Mess Room and the Long Ladle (DRUNK on Breakers), and the Outer Berm and the Household Barricade
+(Holds the Line on Ironsides). A perk's mark is not a
+place and never makes a II.
 
 Every unified bonus is deliberately something _other_ than what its own locations give, so a
 district is worth finishing rather than worth farming its best hold. `city.test.ts` fails the suite
@@ -182,7 +245,7 @@ and again 2026-10-05 after morale started reading wounds, which lifted 7 and 8 a
 | ----------------- | ------------------ | ----------------------------- | ------ |
 | Neon Docks        | Combine, 1         | `neon-docks-cranegate`        | 10     |
 | Coldwater Halt    | looters, 1         | `coldwater-halt-signal`       | 14     |
-| Steelbelt         | Combine, 2         | `steelbelt-bonefield`         | 20     |
+| Steelbelt         | Combine, 2         | `steelbelt-junkyard`          | 20     |
 | Ironmouth         | looters, 2         | `ironmouth-arches`            | 20     |
 | Glasshouse Fields | Combine, 3         | `glasshouse-fields-berm`      | 24     |
 | Marshalling Yards | looters, 3         | `marshalling-yards-signalbox` | 34     |
@@ -191,7 +254,7 @@ and again 2026-10-05 after morale started reading wounds, which lifted 7 and 8 a
 | The Undergrid     | looters, 5         | `undergrid-lair`              | 68     |
 | Telemetry Hill    | Combine, 6         | `telemetry-hill-array`        | 114    |
 | The Annexes       | Combine, 6         | `annexes-scaffold`            | 114    |
-| Viaduct           | Combine, 7         | `viaduct-archnineteen`        | 272    |
+| Viaduct           | Combine, 7         | `viaduct-workshop`            | 272    |
 | Blacksite         | Combine, 8         | `blacksite-pile`              | 323    |
 | Last Platform     | Combine, 9         | `last-platform-armoury`       | 323    |
 | Blockhouse        | Combine, 10        | `blockhouse-chapel`           | 457    |
@@ -207,11 +270,11 @@ Each commands a district and stands on exactly one plot in it. His power covers 
 defence in his district while he lives; his body fights only where it stands. Take that plot and he
 is dead for the whole world, and the district fights without them from then on.
 
-| Leader          | District  | Stands on         | What they are worth                                                                                                                                                                                             |
-| --------------- | --------- | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The Syndic      | Annexes   | Annexe Uplink     | Standing Orders: +25 penetration and +25 armour to the Combine's own line in the Annexes. Nothing at all on the sheet of whoever is sent against it. She is the one woman among the three.                      |
-| The Executioner | Blacksite | Blacksite Armory  | Any attacking unit brought down to 30% of its vitality is finished where it stands, and what it had left is lost.                                                                                               |
-| Directive Xero  | CCS       | The Chosen Chapel | His side fights at 100 morale and cannot be intimidated, and the attackers who would have been intimidated change sides and fight for him, for that fight only. After it they are dead, on a plot as at a gate. |
+| Leader          | District  | Stands on        | What they are worth                                                                                                                                                                                             |
+| --------------- | --------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The Syndic      | Annexes   | Annexe Uplink    | Standing Orders: +25 penetration and +25 armour to the Combine's own line in the Annexes. Nothing at all on the sheet of whoever is sent against it. She is the one woman among the three.                      |
+| The Executioner | Blacksite | Blacksite Armory | Any attacking unit brought down to 30% of its vitality is finished where it stands, and what it had left is lost.                                                                                               |
+| Directive Xero  | CCS       | Chosen Chapel    | His side fights at 100 morale and cannot be intimidated, and the attackers who would have been intimidated change sides and fight for him, for that fight only. After it they are dead, on a plot as at a gate. |
 
 Directive Xero is the wall the whole map climbs towards. Measured on 2026-09-20 against a crew mix
 sized in unit slots: the CCS wants about 230 slots to take a plot without him, and more than 400
@@ -231,17 +294,25 @@ The starter target. Difficulty 1, seven cheap holds, and close enough to the res
 
 Garrison before anybody takes it: a thin line of Civic Levy with surplus blades.
 
-**Unified bonus, The Whole Waterfront:** 12% off market prices, for holding every location in the district.
+**Unified bonus, The Whole Waterfront:** 15% off what the supply run charges and a 15% better rate
+at the Broker, flat, for holding every location in the district (Ashfall rework, batch A2,
+maintainer 2026-10-17; it was 12 points off market prices). Everything not made in this city came
+over this quay, so a crew holding all of it buys at the boat's price. Two lines on one bonus: the
+`neon-docks` entry in `UNIFIED_BONUSES` carries `bonus` (`supply_discount`) and `also`
+(`broker_rate`), both folded by `territoryEffectsFor` on the same condition.
 
-| Location            | Ground                        | What holding it pays                                                                                                 |
-| ------------------- | ----------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| The Tideline Market | Crammed II, Noisy II, Wet I   | A cut of everything that changes hands.                                                                              |
-| Dockside Pumphouse  | Wet II, Noisy I, Crammed I    | Supplies, because clean water is most of what growing it takes.                                                      |
-| Runners' Tunnel     | Crammed II, Dark II, Eerie I  | Every crew you send anywhere is back sooner. There is a shorter way and you own it.                                  |
-| The Wet Galley      | Crammed II, Noisy II          | Supplies off the ration line, and a crew that has eaten fights like one.                                             |
-| The Moored Barges   | Crammed II, Wet I, Noisy I    | More people than any building in your district could house, and every one of them looking for a reason to be useful. |
-| Crane Site          | Elevated II, Windy II, Open I | Everything your spies do, they do better: everywhere in the city, not just here.                                     |
-| The Chandlery       | Crammed II, Dark I, Wet I     | A smaller cut, and a fence who moves what a raid brings back.                                                        |
+Reworked in batches A1 and A2 of the Ashfall rework (maintainer, 2026-10-17). Every figure is
+levels 1 to 5, the last step double.
+
+| Location           | Ground                       | What holding it pays                                                                                                                                                                                                       |
+| ------------------ | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tideline Market    | Crammed II, Noisy II, Wet I  | Once a game day, buy one of the Runner's lots at its opening price, there and then: the lot leaves the auction and every bid on it goes back. The same at every level. No caps (`runner_buy_now`, `POST /market/buy-now`). |
+| Dockside Pumphouse | Wet II, Noisy I, Crammed I   | Oil only: 25, 34, 43, 52, 70 an hour. No supplies.                                                                                                                                                                         |
+| Runners' Tunnel    | Crammed II, Dark II, Eerie I | 5, 7, 9, 11, 15% off every mission's clock, in any city. Written as 5, 8, 10, 12 and 18 points into the mission clock so the time saved reads the maintainer's figures through `missionSpeedCut` and the divisor.          |
+| The Wet Galley     | Crammed II, Noisy II         | Supplies only: 25, 34, 43, 52, 70 an hour. No morale, no beds.                                                                                                                                                             |
+| Moored Barges      | Crammed II, Wet I, Noisy I   | Unit slots only: 30, 50, 70, 90, 130. No caps.                                                                                                                                                                             |
+| Crane Site         | Elevated II, Windy II        | A Signal Source (batch A12, 2026-10-23) and nothing else: opens the Cyphon, and every Source held is +50 to their cap and +5 to their evasion. It was location upgrades and gate raises sooner.                            |
+| Chandlery          | Crammed II, Dark I, Wet I    | Loot capacity: +5, 7, 9, 11, 15%.                                                                                                                                                                                          |
 
 ### Steelbelt
 
@@ -253,17 +324,20 @@ Working industry, not a scrapyard: presses on shift, furnaces lit, a pump row se
 
 Garrison before anybody takes it: Civic Levy with a squad of Greycoats behind them.
 
-**Unified bonus, Run of the Belt:** 2% off what mustering units costs, for holding every location in the district (it was 10 until the general muster cuts were cut, 2026-10-01).
+**Unified bonus, Hauled Off the Belt:** Carrier-tier units muster with no supplies on the bill, and carry 25% more loot, for holding every location in the district (Ashfall rework, batch A4, maintainer 2026-10-17; it was Run of the Belt, 2% off every muster). `tier_supplies_free` drops the supplies line in `musterCost` (`suppliesFree`, quoted on the roster as `UnitOption.suppliesFree`), and `tier_loot` lands in `lootPercentByTier`, which every carry quote and settle reads beside the Straw Sack's `carrierFlat`.
 
-| Location           | Ground                       | What holding it pays                                                                                                   |
-| ------------------ | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| No. 4 Press House  | Noisy III, Crammed II        | Scrap, steadily, for as long as you hold it.                                                                           |
-| The Breaker's Yard | Open II, Eerie II, Toxic I   | Hulls, plate and running gear, a gantry that will lift anything, and troops that come back from more than they should. |
-| Toolhouse Pawn     | Crammed III, Dark I          | A smaller cut, and a fence who moves what a raid brings back.                                                          |
-| The Slag Bowl      | Open III, Hot I              | Everything you field moves faster.                                                                                     |
-| Furnace Row Pumps  | Open II, Toxic II            | Oil out of the ground, and the scrap off everything anybody abandoned on the forecourt.                                |
-| The Doghouse       | Noisy III, Crammed I, Dark I | Working dogs, augmented, and handlers who have done this before.                                                       |
-| The Shift Canteen  | Crammed II, Noisy II, Hot I  | Supplies off the ration line, and a crew that has eaten fights like one. The Bone Market went to Arca (2026-10-06).    |
+Every location here was reworked in batches A3 and A4 of the Ashfall rework (maintainer, 2026-10-17); every figure below is levels 1 to 5, the last step double.
+
+| Location          | Ground                       | What holding it pays                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ----------------- | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Press House       | Noisy III, Crammed II        | Scrap only: 40, 65, 90, 115, 165 an hour. No planks. Renamed from No. 4 Press House; the id stays `steelbelt-press`, which already follows the name.                                                                                                                                                                                                                                                                                               |
+| Junkyard          | Eerie II, Toxic I            | The one place the Colossus is mustered: its blueprint (a clause the document adds), the Gauntlet at 15, the Scrapyard at 18 and the Junkyard held. While held, the Colossus +150, 300, 450, 600, 900 vitality and +75, 150, 225, 300, 450 damage; at level 5 a golden SQUASH (any unit with speed under 40 takes double damage from it). Was the Breaker's Yard (`steelbelt-bonefield`) until 2026-10-19, which paid components and a machine cut. |
+| Toolhouse Pawn    | Crammed III, Dark I          | 10, 12, 14, 16, 20% more caps off every mission (`mission_caps`, `withMissionCaps`, quoted on the board and paid at the return). Caps only. No loot capacity.                                                                                                                                                                                                                                                                                      |
+| Slag Bowl         | Hot I                        | Rabble units only: +5, 6, 7, 8, 10 morale and the same evasion. No speed.                                                                                                                                                                                                                                                                                                                                                                          |
+| Furnace Row Pumps | Toxic II                     | Oil only: 30, 50, 70, 90, 130 an hour. At level 5 the Generator's paid burn takes 30% off the build queue rather than 25% (`build_boost_extra`, `buildBoostPercentFor`): the purchase re-times, the order clock, the gate raise, `/me`'s `buildBoostPercent`, the burn notice and the button's tooltip all read it. No scrap.                                                                                                                      |
+| Doghouse          | Noisy III, Crammed I, Dark I | Exactly the Kennels: opens Cyberhounds (the requirement names the Kennels or the Doghouse, with the Infirmary at 6); your Cyberhounds +5, 10, 15, 20, 30 armour and +30, 60, 90, 120, 180 vitality and damage; GOOD BOY at level 5. Held with the Kennels, both ladders pay (twice the figures) and GOOD BOY is GOOD BOY II. No intimidation.                                                                                                      |
+| Shift Canteen     | Crammed II, Noisy II, Hot I  | The holder names one Rabble unit type, which takes +10, 18, 26, 34, 50 damage and vitality, flat (`canteen_choice`). Named on the Reactor Shed's picker and route (`POST /city/reactor`), locked 12 hours once named. No supplies, morale or beds.                                                                                                                                                                                                 |
+| Scrap Outpost     | Elevated II, Windy II        | A Signal Source (batch A12, 2026-10-23) and nothing else: opens the Cyphon, and every Source held is +50 to their cap and +5 to their evasion. New on 2026-10-23, on the watchtower at the palisade's corner, left of the Press House (`steelbelt-outpost`).                                                                                                                                                                                       |
 
 ### Chrome Row
 
@@ -276,18 +350,18 @@ The old downtown. Eight holds, the widest spread of kinds on the map, and the di
 Garrison before anybody takes it: the looters on the plots they squat. The district screen counts
 them rather than promising a sentence (maintainer, 2026-09-30).
 
-**Unified bonus, The Row Runs For You:** missions run 10% faster, for holding every location in the district.
+**Unified bonus, The Row Keeps the Books:** every feat you collect pays 20% more resources and XP (`feat_reward`; items, units, boosts and pages as written), for holding every location in the district. It replaced 10% faster missions on 2026-10-18.
 
-| Location                    | Ground                         | What holding it pays                                                                          |
-| --------------------------- | ------------------------------ | --------------------------------------------------------------------------------------------- |
-| The Exchange                | Noisy III, Crammed II, Open I  | Every trade in the city is quoted to you at a better number than to anybody else.             |
-| Cathode Tower               | Elevated III, Windy II, Open I | Your name arrives before your people do.                                                      |
-| The Overlook                | Open III, Elevated II, Windy I | Everything you hold in this city is harder to take off you.                                   |
-| Saint Ferrous               | Crammed II, Noisy II, Eerie I  | What comes back from a fight comes back in better shape.                                      |
-| Statue of the Revolutionary | Open IV, Elevated I            | It is what they are fighting for. A crew that holds it walks into a fight harder to frighten. |
-| The Regal                   | Dark III, Crammed II, Eerie I  | Two hours somewhere else. A crew that gets that fights differently the next day.              |
-| The Cracked Anvil           | Crammed III, Noisy II, Dark I  | A room where the city’s hardest people drink, and somebody who can introduce you.             |
-| Coin-Op Row                 | Noisy III, Dark II, Crammed I  | Reflex work disguised as an evening off. Recruits come off the bench quicker.                 |
+| Location                    | Ground                        | What holding it pays                                                                                                                                                                                                                                                                                                                                                                                           |
+| --------------------------- | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Courtroom                   | Noisy III, Crammed II         | Exactly the Trophy Hall (`trophies`), a separate source: its own wall of every unit type killed while it is held, paying 10 HQ metal and 100 of every other resource a day per ticked type, times 1, 1.5, 2, 2.5, 3.5 by level, plus 250, 500, 750, 1000, 1500 player XP a day for each ticked type (2026-10-19). Was the Exchange (`chrome-row-exchange`) until 2026-10-18; no ground cuts market prices now. |
+| Cathode Tower               | Elevated III, Windy II        | A Signal Source (batch A12, 2026-10-23) and nothing else: opens the Cyphon, and every Source held is +50 to their cap and +5 to their evasion. It was Signals on every officer and stealth on Wonders and Specialists.                                                                                                                                                                                         |
+| Overlook                    | Elevated II, Windy I          | Your Specialist-tier units +5, 6, 7, 8, 10 range. No defence.                                                                                                                                                                                                                                                                                                                                                  |
+| Saint Ferrous               | Crammed II, Noisy II, Eerie I | An officer hurt in a fight is laid up 20, 24, 28, 32, 40% less of the twelve hours (`officer_healing`, stamped when they are hurt). The Cold Store's Stitcher aura: each of your Stitchers in a fight gives every other non-Stitcher unit on your side +1, 2, 3, 4, 5 vitality. Held with the Cold Store, the two auras add. No unit vitality.                                                                 |
+| Statue of the Revolutionary | Elevated I                    | The holder names one unit tier (Rabble, Heavy, Wonders of Engineering, Legendary or Specialists, never Carriers) and every unit of it takes +15, 17, 19, 21, 25 morale (`tier_morale_choice`). Named on the Reactor Shed's picker and route (`POST /city/reactor`), locked 12 hours once named, the one lock every location choice shares (`LOCATION_CHOICE_LOCK_MS`). No flat morale.                         |
+| The Regal                   | Dark III, Crammed II, Eerie I | Every officer +5, 6, 7, 8, 10 Diplomacy, Improvisation, Deception and Encyclopedia. No morale.                                                                                                                                                                                                                                                                                                                 |
+| The Cracked Anvil           | Crammed III, Noisy II, Dark I | Your units +5, 6, 7, 8, 10 armour per modification fitted (`modification_armor`, the Bellfounders' channel, inside the 100 cap): three modifications at level 5 is +30. No morale.                                                                                                                                                                                                                             |
+| Coin-Op Row                 | Noisy III, Dark II, Crammed I | Caps only: 70, 100, 130, 160, 220 an hour. No muster speed.                                                                                                                                                                                                                                                                                                                                                    |
 
 ### The Undergrid
 
@@ -300,17 +374,17 @@ The Combine’s metering floor for the whole undercity, and the one district the
 Garrison before anybody takes it: the looters on the plots they squat. The district screen counts
 them rather than promising a sentence (maintainer, 2026-09-30).
 
-**Unified bonus, Hand on the Power Spine:** building runs 12% faster, for holding every location in the district.
+**Unified bonus, The Spine Pays for Research:** every research rung costs 20% less, a plain share after the Lab's cut, for holding every location in the district (2026-10-19; it was 12% faster building).
 
-| Location             | Ground                                | What holding it pays                                                                     |
-| -------------------- | ------------------------------------- | ---------------------------------------------------------------------------------------- |
-| Undergrid Substation | Noisy II, Toxic II, Crammed I         | Fuel by the drum, off the standby tanks nobody has come back to meter.                   |
-| Transformer Vault 9  | Dark II, Hot II, Noisy II             | Fuel by the drum, off the standby tanks nobody has come back to meter.                   |
-| The Weeping Junction | Crammed II, Dark II, Wet II           | Your people can get places without being seen getting there.                             |
-| Reagent Works        | Toxic III, Noisy II, Crammed I        | Oil, cracked on site.                                                                    |
-| The Old Customs Run  | Crammed III, Dark II, Eerie I         | Every crew you send anywhere is back sooner. There is a shorter way and you own it.      |
-| Lamplight Depot      | Dark II, Crammed II, Noisy I          | The city gets smaller. Everything you send anywhere leaves sooner and arrives faster.    |
-| The Laundry Stair    | Toxic II, Eerie II, Dark I, Crammed I | Everything needed to make something that should not exist, and the notes explaining how. |
+| Location             | Ground                                | What holding it pays                                                                                                                                                                                                                                                                                                                                                                                                            |
+| -------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Undergrid Substation | Noisy II, Toxic II, Crammed I         | The city's generator: a switch the holder throws ON or OFF (`power_switch`, `POST /city/power`, 6-hour cooldown like the lamps), taken ON. ON changes nothing. OFF makes every location in the district at least Dark I to IV by level, and Cold at the same tier on a day whose weather is Cold; at level 5 every location in the city at IV. Only while a crew holds it. No oil.                                              |
+| Frankenstein’s Lab   | Dark II, Hot II, Noisy II             | The only place that musters the Abomination (Gauntlet 15 and the Lab held, plus the legendary infamy rank at the muster). While held it has +100, 200, 300, 400, 600 damage and vitality; at level 5 it is UNDEAD (it rises at half its vitality and damage until a rise would be under 100, and one standing at the end counts as never having fallen). Was Transformer Vault 9 (`undergrid-vault9`) until 2026-10-19. No oil. |
+| Weeping Junction     | Crammed II, Dark II, Wet II           | The Ash Walkers only: holding it is part of their muster requirement, they have +25, 50, 75, 100, 150 damage and vitality while it is held, and a golden AMBUSH at level 5. No stealth.                                                                                                                                                                                                                                         |
+| Underground Camp     | Toxic III, Noisy II, Crammed I        | +30, 45, 60, 75, 105 unit slots, and +50, 60, 70, 80, 100 vitality on every unit with an UNDERGROUND advantage (the Ash Walkers). Was the Reagent Works (`undergrid-reagent`) until 2026-10-19; its tag sits above the shacks left of the gate. No oil.                                                                                                                                                                         |
+| Old Customs Run      | Crammed III, Dark II, Eerie I         | Travel inside Ashfall 10, 12, 14, 16, 20% shorter, on the Bricked Arches' per-city channel: the road legs of every mission worked in Ashfall, and the road of a unit move between the crew's places when both ends are in Ashfall. Never a battle column. No mission speed.                                                                                                                                                     |
+| Lamplight Depot      | Dark II, Crammed II, Noisy I          | Supplies 40, 60, 80, 100, 140, HQ metal 10, 15, 20, 25, 35 and planks 40, 60, 80, 100, 140 an hour. No travel speed.                                                                                                                                                                                                                                                                                                            |
+| Laundry Stair        | Toxic II, Eerie II, Dark I, Crammed I | A Signal Source (batch A12, 2026-10-23) and nothing else: opens the Cyphon, and every Source held is +50 to their cap and +5 to their evasion. It was more damage on Chemical units.                                                                                                                                                                                                                                            |
 
 ### The Annexes
 
@@ -322,17 +396,17 @@ The university the Combine moved into instead of closing. Research, optics and s
 
 Garrison before anybody takes it: Greycoats with Street Enforcers on the corners.
 
-**Unified bonus, The Faculty Answers To You:** +20% unit stealth, for holding every location in the district.
+**Unified bonus, Nobody Sees You Coming:** units with stealth above 50 in the fight are 10% stronger, +10% damage and vitality, for holding every location in the district. The stealth is the unit's as it fields it: sheet, cards and every ground bonus to stealth, before an enemy's PERCEPTION. It was +20% unit stealth.
 
-| Location               | Ground                            | What holding it pays                                                                       |
-| ---------------------- | --------------------------------- | ------------------------------------------------------------------------------------------ |
-| The Faculty Annexe     | Crammed III, Dark II, Noisy I     | Every research project finishes sooner.                                                    |
-| Annexe Uplink          | Elevated III, Windy III, Open I   | What goes over the air in this city, your spies have already read.                         |
-| The Quiet Ward         | Cold III, Eerie III, Crammed I    | Work can be done on people here that cannot be done anywhere else.                         |
-| Cold Row               | Hot III, Noisy III, Crammed I     | High-quality metal. Nothing else in the city makes it in quantity.                         |
-| The Orrery             | Dark IV, Eerie II, Crammed I      | A room built for thinking in, and an optical bench worth more than the building around it. |
-| Nine Roofs             | Crammed III, Dark II, Elevated II | You hear what the city is saying, and some of what it would rather not.                    |
-| The Unfinished Faculty | Elevated III, Open II, Windy II   | Lifting gear nothing else in the city has. Some things can only be assembled standing up.  |
+| Location           | Ground                            | What holding it pays                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ------------------ | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Faculty Annexe     | Crammed III, Dark II, Noisy I     | A blueprint page a day, of a blueprint not finished and a page not held, two at level 5, on odds rows 1, 2, 3, 4, 4 of `RARITY_ODDS_BY_LEVEL` (the Joker's luck applies); every officer +5, 6, 7, 8, 10 Encyclopedia, Communication and Medicine. No research speed.                                                                                                                                                                                                      |
+| Annexe Uplink      | Elevated III, Windy III           | Special missions and nothing else: each job dealt on the holder's Miscellaneous board has a 20% chance to be found by the Uplink, marked "Found by Annexe Uplink" on the card, paying 20, 24, 28, 32, 40% more resources and XP and sure of a blueprint page the crew does not hold (on odds row 1, row 2 at level 5; the Joker's luck applies). Rolled per crew and board, so the same card is special on every read. No spy points, and it no longer opens the Specter. |
+| Quiet Ward         | Cold III, Eerie III, Crammed I    | The Twins only: the one place that trains them (their blueprint, the Lab at 12 and the Ward held); +50, 100, 150, 200, 300 damage and vitality on them; at level 5 a golden SCARECROW (the fight's ground turns Eerie I at 10 Twins on their side, allies' counted, II at 50, III at 200, IV at 500, never lowering what is there). No unit vitality, and the Juggernauts no longer come from it.                                                                         |
+| Cold Row           | Hot III, Noisy III, Crammed I     | Scrap and HQ metal 20, 30, 40, 50, 70 an hour each.                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Orrery             | Dark IV, Eerie II, Crammed I      | Research 10, 12, 14, 16, 20% cheaper (a plain share after the Lab's cut, added to the Undergrid's 20); every officer +5, 6, 7, 8, 10 Navigation, Analysis and Cybernetics. No research clock, no spy points.                                                                                                                                                                                                                                                              |
+| Umbral Hideout     | Crammed III, Dark II, Elevated II | Ghosts only: holding it is what musters them, beside the Gauntlet at 6. Their sheet stealth is 75, and the Hideout makes it 75, 80, 85, 90, 90 with +50, 100, 150, 200, 200 damage; at level 5 they gain FOCUS. Called Nine Roofs until 2026-10-19 (`annexes-loft`); no spy points, no intimidation.                                                                                                                                                                      |
+| Unfinished Faculty | Elevated III, Open II, Windy II   | A Signal Source (batch A12, 2026-10-23) and nothing else: opens the Cyphon, and every Source held is +50 to their cap and +5 to their evasion. It was cheaper location upgrades and a sixth build slot at level 5; the build queue tops out at five again.                                                                                                                                                                                                                |
 
 ### Glasshouse Fields
 
@@ -344,18 +418,22 @@ State hydroponics on the western flank. Government ground, but the softest of it
 
 Garrison before anybody takes it: Civic Levy with a squad of Greycoats behind them.
 
-**Unified bonus, The Green Belt Is Fed:** mustering runs 15% faster, for holding every location in the district.
+**Unified bonus, The Green Belt Is Fed:** every unit costs 20% less supplies to muster, a plain share off the supplies line after its taper (`muster_supplies_cut`, `musterCost`'s `suppliesCutPercent`, quoted on the roster as charged), for holding every location in the district (Ashfall rework, batch A5, 2026-10-17; it was 15% muster speed).
 
-| Location             | Ground                              | What holding it pays                                                                                                             |
-| -------------------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| Glasshouse Intake    | Wet III, Noisy I, Crammed I         | Supplies, because clean water is most of what growing it takes.                                                                  |
-| Fieldgate Market     | Crammed II, Noisy II, Open I        | A cut of everything that changes hands.                                                                                          |
-| The Berm             | Elevated II, Open II, Windy II      | Everything you hold in this city is harder to take off you.                                                                      |
-| Hauler Yard          | Open III, Noisy I, Windy I          | Bogies, axles and drive parts by the wagonload: everything the garage has been improvising.                                      |
-| The Long Ladle       | Crammed III, Noisy I, Hot I         | Supplies off the ration line, and a crew that has eaten fights like one.                                                         |
-| Chapel of the Furrow | Eerie II, Dark II, Cold I           | Everyone on your books holds together better under things that break people, and nobody runs because the person beside them did. |
-| The Fence Camp       | Crammed II, Open I, Noisy I, Cold I | More people than any building in your district could house, and every one of them looking for a reason to be useful.             |
-| The Glasshouses      | Hot III, Wet II, Crammed I          | Supplies straight off the beds, picked before they ever see a market.                                                            |
+Every location here was reworked in batch A5 of the Ashfall rework (maintainer, 2026-10-17); every figure below is levels 1 to 5, the last step double.
+
+**The Loose End is pending a new area.** The Hauler Yard stopped opening her, and her ground clause now names no place (`UNITS_PENDING_AN_AREA`), so no crew can field her and her card reads "No place trains it yet" until the maintainer writes her area.
+
+| Location             | Ground                      | What holding it pays                                                                                                                                                                                                                                                                                        |
+| -------------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Glasshouse Intake    | Wet III, Noisy I, Crammed I | The supplies and planks shelves 10, 14, 18, 22, 30% bigger (`storage_resource`, read through `storageCapacityFor` wherever a ceiling is). No supplies an hour.                                                                                                                                              |
+| Fieldgate Market     | Crammed II, Noisy II        | 50, 70, 90, 110, 150 caps an hour, and supplies on the supply run a flat 20% cheaper at every level (`supply_discount` on `supplies`, quoted on the board as charged at the till, and held by the Broker's caps guard).                                                                                     |
+| Berm                 | Elevated II, Windy II       | A Signal Source (batch A12, 2026-10-23) and nothing else: opens the Cyphon, and every Source held is +50 to their cap and +5 to their evasion. It was the GUARD units’ vitality and range, and a GUARD pick at level 5.                                                                                     |
+| Hauler Yard          | Noisy I, Windy I            | Every officer +5, 6, 7, 8, 10 Strength, Stamina and Toughness. No vehicle or road cuts, and it no longer opens the Loose End.                                                                                                                                                                               |
+| The Long Ladle       | Crammed III, Noisy I, Hot I | Exactly the Mess Room: opens the Breakers (their clause names the Mess Room or the Long Ladle, with Gauntlet 4); your Breakers +0, 20, 40, 60, 100 damage and +0, 30, 60, 90, 150 vitality; DRUNK at level 5. Held with the Mess Room, both ladders pay and DRUNK is DRUNK II. No supplies, morale or beds. |
+| Chapel of the Furrow | Eerie II, Dark II, Cold I   | Rabble units only: +5, 6, 7, 8, 10 morale. No officer skills, no steady nerve (no ground pays that rule now; the Chaplain perk and the Veteran's rung still do).                                                                                                                                            |
+| Fence Camp           | Crammed II, Noisy I, Cold I | Unit slots only: 50, 80, 110, 140, 200. No caps.                                                                                                                                                                                                                                                            |
+| Glasshouses          | Hot III, Wet II, Crammed I  | Supplies 40, 60, 80, 100, 140 and planks 30, 45, 60, 75, 105 an hour.                                                                                                                                                                                                                                       |
 
 ### Blacksite
 
@@ -367,18 +445,20 @@ A seat of Combine power (`seatOfPower: true`), so taking it counts as replacing 
 
 Garrison before anybody takes it: Street Enforcers behind Suppressor positions.
 
-**Unified bonus, The Garrison Is Yours:** +15% unit offense, for holding every location in the district.
+**Unified bonus, Taught to Take Walls:** +5% damage on every unit in a fight at a district gate where you attack, as the principal or as an attacking ally (an ally's column carries its own crew's bonus), for holding every location in the district (batch A11, 2026-10-23). It was The Garrison Is Yours, +15% unit offense everywhere.
 
-| Location         | Ground                              | What holding it pays                                                                                                   |
-| ---------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Blacksite Armory | Crammed IV, Dark II, Cold I         | Cheaper units, and a bench that will fit anything you can find a part for.                                             |
-| Outer Berm       | Crammed III, Elevated III, Windy I  | A harder approach to everything behind it, held by people who will not leave it.                                       |
-| The Watchtower   | Elevated IV, Windy III, Open I      | Everything your spies do, they do better: everywhere in the city, not just here.                                       |
-| Robot Pit        | Noisy IV, Crammed III, Hot I        | Your people are harder to frighten, and everybody on the books can hold a line, porters included.                      |
-| Motor Pool       | Open III, Toxic II, Noisy II        | Hulls, plate and running gear, a gantry that will lift anything, and troops that come back from more than they should. |
-| The Drill Hall   | Noisy III, Crammed II, Hot II       | One more session in the day than the day has room for.                                                                 |
-| Psychic Ward     | Eerie IV, Crammed III, Toxic I      | Syringes. Handed out before a fight, they bring somebody back to strength who had no right to be.                      |
-| The Pile         | Toxic IV, Hot II, Eerie II, Foggy I | High-quality metal out of the turbine hall, and a fuelling crew who make every barrel of oil you burn go further.      |
+Every location below was reworked in batch A10 (maintainer, 2026-10-22) and does only what is written.
+
+| Location         | Ground                                       | What holding it pays                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ---------------- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Blacksite Armory | Crammed IV, Dark II, Cold I                  | Every unit of yours that deals Ballistic damage takes +10, 12, 14, 16, 20 armour. No muster or modification cuts (batch A10, 2026-10-22).                                                                                                                                                                                                                                                                                                                                                                         |
+| Outer Berm       | Crammed III, Elevated III, Windy I           | The first Ironsides muster ground (`IRONSIDES_MUSTER_GROUNDS`): holding one is required to muster Ironsides, on top of their buildings. Every muster ground pays the same (`IRONSIDES_MUSTER_GROUND`): Ironsides +75, 150, 225, 300, 450 vitality and HOLDS THE LINE, II while two Ironsides muster grounds are held (the CCS's Household Barricade granted the tag until 2026-10-23 and no longer does). No defence. Ironsides muster on eight minutes a batch base since 2026-10-23 (480 seconds; it was four). |
+| Watchtower       | Elevated IV, Windy III                       | A Signal Source (batch A12, 2026-10-23) and nothing else: opens the Cyphon, and every Source held is +50 to their cap and +5 to their evasion. It was spy points and defensive spy points.                                                                                                                                                                                                                                                                                                                        |
+| Robot Pit        | Noisy IV, Crammed III, Hot I                 | The enemy dead your Wonders of Engineering are credited with pay 20, 24, 28, 32, 40% more infamy, in declared fights and battle jobs (the Geppetto's robots count, being Wonders). It paid double for the intimidated dead before.                                                                                                                                                                                                                                                                                |
+| Motor Pool       | Toxic II, Noisy II                           | Every vehicle carries 10, 12, 14, 16, 20% more units, rounded up per machine. No unit vitality.                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Drill Hall       | Noisy III, Crammed II, Hot II                | One more training session a day at levels 1 to 4, two at level 5, and every officer +1, 2, 3, 3, 5 on every physical attribute (the Parade Ground's shape).                                                                                                                                                                                                                                                                                                                                                       |
+| Psychic Ward     | Eerie IV, Crammed III, Toxic I               | Where Hollow Men are mustered (named in their requirements, beside their structures and their blueprint), taken over whole from Arch Nineteen. Your Hollow Men: +50, 100, 150, 200 vitality and +30, 60, 90, 120 damage at levels 1 to 4; level 5 keeps level 4's and adds Terror, the one Terror every unit shares. No battle stims.                                                                                                                                                                             |
+| Pile             | Toxic IV, Hot II, Eerie II, Dark II, Foggy I | Scrap and planks 30, 45, 60, 75, 105, HQ metal 10, 15, 20, 25, 35 and oil 20, 30, 40, 50, 70 an hour. No oil efficiency.                                                                                                                                                                                                                                                                                                                                                                                          |
 
 ### CCS (Civic Command Sector)
 
@@ -392,16 +472,16 @@ Garrison before anybody takes it: Suppressors, Enforcers and Greycoats, and what
 
 **Unified bonus, The Spire Is Taken:** one level of **ANTI-COMBINE** (+10% damage and vitality against the Combine in declared battles) for holding every location in the district (maintainer, 2026-10-07: every city's last district pays this, and the levels stack to +30%). It was 20% off market prices until then.
 
-| Location                | Ground                                      | What holding it pays                                                                                               |
-| ----------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| Command Uplink          | Elevated IV, Windy III, Open II             | What goes over the air in this city, your spies have already read.                                                 |
-| Combine Armory          | Crammed IV, Dark III, Cold II               | Cheaper units, and a bench that will fit anything you can find a part for.                                         |
-| The Household Barricade | Crammed IV, Elevated III, Cold I            | A harder approach to everything behind it, held by people who will not leave it.                                   |
-| Command Broadcast       | Crammed III, Dark III, Eerie II             | Everyone on your books gets better at the half of the job that is talking to people.                               |
-| The Ascension Clinic    | Cold IV, Eerie III, Crammed II, Toxic I     | Work can be done on people here that cannot be done anywhere else.                                                 |
-| The Unfinished Wing     | Elevated IV, Windy III, Open II, Noisy I    | Lifting gear nothing else in the city has. Some things can only be assembled standing up.                          |
-| The Martyrs’ Ground     | Eerie IV, Dark II, Open II, Cold II         | Holding this ground says something the city does not forget, and what is buried here was buried with its rings on. |
-| The Chosen Chapel       | Elevated III, Eerie III, Dark II, Crammed I | Your name walks in ahead of your people, and nobody you send out is frightened of anything that lives here.        |
+| Location            | Ground                                      | What holding it pays                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Command Uplink      | Elevated IV, Windy III                      | The card your Overseer holds at the faction table pays 30, 34, 38, 42, 50% more, and the whole table is paid the lifted figure (the Ace's +10% damage at S+ is +13% at level 1, +15% at level 5). Only while you hold a seat, and only after its Onboarding; the faction window's card line says "boosted by Command Uplink". No spy points (batch A11, 2026-10-23).                                                                                                            |
+| Combine Armory      | Crammed IV, Dark III, Cold II               | Per modification fitted to a unit: +5 armour at every level and +50, 60, 70, 80, 100 vitality. No muster or modification cuts (batch A11, 2026-10-23).                                                                                                                                                                                                                                                                                                                          |
+| Household Barricade | Crammed IV, Elevated III, Cold I            | Your units fight 10, 12, 14, 16, 20% better defending at a gate, your home gate or a captured one you hold (+damage and +vitality, `gate_fight`). No defence, and no HOLDS THE LINE for the Ironsides (batch A11, 2026-10-23).                                                                                                                                                                                                                                                  |
+| Command Broadcast   | Crammed III, Dark III, Eerie II             | A Signal Source (batch A12, 2026-10-23) and nothing else: opens the Cyphon, and every Source held is +50 to their cap and +5 to their evasion. It was social attributes on every officer.                                                                                                                                                                                                                                                                                       |
+| Ascension Clinic    | Cold IV, Eerie III, Crammed II, Toxic I     | The Juggernauts only (batch A12, 2026-10-23): it musters them (their door clause names it beside the Reliquary Lab) and pays twice what the Lab's door pays at the same level: range 40 at 2, vitality 200 and Wet, Cold and Snowy as home at 3, damage 100 and TAUNT II at 4, BLOWOUT II at 5. TAUNT II counts the wall twice towards its share of the line; BLOWOUT II bursts over twice its slots. A crew holding both is paid the better of each. No vitality for everyone. |
+| Unfinished Wing     | Elevated IV, Windy III, Noisy I             | Unit slots only: 125, 175, 225, 275, 375 (batch A12, 2026-10-23). No build speed and no planks.                                                                                                                                                                                                                                                                                                                                                                                 |
+| Martyrs’ Ground     | Eerie IV, Dark II, Cold II                  | Remember the martyrs: +0.5, 0.6, 0.7, 0.8, 1 infamy for every unit slot of your own units that dies in combat, in declared fights and battle jobs, the fight's total rounded down (batch A12, 2026-10-23). No infamy percent, no caps.                                                                                                                                                                                                                                          |
+| Chosen Chapel       | Elevated III, Eerie III, Dark II, Crammed I | Caps 300, 350, 400, 450, 550 an hour and +5, 6, 7, 8, 10 morale on every unit (batch A12, 2026-10-23). No intimidation. Still a Combine chapel for the feats.                                                                                                                                                                                                                                                                                                                   |
 
 ## Residential districts
 
@@ -460,27 +540,30 @@ the best level held among them; a `place` clause names one location and cuts not
 `unit_door` bonus on the ground itself, with any other locations that do as well listed on the
 clause. The card reads "Hold X in Y, or Z in W".
 
-| Unit               | Needs one of these held                                          | Where                                        |
-| ------------------ | ---------------------------------------------------------------- | -------------------------------------------- |
-| Cyberhounds        | The Kennels, the Doghouse                                        | Bonded Row (Terminus), Steelbelt             |
-| Juggernauts        | the Reliquary Lab (a door), The Quiet Ward, the Ascension Clinic | The Cloisters (Arca), the Annexes, the Spire |
-| Hollow Men         | Arch Nineteen, by name                                           | The Viaduct, Terminus                        |
-| The Condemned      | the Watch Cell, by name (a door)                                 | Saint's Rest, Arca                           |
-| The Crimson Dancer | the Crimson Stage, by name (a door)                              | Bloodstone, Arca                             |
-| The Specter        | Annexe Uplink, Command Uplink                                    | The Annexes, the Spire                       |
-| The Abomination    | The Laundry Stair                                                | The Undergrid                                |
-| The Colossus       | The Unfinished Faculty, The Unfinished Wing                      | The Annexes, the Spire                       |
-| The Saint          | the Saint's Shrine, by name (a door)                             | Saint's Rest, Arca                           |
-| The Geppetto       | the Crate Ring, by name                                          | Bonded Row, Terminus                         |
-| Kite Crews         | the Repeater Mast, by name                                       | Telemetry Hill, Terminus                     |
-| Death Cloaks       | any of the eight tombs (`ARCA_TOMB_IDS`)                         | One in every Arca district                   |
-| The Loose End      | Hauler Yard                                                      | Glasshouse Fields                            |
-| The Cartographer   | the Old Dome, by name                                            | Telemetry Hill, Terminus                     |
-| Twins              | The Laundry Stair, and the Quiet Ward or the Ascension Clinic    | The Undergrid, plus the Annexes or the Spire |
+| Unit               | Needs one of these held                                      | Where                            |
+| ------------------ | ------------------------------------------------------------ | -------------------------------- |
+| Cyberhounds        | The Kennels, the Doghouse                                    | Bonded Row (Terminus), Steelbelt |
+| Juggernauts        | the Reliquary Lab (a door), the Ascension Clinic (doubled)   | The Cloisters (Arca), the Spire  |
+| Cyphon             | any Signal Source (2026-10-23)                               | One in every Ashfall district    |
+| Hollow Men         | the Psychic Ward, by name (2026-10-22)                       | Blacksite                        |
+| Ironsides          | an Ironsides muster ground: the Outer Berm (2026-10-22)      | Blacksite                        |
+| Condemned          | the Watch Cell, by name (a door)                             | Saint's Rest, Arca               |
+| The Crimson Dancer | the Crimson Stage, by name (a door)                          | Bloodstone, Arca                 |
+| The Specter        | nowhere yet: pending an area in the fourth city (2026-10-19) | none                             |
+| The Abomination    | Frankenstein’s Lab, by name (2026-10-19)                     | The Undergrid                    |
+| The Colossus       | the Junkyard, by name (2026-10-19)                           | Steelbelt                        |
+| The Saint          | the Saint's Shrine, by name (a door)                         | Saint's Rest, Arca               |
+| The Geppetto       | the Crate Ring, by name                                      | Bonded Row, Terminus             |
+| Kite Crews         | the Repeater Mast, by name                                   | Telemetry Hill, Terminus         |
+| Death Cloaks       | any of the eight tombs (`ARCA_TOMB_IDS`)                     | One in every Arca district       |
+| The Loose End      | nowhere yet: pending a new area (2026-10-17)                 | none                             |
+| The Cartographer   | the Old Dome, by name                                        | Telemetry Hill, Terminus         |
+| Twins              | the Quiet Ward, by name (2026-10-19)                         | The Annexes                      |
+| Ghosts             | the Umbral Hideout, by name (2026-10-19)                     | The Annexes                      |
 
 Every legendary a player can hold asks for the same things since 2026-10-09 (maintainer): the
 Gauntlet at 15, the ground in this table, and nothing else but what the ruling names on its own
-sheet. The Colossus also needs a Scrapyard at 18 (it is built there now, not at the Garage) and the
+sheet. The Colossus also needs a Scrapyard at 18 (it is built there now, not at the Garage) and its blueprint and the
 Geppetto a Lab at 15. No legendary needs a Garage, and every other structure they asked for went:
 the Specter's Lab and its Shielded Datacore, the Abomination's Lab and Infirmary, the Colossus's
 Garage and Generator, the Saint's Quarters and Infirmary, the Cartographer's Lab, the Dancer's Lab
@@ -559,7 +642,7 @@ level 1 figure again, the last level two steps (`stationCapsLadder`, one line to
 | Bond Street Halt   | Bonded Row            | 4          | 40, 60, 80, 100, 140    |
 | Viaduct Halt       | The Viaduct           | 7          | 70, 105, 140, 175, 245  |
 | Platform One       | The Last Platform     | 9          | 90, 135, 180, 225, 315  |
-| The Officers’ Halt | The Blockhouse        | 10         | 100, 150, 200, 250, 350 |
+| Officers’ Halt     | The Blockhouse        | 10         | 100, 150, 200, 250, 350 |
 
 A Station pays no beds of its own any more, past the ones every held location gives.
 
@@ -641,13 +724,13 @@ automations alike.
 
 | Location           | Ground                       | What holding it pays                                                                                         |
 | ------------------ | ---------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Coldwater Platform | Open II, Windy II            | The first stop on the line. On the line (15 to 5 minutes out by level), and 20, 30, 40, 50, 70 caps/h.       |
-| The Halt Market    | Crammed II, Noisy III        | A better number at the Broker: +10% worth back on every trade, scaling 10, 15, 20, 25, 35%. No caps/h.       |
-| The Standpipe      | Wet II, Crammed I, Noisy I   | Supplies: 35, 50, 65, 80, 110 an hour at levels 1 to 5.                                                      |
+| Coldwater Platform | Windy II                     | The first stop on the line. On the line (15 to 5 minutes out by level), and 20, 30, 40, 50, 70 caps/h.       |
+| Halt Market        | Crammed II, Noisy III        | A better number at the Broker: +10% worth back on every trade, scaling 10, 15, 20, 25, 35%. No caps/h.       |
+| Standpipe          | Wet II, Crammed I, Noisy I   | Supplies: 35, 50, 65, 80, 110 an hour at levels 1 to 5.                                                      |
 | Trackside Kitchens | Crammed II, Noisy II, Hot I  | Rabble units only: +10 vitality, rising 10, 12, 14, 16, 20. No supplies, morale or beds.                     |
-| The Fuelling Point | Open II, Toxic I, Windy I    | Oil: 25, 35, 45, 55, 75 an hour. Vehicles cost 5, 6, 7, 8, 10% less scrap, quoted and charged at the Garage. |
+| Fuelling Point     | Toxic I, Windy I             | Oil: 25, 35, 45, 55, 75 an hour. Vehicles cost 5, 6, 7, 8, 10% less scrap, quoted and charged at the Garage. |
 | Tent Row           | Crammed II, Cold II, Noisy I | Unit slots only: 50, 75, 100, 125, 175. No caps.                                                             |
-| The Distant Signal | Elevated III, Windy II       | Spy points: 40, 60, 80, 100, 140.                                                                            |
+| Distant Signal     | Elevated III, Windy II       | Spy points: 40, 60, 80, 100, 140.                                                                            |
 
 ### Ironmouth
 
@@ -668,15 +751,15 @@ everywhere). "At a gate" is a fight at the crew's own gate or at a captured gate
 the units are the gate's garrison; a fight over a plot pays nothing extra. Folded in `withGate`
 (`battle/resolve.ts`) beside the gate's own defence.
 
-| Location               | Ground                          | What holding it pays                                                                                                                                                                                                                                                                                           |
-| ---------------------- | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Ironmouth Halt         | Open II, Foggy I, Noisy I       | The last stop before the tunnel. On the line (15 to 5 minutes out by level), and 20 caps/h rising to 70.                                                                                                                                                                                                       |
-| The Ventilation Shafts | Crammed II, Dark II, Wet I      | Flat stealth on every unit you field: +5, 6, 7, 8, 10. Counts in a fight, against a spy and against a ring.                                                                                                                                                                                                    |
-| The Bricked Arches     | Crammed II, Dark II, Eerie I    | -10% mission travel time in this city, rising 10, 12, 14, 16, 20%: the road legs of Terminus jobs only, not the time on site.                                                                                                                                                                                  |
-| Shaft Nine             | Toxic II, Noisy II, Crammed I   | Oil: 30, 40, 50, 60, 80 an hour. The Generator's burn costs 10, 12, 14, 16, 20% less oil, quoted and charged.                                                                                                                                                                                                  |
-| The Spoil Heap         | Noisy II, Elevated I, Crammed I | Player XP for every press that builds at the Scrapyard (a structure card, a unit card or a trap): 200, 360, 520, 680, 1000. No scrap or planks.                                                                                                                                                                |
-| The Tunnel Chapel      | Eerie II, Dark I, Cold I        | Every officer gets Craft, Resolve and Navigation: +5, 6, 7, 8, 10 each. No mental group lift and no steady nerve; the Chapel of the Furrow and the Veteran's research rung Standing Orders Under Fire still pay that rule.                                                                                     |
-| Lampman’s Row          | Crammed II, Dark II             | The lamps, a switch the holder throws. Lit: Dark and Foggy fall a tier per level on every location in the district (gone at nothing). Out: they rise as far, arriving at that tier where absent, up to IV. At level 5 it reaches every location in Terminus, four tiers. Taken lit; six hours between changes. |
+| Location           | Ground                          | What holding it pays                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ------------------ | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ironmouth Halt     | Foggy I, Noisy I                | The last stop before the tunnel. On the line (15 to 5 minutes out by level), and 20 caps/h rising to 70.                                                                                                                                                                                                                                                                                                                                                                |
+| Ventilation Shafts | Crammed II, Dark II, Wet I      | Flat stealth on every unit you field: +5, 6, 7, 8, 10. Counts in a fight, against a spy and against a ring.                                                                                                                                                                                                                                                                                                                                                             |
+| Bricked Arches     | Crammed II, Dark II, Eerie I    | -10% mission travel time in this city, rising 10, 12, 14, 16, 20%: the road legs of Terminus jobs only, not the time on site.                                                                                                                                                                                                                                                                                                                                           |
+| Shaft Nine         | Toxic II, Noisy II, Crammed I   | Oil: 30, 40, 50, 60, 80 an hour. The Generator's burn costs 10, 12, 14, 16, 20% less oil, quoted and charged.                                                                                                                                                                                                                                                                                                                                                           |
+| Spoil Heap         | Noisy II, Elevated I, Crammed I | Player XP for every press that builds at the Scrapyard (a structure card, a unit card or a trap): 200, 360, 520, 680, 1000. No scrap or planks.                                                                                                                                                                                                                                                                                                                         |
+| Tunnel Chapel      | Eerie II, Dark I, Cold I        | Every officer gets Craft, Resolve and Navigation: +5, 6, 7, 8, 10 each. No mental group lift and no steady nerve; the Chapel of the Furrow and the Veteran's research rung Standing Orders Under Fire still pay that rule.                                                                                                                                                                                                                                              |
+| Lampman’s Row      | Crammed II, Dark II             | The lamps, a switch the holder throws. Lit: Dark and Foggy fall a tier per level on every location in the district (gone at nothing). Out: every location there is at least Dark and Foggy at that tier, and a label already heavier keeps its tier (2026-10-19: every source that adds a label never lowers one; until then the lamps out raised it by the level). At level 5 it reaches every location in Terminus, four tiers. Taken lit; six hours between changes. |
 
 ### The Marshalling Yards
 
@@ -704,15 +787,15 @@ at level 5, so they show on the unit cards while the ground is held. Since 2026-
 is one rule with two halves: intimidation is half as effective against the unit, and while anybody
 without the rule is still fighting on its side, enemy units with range below 50 cannot target it.
 
-| Location           | Ground                         | What holding it pays                                                                                                                                                                                                                                                                                            |
-| ------------------ | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The Hump           | Open III, Noisy I, Windy I     | Every machine seats 10, 12, 14, 16, 20% more unit slots, each rounded up. Nothing else: it no longer opens the Rail Yard's units.                                                                                                                                                                               |
-| Platform Four      | Open II, Windy II, Noisy I     | Four boards and a lamp. On the line (15 to 5 minutes out by level), and 30 caps/h to 105.                                                                                                                                                                                                                       |
-| The Coaling Stage  | Open II, Toxic II, Foggy I     | Every machine 5, 6, 7, 8, 10% faster, so every column a machine carries moves faster; and oil, 40, 60, 80, 100, 140 an hour.                                                                                                                                                                                    |
-| The Wagon Breakers | Noisy III, Crammed II          | Components each morning, of a rarity the level fixes: 1 basic, 1 intricate, 2 intricate, 2 advanced, 3 advanced. No scrap or planks.                                                                                                                                                                            |
-| Box Nine           | Elevated III, Windy II, Open I | Opens Snipers to the crew. Your Snipers: +0, 2, 4, 6, 10 range and +0, 20, 40, 60, 100 damage by level (range 90 to 100), and SAFE DISTANCE at level 5: intimidation is half as effective against them, and nothing with range below 50 can target them while anybody else on their side fights. No spy points. |
-| The Mess Room      | Crammed III, Noisy II, Dark I  | Opens Breakers to the crew. Your Breakers: +0, 20, 40, 60, 100 damage and +0, 30, 60, 90, 150 vitality by level, and DRUNK at level 5: they go for the Rabble first and hit it 10% harder. No morale. It no longer opens the units a tavern opens.                                                              |
-| The Running Sheds  | Hot II, Noisy II, Foggy I      | Every Heavy-tier unit you field: +5, 6, 7, 8, 10 armour. Nothing else.                                                                                                                                                                                                                                          |
+| Location       | Ground                        | What holding it pays                                                                                                                                                                                                                                                                                            |
+| -------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Hump           | Noisy I, Windy I              | Every machine seats 10, 12, 14, 16, 20% more unit slots, each rounded up. Nothing else: it no longer opens the Rail Yard's units.                                                                                                                                                                               |
+| Platform Four  | Windy II, Noisy I             | Four boards and a lamp. On the line (15 to 5 minutes out by level), and 30 caps/h to 105.                                                                                                                                                                                                                       |
+| Coaling Stage  | Toxic II, Foggy I             | Every machine 5, 6, 7, 8, 10% faster, so every column a machine carries moves faster; and oil, 40, 60, 80, 100, 140 an hour.                                                                                                                                                                                    |
+| Wagon Breakers | Noisy III, Crammed II         | Components each morning, of a rarity the level fixes: 1 basic, 1 intricate, 2 intricate, 2 advanced, 3 advanced. No scrap or planks.                                                                                                                                                                            |
+| Box Nine       | Elevated III, Windy II        | Opens Snipers to the crew. Your Snipers: +0, 2, 4, 6, 10 range and +0, 20, 40, 60, 100 damage by level (range 90 to 100), and SAFE DISTANCE at level 5: intimidation is half as effective against them, and nothing with range below 50 can target them while anybody else on their side fights. No spy points. |
+| Mess Room      | Crammed III, Noisy II, Dark I | Opens Breakers to the crew. Your Breakers: +0, 20, 40, 60, 100 damage and +0, 30, 60, 90, 150 vitality by level, and DRUNK at level 5: they go for the Rabble first and hit it 10% harder. No morale. It no longer opens the units a tavern opens.                                                              |
+| Running Sheds  | Hot II, Noisy II, Foggy I     | Every Heavy-tier unit you field: +5, 6, 7, 8, 10 armour. Nothing else.                                                                                                                                                                                                                                          |
 
 ### Bonded Row
 
@@ -735,16 +818,16 @@ are Wonders of Engineering, so it reaches them too.
 Its gate has a sign on the painting since 2026-10-13 (maintainer), on the red warehouse wall above
 the train; Bond Street Halt's sign moved to the brick building at the top middle of the painting.
 
-| Location                | Ground                         | What holding it pays                                                                                                                                                                                                                                                                                                             |
-| ----------------------- | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Bond Street Halt        | Open II, Noisy II, Windy I     | The goods platform. On the line (15 to 5 minutes out by level), and 40 caps/h to 140.                                                                                                                                                                                                                                            |
-| The Long Bond           | Crammed II, Noisy III          | Resources bought on the supply run cost 10, 12, 14, 16, 20% less, quoted and charged. Nothing else.                                                                                                                                                                                                                              |
-| The Seized Goods Office | Crammed III, Dark II           | Blueprint pages each morning, never one you hold: 1, 1, 2, 2, 3 a day, with better odds of a rare page at levels 2 and 4. Nothing else.                                                                                                                                                                                          |
-| The Rendering Shed      | Eerie II, Toxic II, Crammed I  | What you lose in a fight comes back as caps instead of coming back as nothing.                                                                                                                                                                                                                                                   |
-| The Crated Yard         | Open II, Elevated II, Windy II | Planks 30, 55, 80, 105, 155 and supplies 20, 35, 50, 65, 95 an hour. Nothing else: no build clock, and it no longer opens the Colossus.                                                                                                                                                                                          |
-| The Kennels             | Noisy III, Crammed I, Dark I   | Opens Cyberhounds to the crew. Your Cyberhounds: +5, 10, 15, 20, 30 armour and +30, 60, 90, 120, 180 vitality and damage, and GOOD BOY at level 5: each lifts the morale of your Rabble by +10, as many as fit in its own unit slots. No intimidation.                                                                           |
-| The Cold Store          | Cold II, Crammed II, Toxic I   | For every one of your Stitchers in a fight, every other unit on your side gets +1, 2, 3, 4, 5 vitality by level (not doubled at the top): three Stitchers at level 2 are +6 on everybody else. At level 5 your Stitchers have SAFE DISTANCE. No battle stims.                                                                    |
-| The Crate Ring          | Crammed III, Noisy III         | Opens The Geppetto to the crew (named in his requirements), and its level is his robots' (AD HOC ARMY): level 1 the base robot, +100 vitality and +20 damage a level to level 4, and at level 5 two robots a round (AD HOC ARMY II). Nothing else: no infamy for the intimidated, and it no longer opens what a Fight Pit opens. |
+| Location            | Ground                        | What holding it pays                                                                                                                                                                                                                                                                                                             |
+| ------------------- | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Bond Street Halt    | Noisy II, Windy I             | The goods platform. On the line (15 to 5 minutes out by level), and 40 caps/h to 140.                                                                                                                                                                                                                                            |
+| Long Bond           | Crammed II, Noisy III         | Resources bought on the supply run cost 10, 12, 14, 16, 20% less, quoted and charged. Nothing else.                                                                                                                                                                                                                              |
+| Seized Goods Office | Crammed III, Dark II          | Blueprint pages each morning, never one you hold: 1, 1, 2, 2, 3 a day, with better odds of a rare page at levels 2 and 4. Nothing else.                                                                                                                                                                                          |
+| Rendering Shed      | Eerie II, Toxic II, Crammed I | What you lose in a fight comes back as caps instead of coming back as nothing.                                                                                                                                                                                                                                                   |
+| Crated Yard         | Elevated II, Windy II         | Planks 30, 55, 80, 105, 155 and supplies 20, 35, 50, 65, 95 an hour. Nothing else: no build clock, and it no longer opens the Colossus.                                                                                                                                                                                          |
+| Kennels             | Noisy III, Crammed I, Dark I  | Opens Cyberhounds to the crew. Your Cyberhounds: +5, 10, 15, 20, 30 armour and +30, 60, 90, 120, 180 vitality and damage, and GOOD BOY at level 5: each lifts the morale of your Rabble by +10, as many as fit in its own unit slots. No intimidation. The Steelbelt's Doghouse is the same; with both, GOOD BOY II.             |
+| Cold Store          | Cold II, Crammed II, Toxic I  | For every one of your Stitchers in a fight, every other unit on your side gets +1, 2, 3, 4, 5 vitality by level (not doubled at the top): three Stitchers at level 2 are +6 on everybody else. At level 5 your Stitchers have SAFE DISTANCE. No battle stims.                                                                    |
+| Crate Ring          | Crammed III, Noisy III        | Opens The Geppetto to the crew (named in his requirements), and its level is his robots' (AD HOC ARMY): level 1 the base robot, +100 vitality and +20 damage a level to level 4, and at level 5 two robots a round (AD HOC ARMY II). Nothing else: no infamy for the intimidated, and it no longer opens what a Fight Pit opens. |
 
 ### Telemetry Hill
 
@@ -764,24 +847,23 @@ costs 10% less, for holding every location in the district, and nothing else (ma
 2026-10-09). It was +18% unit stealth, under "The Hill Listens For You".
 
 Every location on the Hill was reworked on 2026-10-09 (maintainer), and each does only what is
-written below. The Uplink Farm does not open the Specter, who comes off another city's uplink. The Cartographer is trained under the Old Dome
+written below. The Uplink Farm does not open the Specter, who has no ground anywhere since 2026-10-19. The Cartographer is trained under the Old Dome
 alone: Gauntlet 15 and the Dome, her rail yard and uplink gone, speed 70 (from 88), and SHORTCUT on
 her sheet: any journey she is part of, a move, a column to a fight or a party on a job, rail
 included, takes half its final time. Somebody’s Transmitter is Hilltop Lodge now, id
 `telemetry-hill-lodge` (it was `telemetry-hill-pirate`; a save holding the old id drops it, as
-pre-launch renames do). ROOFTOP became a unit rule that day: they cannot be ambushed, and have
-double evasion against units with range below 30. The Snipers keep it on their sheet; the Kite Crews
-have it only from the Repeater Mast at level 5.
+pre-launch renames do). ROOFTOP became a unit rule that day; it left the game on 2026-10-19, off
+the Snipers' sheet and off the Repeater Mast's level 5.
 
-| Location                  | Ground                                  | What holding it pays                                                                                                                                                                                                                                                                           |
-| ------------------------- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The Uplink Farm           | Elevated III, Windy III, Cold I         | +5 Signals, Cryptography, Cybernetics and Navigation on every officer, rising 5, 6, 7, 8, 10 by level. No spy points.                                                                                                                                                                          |
-| The Repeater Mast         | Elevated III, Foggy II, Windy II        | Needed to muster Kite Crews, beside their structures. Your Kite Crews: +30, 60, 90, 120, 180 damage and vitality by level, and ROOFTOP at level 5. The highest place in the city, perfect for paragliding.                                                                                     |
-| The Quiet Room            | Crammed II, Dark II, Eerie II           | Drills take 2.5, 5, 7.5, 10% less time at levels 1 to 4; level 5 keeps 10% and adds one training session a day. Nothing else.                                                                                                                                                                  |
-| Hilltop Lodge             | Crammed II, Elevated II, Cold I, Dark I | +80, 110, 140, 170, 230 unit slots by level. No spy points, no intimidation.                                                                                                                                                                                                                   |
-| The Old Dome              | Dark IV, Eerie II, Crammed I            | Where the Cartographer is trained (named in her requirements). Your Cartographer: +5, 10, 15, 20, 30 speed and +100, 200, 300, 400, 600 vitality by level, and PERCEPTION at level 5: while she is alive in a battle, every enemy unit's stealth is halved (at the ambush and on the way out). |
-| The Ground Array          | Noisy III, Toxic II, Open I             | +10, 12, 14, 16, 20% damage for your units that deal Energy damage. Nothing else.                                                                                                                                                                                                              |
-| The Technicians’ Bunkroom | Crammed III, Cold II, Noisy II          | Each finished drill has a 10, 20, 30, 40, 50% chance by level of one point more in the attribute it trained, rolled once per session; at level 5 also one training session a day more. The drill's receipt says when it paid.                                                                  |
+| Location              | Ground                                  | What holding it pays                                                                                                                                                                                                                                                                           |
+| --------------------- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Uplink Farm           | Elevated III, Windy III, Cold I         | +5 Signals, Cryptography, Cybernetics and Navigation on every officer, rising 5, 6, 7, 8, 10 by level. No spy points.                                                                                                                                                                          |
+| Repeater Mast         | Elevated III, Foggy II, Windy II        | Needed to muster Kite Crews, beside their structures. Your Kite Crews: +30, 60, 90, 120, 180 damage and vitality by level. The highest place in the city, perfect for paragliding.                                                                                                             |
+| Quiet Room            | Crammed II, Dark II, Eerie II           | Drills take 2.5, 5, 7.5, 10% less time at levels 1 to 4; level 5 keeps 10% and adds one training session a day. Nothing else.                                                                                                                                                                  |
+| Hilltop Lodge         | Crammed II, Elevated II, Cold I, Dark I | +80, 110, 140, 170, 230 unit slots by level. No spy points, no intimidation.                                                                                                                                                                                                                   |
+| Old Dome              | Dark IV, Eerie II, Crammed I            | Where the Cartographer is trained (named in her requirements). Your Cartographer: +5, 10, 15, 20, 30 speed and +100, 200, 300, 400, 600 vitality by level, and PERCEPTION at level 5: while she is alive in a battle, every enemy unit's stealth is halved (at the ambush and on the way out). |
+| Ground Array          | Noisy III, Toxic II                     | +10, 12, 14, 16, 20% damage for your units that deal Energy damage. Nothing else.                                                                                                                                                                                                              |
+| Technicians’ Bunkroom | Crammed III, Cold II, Noisy II          | Each finished drill has a 10, 20, 30, 40, 50% chance by level of one point more in the attribute it trained, rolled once per session; at level 5 also one training session a day more. The drill's receipt says when it paid.                                                                  |
 
 ### The Viaduct
 
@@ -804,19 +886,19 @@ below the train where the Parapet's stood; the Parapet's moved onto the wall ove
 Every location but the Halt was reworked on 2026-10-13 and each does only what is written below.
 The Undercroft is Refugee's Camp now, id `viaduct-camp` (it was `viaduct-undercroft`; a save
 holding the old id drops it, as pre-launch renames do), its sign moved onto the second arch right
-of the Parapet's. Neither Arch Nineteen nor the Camp is on the Twins' lists, so Twins need
+of the Parapet's. Neither the Workshop nor the Camp is on the Twins' lists, so Twins need
 another city's lair and clinic.
 
-| Location           | Ground                                    | What holding it pays                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| ------------------ | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Viaduct Halt       | Elevated III, Windy III, Open I           | The halt on the gorge side. On the line (15 to 5 minutes out by level), and 70 caps/h to 245.                                                                                                                                                                                                                                                                                                                                                                                       |
-| The Arch Battery   | Crammed III, Elevated II, Windy I         | Units with TAUNT get +10, 12, 14, 16, 20% vitality by level. Nothing else: no defence, and it no longer gives the Ironsides Holds the Line.                                                                                                                                                                                                                                                                                                                                         |
-| The Parapet        | Elevated IV, Open II, Windy II            | Units with range above 50 deal +10, 12, 14, 16, 20% damage by level. No defence.                                                                                                                                                                                                                                                                                                                                                                                                    |
-| The Gantry Walk    | Elevated II, Crammed II, Dark II, Noisy I | Every mission in Terminus runs 10, 12, 14, 16, 20% faster by level, the whole clock (the misc board counts when home is in Terminus). No road cut.                                                                                                                                                                                                                                                                                                                                  |
-| Arch Nineteen      | Crammed II, Toxic II, Dark II, Eerie II   | Where Hollow Men are mustered (named in their requirements, beside their structures and their blueprint). Your Hollow Men: +50, 100, 150, 200 vitality and +30, 60, 90, 120 damage at levels 1 to 4; level 5 keeps level 4's and adds Terror in gold, stronger than anybody else's (40% at a wavering target where it is 35, 16% at a shaken one where it is 14). Hollow Men hold the line on their sheet and carry no Terror of their own. No research, no damage for anyone else. |
-| The Pier Works     | Hot III, Noisy III, Crammed I             | Scrap 30, 50, 70, 90, 130 and HQ metal 15, 25, 35, 45, 65 an hour. Nothing else.                                                                                                                                                                                                                                                                                                                                                                                                    |
-| The Sappers’ Store | Crammed III, Dark II, Toxic I             | Each of your units gets +1, 1.8, 2.6, 3.4, 5% vitality by level for every modification fitted to it. No discounts.                                                                                                                                                                                                                                                                                                                                                                  |
-| Refugee's Camp     | Crammed III, Cold III, Eerie I            | +70, 95, 120, 145, 195 unit slots by level. Nothing else.                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Location         | Ground                                    | What holding it pays                                                                                                                                                                                                     |
+| ---------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Viaduct Halt     | Elevated III, Windy III                   | The halt on the gorge side. On the line (15 to 5 minutes out by level), and 70 caps/h to 245.                                                                                                                            |
+| Arch Battery     | Crammed III, Elevated II, Windy I         | Units with TAUNT get +10, 12, 14, 16, 20% vitality by level. Nothing else: no defence, and it no longer gives the Ironsides Holds the Line.                                                                              |
+| Parapet          | Elevated IV, Windy II                     | Units with range above 50 deal +10, 12, 14, 16, 20% damage by level. No defence.                                                                                                                                         |
+| Gantry Walk      | Elevated II, Crammed II, Dark II, Noisy I | Every mission in Terminus runs 10, 12, 14, 16, 20% faster by level, the whole clock (the misc board counts when home is in Terminus). No road cut.                                                                       |
+| Viaduct Workshop | Crammed II, Toxic II, Dark II, Eerie II   | Every officer +5, 6, 7, 8, 10 Craft, Salvage, Cybernetics and Improvisation. Arch Nineteen until 2026-10-22 (`viaduct-archnineteen`, now `viaduct-workshop`); the Hollow Men went whole to the Blacksite's Psychic Ward. |
+| Pier Works       | Hot III, Noisy III, Crammed I             | Scrap 30, 50, 70, 90, 130 and HQ metal 15, 25, 35, 45, 65 an hour. Nothing else.                                                                                                                                         |
+| Sappers’ Store   | Crammed III, Dark II, Toxic I             | Each of your units gets +1, 1.8, 2.6, 3.4, 5% vitality by level for every modification fitted to it. No discounts.                                                                                                       |
+| Refugee's Camp   | Crammed III, Cold III, Eerie I            | +70, 95, 120, 145, 195 unit slots by level. Nothing else.                                                                                                                                                                |
 
 ### The Last Platform
 
@@ -840,19 +922,19 @@ missions alike, for holding every location in the district, and nothing else (ma
 Every location but Platform One was reworked on 2026-10-13 and 2026-10-14 (maintainer), and each
 does only what is written below. The Cold Sidings seat nothing on a machine, and since 2026-10-15
 nothing anywhere does: the ride waiver (`any_ride`) left the game with all four of its sources,
-and the Colossus never rides, on any road or rail. The Breaker's Yard and the Motor Pool keep their
-+10% vitality and nothing else; Load Plans pays machines 10% faster and Crane Hand 10% more seats.
+and the Colossus never rides, on any road or rail. The Motor Pool keeps its +10% vitality and
+nothing else (the Breaker's Yard, now the Junkyard, was reworked after); Load Plans pays machines 10% faster and Crane Hand 10% more seats.
 
-| Location                   | Ground                                  | What holding it pays                                                                                                                                                                                                              |
-| -------------------------- | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Platform One               | Open III, Windy III, Cold II            | The end of the line. On the line (15 to 5 minutes out by level), and 90 caps/h to 315.                                                                                                                                            |
-| The Customs Hall           | Crammed III, Noisy III, Eerie II        | Planks 40, 60, 80, 100, 140; scrap 20, 30, 40, 50, 70; supplies 20, 30, 40, 50, 70; HQ metal 10, 15, 20, 25, 35 an hour. No price cut, no caps.                                                                                   |
-| The Holding Pens           | Crammed III, Cold II, Eerie II          | Your units deal +10, 12, 14, 16, 20% damage to Rabble-tier units. No defence, no Holds the Line.                                                                                                                                  |
-| The Transit Clinic         | Toxic III, Crammed II, Eerie II         | Whenever one of your units dies in a fight, your most hurt living unit (the one body, in any stack still fighting, with the most vitality missing) is healed by 10, 12, 14, 16, 20% of the dead one's vitality, never past full.  |
-| The Platform Armoury       | Crammed III, Dark III, Cold I           | Your legendary units get +25, 30, 35, 40, 50 armour.                                                                                                                                                                              |
-| The Stationmaster’s Office | Open II, Elevated II, Windy II, Cold II | +5 Organization, Analysis, Logic, Diplomacy and Authority on every officer, rising 5, 6, 7, 8, 10 by level.                                                                                                                       |
-| The Cold Sidings           | Open III, Eerie III, Toxic II, Cold I   | For each of your units that dies in a fight, +5, 9, 13, 17, 25 scrap and +1, 1.8, 2.6, 3.4, 5 HQ metal (totals rounded down), credited after the fight through the stores and named in the report. No vitality, no seats for all. |
-| The Iron Footbridge        | Crammed III, Dark III, Elevated II      | Every mission, in every city, runs 15, 17, 19, 21, 25% faster by level, on the whole clock. Nothing else.                                                                                                                         |
+| Location               | Ground                             | What holding it pays                                                                                                                                                                                                              |
+| ---------------------- | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Platform One           | Windy III, Cold II                 | The end of the line. On the line (15 to 5 minutes out by level), and 90 caps/h to 315.                                                                                                                                            |
+| Customs Hall           | Crammed III, Noisy III, Eerie II   | Planks 40, 60, 80, 100, 140; scrap 20, 30, 40, 50, 70; supplies 20, 30, 40, 50, 70; HQ metal 10, 15, 20, 25, 35 an hour. No price cut, no caps.                                                                                   |
+| Holding Pens           | Crammed III, Cold II, Eerie II     | Your units deal +10, 12, 14, 16, 20% damage to Rabble-tier units. No defence, no Holds the Line.                                                                                                                                  |
+| Transit Clinic         | Toxic III, Crammed II, Eerie II    | Whenever one of your units dies in a fight, your most hurt living unit (the one body, in any stack still fighting, with the most vitality missing) is healed by 10, 12, 14, 16, 20% of the dead one's vitality, never past full.  |
+| Platform Armoury       | Crammed III, Dark III, Cold I      | Your legendary units get +25, 30, 35, 40, 50 armour.                                                                                                                                                                              |
+| Stationmaster’s Office | Elevated II, Windy II, Cold II     | +5 Organization, Analysis, Logic, Diplomacy and Authority on every officer, rising 5, 6, 7, 8, 10 by level.                                                                                                                       |
+| Cold Sidings           | Eerie III, Toxic II, Cold I        | For each of your units that dies in a fight, +5, 9, 13, 17, 25 scrap and +1, 1.8, 2.6, 3.4, 5 HQ metal (totals rounded down), credited after the fight through the stores and named in the report. No vitality, no seats for all. |
+| Iron Footbridge        | Crammed III, Dark III, Elevated II | Every mission, in every city, runs 15, 17, 19, 21, 25% faster by level, on the whole clock. Nothing else.                                                                                                                         |
 
 ### The Blockhouse
 
@@ -882,16 +964,16 @@ one, a level of ANTI-COMBINE; on 2026-10-14 Arca's three top Combine districts (
 Cloisters, the Printworks) had their location figures lifted to sit beside the Blockhouse's, the
 Last Platform's and the Viaduct's, each noted in its row.
 
-| Location            | Ground                                     | What holding it pays                                                                                                                                                                                                                                                                                |
-| ------------------- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The Officers’ Halt  | Open III, Windy III, Cold II, Noisy I      | The private platform the Combine's own trains use. On the line (15 to 5 minutes out by level), and 100 caps/h to 350.                                                                                                                                                                               |
-| The Panel           | Crammed III, Dark III, Eerie III           | +5 Engineering, Signals, Cybernetics and Chemistry on every officer, rising 5, 6, 7, 8, 10 by level; and blueprint pages each morning, never one you hold, the Seized Goods Office's way: 1, 1, 1, 2, 2 a day at the odds rows 1, 2, 3, 3, 5 (`RARITY_ODDS_BY_LEVEL`).                              |
-| The Frontier Chapel | Elevated II, Crammed II, Eerie III, Dark I | Your units are immune to Eerie ground in a fight, and +5, 6, 7, 8, 10 morale on all your units. Still counts for the chapel feats.                                                                                                                                                                  |
-| The Interlocking    | Noisy IV, Toxic III, Open II               | +50, 55, 60, 65, 75 defensive spy points and 50, 60, 70, 80, 100 oil an hour. Nothing else.                                                                                                                                                                                                         |
-| The Records Office  | Crammed III, Dark III, Cold II             | Every location upgrade costs 15, 17, 19, 21, 25% less, quoted and charged (after the Engineer's cut). Captured gates are priced on their own and are not cut. Nothing else.                                                                                                                         |
-| The Parade Ground   | Open III, Hot III, Noisy III               | +1, 1, 1, 1, 2 training sessions a day and +1, 2, 3, 3, 5 on every Physical attribute of every officer.                                                                                                                                                                                             |
-| The Reactor Shed    | Toxic IV, Dark III, Eerie III, Crammed I   | The holder names one unit type it can field to carry RADIOACTIVE (whenever one of them dies, it deals its vitality as damage to the stack that hit it hardest, a fifth a round over the next 5 rounds); the choice is locked for 12 hours once made. The same at every level for now. Nothing else. |
-| The Tower Box       | Elevated IV, Windy III, Cold III           | Your units with range 50 or more deal +20, 24, 28, 32, 40% damage (it stacks with the Parapet's, which is range over 50). No spy points.                                                                                                                                                            |
+| Location        | Ground                                     | What holding it pays                                                                                                                                                                                                                                                                                |
+| --------------- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Officers’ Halt  | Windy III, Cold II, Noisy I                | The private platform the Combine's own trains use. On the line (15 to 5 minutes out by level), and 100 caps/h to 350.                                                                                                                                                                               |
+| Panel           | Crammed III, Dark III, Eerie III           | +5 Engineering, Signals, Cybernetics and Chemistry on every officer, rising 5, 6, 7, 8, 10 by level; and blueprint pages each morning, never one you hold, the Seized Goods Office's way: 1, 1, 1, 2, 2 a day at the odds rows 1, 2, 3, 3, 5 (`RARITY_ODDS_BY_LEVEL`).                              |
+| Frontier Chapel | Elevated II, Crammed II, Eerie III, Dark I | Your units are immune to Eerie ground in a fight, and +5, 6, 7, 8, 10 morale on all your units. Still counts for the chapel feats.                                                                                                                                                                  |
+| Interlocking    | Noisy IV, Toxic III                        | +50, 55, 60, 65, 75 defensive spy points and 50, 60, 70, 80, 100 oil an hour. Nothing else.                                                                                                                                                                                                         |
+| Records Office  | Crammed III, Dark III, Cold II             | Every location upgrade costs 15, 17, 19, 21, 25% less, quoted and charged (after the Engineer's cut). Captured gates are priced on their own and are not cut. Nothing else.                                                                                                                         |
+| Parade Ground   | Hot III, Noisy III                         | +1, 1, 1, 1, 2 training sessions a day and +1, 2, 3, 3, 5 on every Physical attribute of every officer.                                                                                                                                                                                             |
+| Reactor Shed    | Toxic IV, Dark III, Eerie III, Crammed I   | The holder names one unit type it can field to carry RADIOACTIVE (whenever one of them dies, it deals its vitality as damage to the stack that hit it hardest, a fifth a round over the next 5 rounds); the choice is locked for 12 hours once made. The same at every level for now. Nothing else. |
+| Tower Box       | Elevated IV, Windy III, Cold III           | Your units with range 50 or more deal +20, 24, 28, 32, 40% damage (it stacks with the Parapet's, which is range over 50). No spy points.                                                                                                                                                            |
 
 ## Residential districts
 
@@ -934,8 +1016,8 @@ A unit's requirement names the locations that satisfy it (`units/catalog.ts`), s
 of them on its map locks its residents out of the units behind it until they take ground abroad.
 Seven Terminus locations do only what the maintainer wrote (2026-10-09 and 2026-10-13) and are on
 no unit's list: the Hump, the Mess Room (beyond the Breakers, by name), the Crated Yard, the Crate
-Ring (beyond the Geppetto, by name), the Uplink Farm, Arch Nineteen (beyond the Hollow Men, by name)
-and Refugee's Camp. Until 2026-10-14 this was a list of exceptions to their location types
+Ring (beyond the Geppetto, by name), the Uplink Farm, the Viaduct Workshop and Refugee's Camp. The
+Hollow Men left Terminus for the Blacksite's Psychic Ward on 2026-10-22. Until 2026-10-14 this was a list of exceptions to their location types
 (`KIND_GATES_DROPPED`); with the types gone, the unit lists simply leave them out.
 
 | Unit             | Where it is in Terminus                                    |
@@ -946,11 +1028,12 @@ and Refugee's Camp. Until 2026-10-14 this was a list of exceptions to their loca
 | Kite Crews       | the Repeater Mast, Telemetry Hill, by name                 |
 | The Cartographer | the Old Dome, Telemetry Hill, by name                      |
 | The Geppetto     | the Crate Ring, Bonded Row, by name                        |
-| Hollow Men       | Arch Nineteen, the Viaduct, by name                        |
 
-The Specter, the Abomination, the Colossus, the Loose End, the Juggernauts and the Twins are on
-no Terminus ground: their lists name Ashfall's uplinks, lair, scaffolds, Hauler Yard and clinics
-(and the Reliquary Lab in Arca for the Juggernauts).
+The Abomination, the Colossus, the Juggernauts and the Twins are on no Terminus ground: their
+lists name Frankenstein's Lab, the Junkyard, the Quiet Ward and the Ascension Clinic (and the
+Reliquary Lab in Arca for the Juggernauts). The Loose End and the Specter are on no ground at all:
+the Specter lost both uplinks on 2026-10-19 and the fourth city must give it an area (a TODO sits
+on its requirement in `units/catalog.ts`).
 
 ## What this needs in code
 
@@ -1039,6 +1122,9 @@ instead: white stone and crimson banners, bells that are transmitters, a camera 
 more dead than living. Every district, location and unified bonus was chosen by the maintainer,
 card by card, on 2026-10-06 and 2026-10-07, and opened (`open: true`) on 2026-10-07 when its
 painting (`plate-city-arca`, 3780x1800) and the three Combine leaders' portraits landed.
+Candlemarket and Gravefields got their own paintings on 2026-10-19 (`plate-district-candlemarket`,
+`plate-district-gravefields`, both 3780x1800), with a gate sign and a sign per location in
+`features/city/marks.ts`; the other six Arca districts still open on the card list.
 
 ## The ladder
 
@@ -1073,7 +1159,13 @@ The city's one trait, as the railway is Terminus's. Every contested district her
   everywhere its people stand and on the muster bench; the roster's Max knows the ceiling and the
   route refuses past it (`at_the_cap`).
 
-A Mausoleum also houses six, because people live in the tombs.
+**A Mausoleum is never worked up** (maintainer, 2026-10-23). It carries no upgrade price and no
+upgrade notes, the sheet shows no level and no Upgrade control, and `isFixedGround` holds the atlas
+to that at load, exactly as it does for Ashfall's Signal Sources. What a tomb is worth is _how many_
+you hold, so a ladder on one would have been a second axis nobody asked for, and the obvious play
+would have been to work up the first tomb rather than go and take the second. Its old six beds went
+with its levels: a tomb now houses what any held block houses, ten a point of its district's
+difficulty.
 
 ## What a plot here pays
 
@@ -1095,8 +1187,10 @@ ground, and goes on the Cyberhounds too: a quarter more damage and a quarter mor
 fight on the defending side. **ANTI-COMBINE** is what every city's last district pays its holder:
 +10% damage and vitality against the Combine in declared battles, three levels stacking to +30%; a
 battle job on the board is not a declared battle and pays none of it (maintainer, 2026-10-11). The
-**Fight Pit** pays
-double infamy for every enemy unit that was intimidated before it died, and nothing else now.
+**Fight Pit** (the Blacksite's Robot Pit) paid
+double infamy for every enemy unit that was intimidated before it died until 2026-10-22, when it
+went to paying more on what the crew's Wonders of Engineering kill; nothing pays on the
+intimidated dead now.
 
 ## Candlemarket
 
@@ -1108,15 +1202,15 @@ three of seven plots open and no gate.
 
 **Unified bonus, Every Candle Lit:** +15% mission caps.
 
-| Location            | Ground                         | What holding it pays                                                              |
-| ------------------- | ------------------------------ | --------------------------------------------------------------------------------- |
-| The Wax Stalls      | Crammed II, Noisy III          | 40 caps an hour (a Market elsewhere pays 30).                                     |
-| Pilgrim Hostels     | Crammed II, Cold I, Noisy I    | 50 unit slots, and no caps: beds and nothing else.                                |
-| The Chandlery       | Toxic II, Hot I, Crammed I     | 20 oil an hour (14 elsewhere).                                                    |
-| Martyr's Plinth     | Open III, Elevated I           | +10 morale, on rabble only, rising 10, 12, 14, 16, 20 by level.                   |
-| The Night Watch     | Elevated III, Windy I          | +35 spy points, everywhere, rising 35, 50, 65, 80, 110 by level.                  |
-| Bulb-String Loft    | Crammed II, Dark I, Elevated I | +5 Communication and +5 Signals on every officer, rising 5, 6, 7, 8, 10 by level. |
-| The Chandlers' Tomb | Eerie II, Cold I, Crammed I    | The Death Cloaks, and six beds.                                                   |
+| Location         | Ground                              | What holding it pays                                                              |
+| ---------------- | ----------------------------------- | --------------------------------------------------------------------------------- |
+| Wax Stalls       | Crammed II, Noisy III               | 40 caps an hour (a Market elsewhere pays 30).                                     |
+| Pilgrim Hostels  | Crammed II, Cold I, Noisy I         | 50 unit slots, and no caps: beds and nothing else.                                |
+| Chandlery        | Toxic II, Hot I, Crammed I          | 20 oil an hour (14 elsewhere).                                                    |
+| Martyr's Plinth  | Elevated I                          | +10 morale, on rabble only, rising 10, 12, 14, 16, 20 by level.                   |
+| Night Watch      | Elevated III, Windy I               | +35 spy points, everywhere, rising 35, 50, 65, 80, 110 by level.                  |
+| Bulb-String Loft | Crammed II, Dark I, Elevated I      | +5 Communication and +5 Signals on every officer, rising 5, 6, 7, 8, 10 by level. |
+| Chandlers' Tomb  | Eerie II, Dark I, Cold I, Crammed I | The Death Cloaks. Never worked up.                                                |
 
 ## Gravefields
 
@@ -1131,12 +1225,12 @@ taken from inside.
 
 | Location           | Ground                               | What holding it pays                                                                 |
 | ------------------ | ------------------------------------ | ------------------------------------------------------------------------------------ |
-| The Bone Market    | Eerie II, Noisy I, Dark I, Crammed I | 12% of fight losses back as caps (tapers). Moved here from the Steelbelt.            |
+| Bone Market        | Eerie II, Noisy I, Dark I, Crammed I | 12% of fight losses back as caps (tapers). Moved here from the Steelbelt.            |
 | Mourners' Row      | Crammed II, Dark I, Eerie I          | 2 HQ metal an hour: the dead's valuables end up here. No bigger truck.               |
-| The Wake House     | Crammed II, Noisy III                | +5 Empathy and +5 Resolve on every officer, rising 5, 6, 7, 8, 10 by level.          |
-| The Mausoleums     | Eerie II, Dark I, Cold I, Crammed I  | The Death Cloaks, and six beds.                                                      |
+| Wake House         | Crammed II, Noisy III                | +5 Empathy and +5 Resolve on every officer, rising 5, 6, 7, 8, 10 by level.          |
+| Mausoleums         | Eerie II, Dark I, Cold I, Crammed I  | The Death Cloaks. Never worked up.                                                   |
 | Stonecutters' Shed | Noisy III, Crammed I                 | Scrap and planks, steadily.                                                          |
-| The Cemetery       | Eerie II, Open I, Foggy I, Cold I    | +5% infamy from fights (declared battles and mission battle jobs), and nothing else. |
+| Cemetery           | Eerie II, Foggy I, Cold I            | +5% infamy from fights (declared battles and mission battle jobs), and nothing else. |
 
 ## Bellfounders
 
@@ -1148,15 +1242,15 @@ hangs. The furnaces pour plate now, and the quarter rings whether anybody wants 
 **Unified bonus, Cast in Bell Metal:** every modification a unit wears is also +3 armour, stacking,
 inside the 100 cap.
 
-| Location            | Ground                             | What holding it pays                                                                                                                                                     |
-| ------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| The Clapper Works   | Noisy III, Crammed II              | Scrap and planks, as a Scrap Press pays.                                                                                                                                 |
-| The Casting Pit     | Hot III, Noisy II, Crammed I       | +3 armour on every Heavy-tier unit, rising 3, 4, 5, 6, 8 by level. No HQ metal.                                                                                          |
-| The Tolling Tower   | Elevated III, Windy II, Noisy I    | A switch (12-hour cooldown): on, every location in Bellfounders is Noisy I, for everybody who fights there, and your own units ignore Noisy everywhere. No intimidation. |
-| The Apprentice Rows | Crammed III, Noisy I, Cold I       | 50 unit slots, no caps.                                                                                                                                                  |
-| The Straw Sack      | Crammed II, Hot II, Noisy I        | +5 loot slots on every carrier, rising 5, 6, 7, 8, 10 by level.                                                                                                          |
-| The Hammer Yard     | Noisy III, Open I, Hot I           | +10 damage on every blunt-damage unit, rising 10, 15, 20, 25, 35 by level. Not a Construction Site: it does not muster the Colossus and pays no build speed or planks.   |
-| The Founders' Tomb  | Eerie II, Dark I, Hot I, Crammed I | The Death Cloaks, and six beds.                                                                                                                                          |
+| Location        | Ground                             | What holding it pays                                                                                                                                                     |
+| --------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Clapper Works   | Noisy III, Crammed II              | Scrap and planks, as a Scrap Press pays.                                                                                                                                 |
+| Casting Pit     | Hot III, Noisy II, Crammed I       | +3 armour on every Heavy-tier unit, rising 3, 4, 5, 6, 8 by level. No HQ metal.                                                                                          |
+| Tolling Tower   | Elevated III, Windy II, Noisy I    | A switch (12-hour cooldown): on, every location in Bellfounders is Noisy I, for everybody who fights there, and your own units ignore Noisy everywhere. No intimidation. |
+| Apprentice Rows | Crammed III, Noisy I, Cold I       | 50 unit slots, no caps.                                                                                                                                                  |
+| Straw Sack      | Crammed II, Hot II, Noisy I        | +5 loot slots on every carrier, rising 5, 6, 7, 8, 10 by level.                                                                                                          |
+| Hammer Yard     | Noisy III, Hot I                   | +10 damage on every blunt-damage unit, rising 10, 15, 20, 25, 35 by level. Not a Construction Site: it does not muster the Colossus and pays no build speed or planks.   |
+| Founders' Tomb  | Eerie II, Dark I, Hot I, Crammed I | The Death Cloaks. Never worked up.                                                                                                                                       |
 
 ## The Printworks
 
@@ -1175,15 +1269,15 @@ weakest legendary in the game: ten of her beat a force of 20 Razors on open grou
 Syndic beat 40. Her power is **Propaganda**: no location in the Printworks can be spied while she
 is alive. Take the press hall and she is gone for good.
 
-| Location                 | Ground                                 | What holding it pays                                                                                                                                                                                                                                                                               |
-| ------------------------ | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The Great Press          | Noisy IV, Crammed II, Hot I            | Scrap and planks, as a Scrap Press pays.                                                                                                                                                                                                                                                           |
-| The Boiler House         | Hot III, Noisy II, Foggy II            | 20 oil an hour.                                                                                                                                                                                                                                                                                    |
-| The Scriptorium          | Crammed III, Dark II, Cold I           | A blueprint page a day, of a blueprint you have not finished, at odds by level (basic/intricate/advanced/masterpiece 70/25/5/0 at level 1 to 30/35/25/10 at level 5), and +7 Encyclopedia and +7 Logistics on every officer, rising 7, 8, 9, 10, 12 (from 5 to 10, 2026-10-14). No research speed. |
-| The Pamphlet Wall        | Elevated III, Windy II, Open II        | One pin a level: a pinned unit type fights you at -5% damage and -5% vitality, whoever fields it. Pins are set all at once and locked until the wall is next worked up; at level 5 with every pin set, one pin can be changed for 5,000 caps on a 12-hour cooldown. No intimidation.               |
-| The Typesetters' Canteen | Crammed III, Noisy III, Hot I          | 14 supplies an hour, and 35, 50, 65, 80, 110 unit slots by level (from 15 to 90, 2026-10-14). No morale.                                                                                                                                                                                           |
-| The Distribution Tunnels | Dark IV, Crammed III, Eerie I          | Missions on this district's board take 10, 15, 20, 25, 35% less time by level (written 11, 18, 25, 35, 86 as points into the mission clock's curve, which bends past 25).                                                                                                                          |
-| The Printers' Vault      | Eerie III, Dark II, Crammed I, Noisy I | The Death Cloaks, and six beds.                                                                                                                                                                                                                                                                    |
+| Location             | Ground                                 | What holding it pays                                                                                                                                                                                                                                                                               |
+| -------------------- | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Great Press          | Noisy IV, Crammed II, Hot I            | Scrap and planks, as a Scrap Press pays.                                                                                                                                                                                                                                                           |
+| Boiler House         | Hot III, Noisy II, Foggy II            | 20 oil an hour.                                                                                                                                                                                                                                                                                    |
+| Scriptorium          | Crammed III, Dark II, Cold I           | A blueprint page a day, of a blueprint you have not finished, at odds by level (basic/intricate/advanced/masterpiece 70/25/5/0 at level 1 to 30/35/25/10 at level 5), and +7 Encyclopedia and +7 Logistics on every officer, rising 7, 8, 9, 10, 12 (from 5 to 10, 2026-10-14). No research speed. |
+| Pamphlet Wall        | Elevated III, Windy II                 | One pin a level: a pinned unit type fights you at -5% damage and -5% vitality, whoever fields it. Pins are set all at once and locked until the wall is next worked up; at level 5 with every pin set, one pin can be changed for 5,000 caps on a 12-hour cooldown. No intimidation.               |
+| Typesetters' Canteen | Crammed III, Noisy III, Hot I          | 14 supplies an hour, and 35, 50, 65, 80, 110 unit slots by level (from 15 to 90, 2026-10-14). No morale.                                                                                                                                                                                           |
+| Distribution Tunnels | Dark IV, Crammed III, Eerie I          | Missions on this district's board take 10, 15, 20, 25, 35% less time by level (written 11, 18, 25, 35, 86 as points into the mission clock's curve, which bends past 25).                                                                                                                          |
+| Printers' Vault      | Eerie III, Dark II, Crammed I, Noisy I | The Death Cloaks. Never worked up.                                                                                                                                                                                                                                                                 |
 
 ## Saint's Rest
 
@@ -1196,16 +1290,16 @@ quiet.
 **Unified bonus, The Saint Walks With You:** units fighting in a force with the Saint get +2%
 damage and vitality while he is alive.
 
-| Location                | Ground                                | What holding it pays                                                                                                                                                                                                                                                                                                                              |
-| ----------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The Sisters' Dispensary | Toxic III, Crammed II, Dark II        | Each day, a chance of one battle stim (an Adrenaline Syringes crate in the stash): 30% at level 1, 44, 58, 72, 100%. No standing stims.                                                                                                                                                                                                           |
-| The Infirmary Cloister  | Crammed III, Toxic II, Noisy I        | +2 medic points a level (2, 4, 6, 8, 12) into the recovery curve, so 12 points is about a tenth of the dead back. No unit vitality.                                                                                                                                                                                                               |
-| The Saint's Shrine      | Elevated III, Eerie II, Open I        | The Saint's one door. He costs 6,000 caps, 1,500 supplies and 600 HQ metal and takes 50 unit slots. Level 2: Holds the Line. Level 3: +10 evasion, speed and stealth. Level 4: INSPIRATION, every ally beside him ignores the ground that is bad for it. Level 5: +1 damage and vitality per unit slot beside him, to +1,000. His Dug In is gone. |
-| The Watch Cell          | Elevated IV, Windy II, Cold II        | The Condemned's door (moved off the Fight Pit): +30 damage and vitality for every level above the first and +60 for the last (+30, +60, +90, +150), and at level 5 LAST CHANCE, one strike more as they die, one time in five. No spy points.                                                                                                     |
-| The Exercise Yard       | Open III, Noisy II, Cold I            | -5% training time a level, 5, 10, 15, 20, 30, and at level 5 one more training session a day.                                                                                                                                                                                                                                                     |
-| The Wellhouse           | Wet III, Dark II, Cold II             | 26 supplies an hour.                                                                                                                                                                                                                                                                                                                              |
-| The Saint's Inn         | Crammed IV, Noisy III                 | +20 unit slots a level, 20, 40, 60, 80, 120, and the same again while the whole hill is held. No morale; it musters nobody.                                                                                                                                                                                                                       |
-| The Pilgrims' Tomb      | Eerie III, Dark II, Cold I, Crammed I | The Death Cloaks, and six beds.                                                                                                                                                                                                                                                                                                                   |
+| Location            | Ground                                | What holding it pays                                                                                                                                                                                                                                                                                                                              |
+| ------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sisters' Dispensary | Toxic III, Crammed II, Dark II        | Each day, a chance of one battle stim (an Adrenaline Syringes crate in the stash): 30% at level 1, 44, 58, 72, 100%. No standing stims.                                                                                                                                                                                                           |
+| Infirmary Cloister  | Crammed III, Toxic II, Noisy I        | +2 medic points a level (2, 4, 6, 8, 12) into the recovery curve, so 12 points is about a tenth of the dead back. No unit vitality.                                                                                                                                                                                                               |
+| Saint's Shrine      | Elevated III, Eerie II                | The Saint's one door. He costs 6,000 caps, 1,500 supplies and 600 HQ metal and takes 50 unit slots. Level 2: Holds the Line. Level 3: +10 evasion, speed and stealth. Level 4: INSPIRATION, every ally beside him ignores the ground that is bad for it. Level 5: +1 damage and vitality per unit slot beside him, to +1,000. His Dug In is gone. |
+| Watch Cell          | Elevated IV, Windy II, Cold II        | Condemned's door (moved off the Fight Pit): +30 damage and vitality for every level above the first and +60 for the last (+30, +60, +90, +150), and at level 5 LAST CHANCE, one strike more as they die, one time in five. No spy points.                                                                                                         |
+| Exercise Yard       | Noisy II, Cold I                      | -5% training time a level, 5, 10, 15, 20, 30, and at level 5 one more training session a day.                                                                                                                                                                                                                                                     |
+| Wellhouse           | Wet III, Dark II, Cold II             | 26 supplies an hour.                                                                                                                                                                                                                                                                                                                              |
+| The Saint's Inn     | Crammed IV, Noisy III                 | +20 unit slots a level, 20, 40, 60, 80, 120, and the same again while the whole hill is held. No morale; it musters nobody.                                                                                                                                                                                                                       |
+| Pilgrims' Tomb      | Eerie III, Dark II, Cold I, Crammed I | The Death Cloaks. Never worked up.                                                                                                                                                                                                                                                                                                                |
 
 ## Bloodstone
 
@@ -1220,15 +1314,15 @@ bill.
 **Unified bonus, Her Blades Lead:** units fighting alongside the Crimson Dancer get +5 penetration
 while she is alive.
 
-| Location             | Ground                        | What holding it pays                                                                                                                                                                                                                                                                                             |
-| -------------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The Bounty Wall      | Crammed III, Noisy II         | Each battle job dealt on this district's board is golden with a chance of 20% at level 1, 36, 52, 68, 100%: a gold outline on the card, and +10% pay rising 18, 26, 34 to +50%.                                                                                                                                  |
-| The Red Lantern      | Crammed III, Noisy II, Dark I | 60 caps an hour. No morale.                                                                                                                                                                                                                                                                                      |
-| The Hiring Hall      | Crammed II, Noisy II, Cold I  | Rabble muster 4% cheaper a level, 4, 8, 12, 16, 24. No beds, no caps.                                                                                                                                                                                                                                            |
-| The Crimson Stage    | Dark III, Noisy II, Crammed I | The Crimson Dancer's door (moved off the Fight Pit). Level 2: +100 damage and vitality. Level 3: SPECTACLE, her kills pay double infamy. Level 4: Crammed and Wet no longer weaken her, and +100 evasion. Level 5: PAPERCUT, every attack strips 5 armour from every enemy unit for the rest of the fight, to 0. |
-| The Chop Shop        | Open II, Toxic II, Noisy I    | One random component a day at levels 1 to 3, two from level 4, at rarities rising with level (the Scriptorium's table). No vitality, no seats for all.                                                                                                                                                           |
-| The Trophy Hall      | Eerie II, Dark II, Crammed I  | A list of every unit in the game, ticked as each is killed while the hall is held (reset when it is lost and retaken). Each ticked type pays 10 HQ metal and 100 of every other resource a day, times 1, 1.5, 2, 2.5, 3.5 by level.                                                                              |
-| The Sellswords' Tomb | Eerie III, Dark II, Cold I    | The Death Cloaks, and six beds.                                                                                                                                                                                                                                                                                  |
+| Location         | Ground                        | What holding it pays                                                                                                                                                                                                                                                                                                                                                                                             |
+| ---------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Bounty Wall      | Crammed III, Noisy II         | Each battle job dealt on this district's board is golden with a chance of 20% at level 1, 36, 52, 68, 100%: a gold outline on the card, and +10% pay rising 18, 26, 34 to +50%.                                                                                                                                                                                                                                  |
+| The Red Lantern  | Crammed III, Noisy II, Dark I | 60 caps an hour. No morale.                                                                                                                                                                                                                                                                                                                                                                                      |
+| Hiring Hall      | Crammed II, Noisy II, Cold I  | Rabble muster 4% cheaper a level, 4, 8, 12, 16, 24. No beds, no caps.                                                                                                                                                                                                                                                                                                                                            |
+| Crimson Stage    | Dark III, Noisy II, Crammed I | The Crimson Dancer's door (moved off the Fight Pit). Level 2: +100 damage and vitality. Level 3: SPECTACLE, her kills pay double infamy. Level 4: Crammed and Wet no longer weaken her, and +100 evasion. Level 5: PAPERCUT, every attack strips 5 armour from every enemy unit for the rest of the fight, to 0.                                                                                                 |
+| Chop Shop        | Toxic II, Noisy I             | One random component a day at levels 1 to 3, two from level 4, at rarities rising with level (the Scriptorium's table). No vitality, no seats for all.                                                                                                                                                                                                                                                           |
+| Trophy Hall      | Eerie II, Dark II, Crammed I  | A list of every unit in the game, ticked as each is killed while the hall is held (reset when it is lost and retaken). Each ticked type pays 10 HQ metal and 100 of every other resource a day, times 1, 1.5, 2, 2.5, 3.5 by level. Each ticked type also pays 250, 500, 750, 1000, 1500 player XP a day by level (2026-10-19). The Courtroom in Chrome Row is the same hall and pays its own, off its own wall. |
+| Sellswords' Tomb | Eerie III, Dark II, Cold I    | The Death Cloaks. Never worked up.                                                                                                                                                                                                                                                                                                                                                                               |
 
 ## The Cloisters
 
@@ -1246,15 +1340,15 @@ and level with Ashfall's Executioner on the strength ladder (ten of either beat 
 ground). His power is **Blood Baptism**: every location in the Cloisters is Eerie while he keeps
 the rituals, and every Combine unit fighting there has +10 intimidation.
 
-| Location               | Ground                                   | What holding it pays                                                                                                                                                                                                                                                                                                                                                                                                             |
-| ---------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The Reliquary Lab      | Cold III, Eerie II, Crammed II, Toxic I  | A Juggernauts door (a gene clinic does as well; holding both stacks the clinic's vitality on top). They take 10 unit slots and lost Last Stand. Level 2: +20 range. Level 3: +100 vitality, and Wet, Cold and Snowy are home ground. Level 4: +50 damage and they taunt. Level 5: BLOWOUT, a dying Juggernaut deals its damage to enemy units covering up to its own unit slots, smallest units first, only units fully covered. |
-| The Chapter of Silence | Eerie IV, Dark II, Cold II               | +50, 55, 60, 65, 75 defensive spy points (from 20 to 70, 2026-10-14). No officer lift, no steady nerve. The crew's own offensive and defensive totals are printed on the Master of Whispers' seat, the Spy Reports tab and the district reports.                                                                                                                                                                                 |
-| The Novitiate          | Cold III, Crammed III, Noisy II          | +3 to every physical attribute of every officer, rising 3, 4, 5, 6, 8 by level. No sessions.                                                                                                                                                                                                                                                                                                                                     |
-| The Cold Vault         | Toxic IV, Dark II, Cold II, Crammed I    | Every other source of oil and HQ metal pays +5% more, rising 5, 7, 9, 11, 15 by level (from 2 to 7, 2026-10-14). No HQ metal of its own.                                                                                                                                                                                                                                                                                         |
-| The Choir Loft         | Dark III, Eerie III, Noisy I, Elevated I | +2% mission XP, rising 2, 3, 4, 5, 7 by level. No research speed, no spy points.                                                                                                                                                                                                                                                                                                                                                 |
-| The Cloister Wall      | Elevated IV, Windy III, Cold I           | Every unit with GUARD gets +10, 13, 15, 18, 24 range and +20, 24, 28, 32, 40 armour by level (armour from 10 to 24, 2026-10-14). No defence percent.                                                                                                                                                                                                                                                                             |
-| The Sisters' Crypt     | Eerie III, Dark III, Crammed II          | The Death Cloaks, and six beds.                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Location           | Ground                                   | What holding it pays                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ------------------ | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Reliquary Lab      | Cold III, Eerie II, Crammed II, Toxic I  | A Juggernauts door (a gene clinic does as well; holding both stacks the clinic's vitality on top). They take 10 unit slots and lost Last Stand. Level 2: +20 range. Level 3: +100 vitality, and Wet, Cold and Snowy are home ground. Level 4: +50 damage and they taunt. Level 5: BLOWOUT, a dying Juggernaut deals its damage to enemy units covering up to its own unit slots, smallest units first, only units fully covered. |
+| Chapter of Silence | Eerie IV, Dark II, Cold II               | +50, 55, 60, 65, 75 defensive spy points (from 20 to 70, 2026-10-14). No officer lift, no steady nerve. The crew's own offensive and defensive totals are printed on the Master of Whispers' seat, the Spy Reports tab and the district reports.                                                                                                                                                                                 |
+| Novitiate          | Cold III, Crammed III, Noisy II          | +3 to every physical attribute of every officer, rising 3, 4, 5, 6, 8 by level. No sessions.                                                                                                                                                                                                                                                                                                                                     |
+| Cold Vault         | Toxic IV, Dark II, Cold II, Crammed I    | Every other source of oil and HQ metal pays +5% more, rising 5, 7, 9, 11, 15 by level (from 2 to 7, 2026-10-14). No HQ metal of its own.                                                                                                                                                                                                                                                                                         |
+| Choir Loft         | Dark III, Eerie III, Noisy I, Elevated I | +2% mission XP, rising 2, 3, 4, 5, 7 by level. No research speed, no spy points.                                                                                                                                                                                                                                                                                                                                                 |
+| Cloister Wall      | Elevated IV, Windy III, Cold I           | Every unit with GUARD gets +10, 13, 15, 18, 24 range and +20, 24, 28, 32, 40 armour by level (armour from 10 to 24, 2026-10-14). No defence percent.                                                                                                                                                                                                                                                                             |
+| Sisters' Crypt     | Eerie III, Dark III, Crammed II          | The Death Cloaks. Never worked up.                                                                                                                                                                                                                                                                                                                                                                                               |
 
 ## The Nave
 
@@ -1273,15 +1367,15 @@ ground). Forty years a monk before the Combine made him its voice, and he still 
 morning. His power is **Martial Arts Instructor**: every Combine unit in the Nave fights with +15
 evasion, 5% more damage and 5 more resistance to blunt.
 
-| Location              | Ground                                   | What holding it pays                                                                                                                                                        |
-| --------------------- | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The Choir             | Noisy IV, Dark III, Crammed II, Eerie I  | +7 Composure, Improvisation and Empathy on every officer, rising 7, 8, 9, 10, 12 by level (from 5 to 10, 2026-10-14). No morale.                                            |
-| The Rose Window       | Eerie III, Elevated III, Cold II, Open I | Units you send into a faction mate's fight get +10% damage and vitality, rising 10, 12, 14, 16, 20 by level (from 2 to 12, 2026-10-14).                                     |
-| The Undercroft Stores | Dark IV, Cold III, Crammed II, Wet I     | +10% storage of HQ metal, planks, oil, scrap and supplies, rising 10, 13, 15, 18, 24 by level. Not caps.                                                                    |
-| The Collection Plate  | Crammed IV, Noisy IV                     | Every passively producing structure in your district makes +10% more per modification fitted on it, rising to +24% per modification by level (10, 13, 15, 18, 24). No caps. |
-| The Court of Arms     | Crammed III, Dark III, Cold II, Noisy I  | Unit modifications 10% cheaper in resources, rising 10, 14, 18, 22, 30 by level. No muster cut.                                                                             |
-| The Cathedral Close   | Crammed IV, Noisy III, Cold II           | 50 unit slots and 6 caps an hour, as a Fence Camp pays.                                                                                                                     |
-| The Bishops' Crypt    | Eerie IV, Dark II, Cold II, Crammed II   | The Death Cloaks, and six beds.                                                                                                                                             |
+| Location          | Ground                                  | What holding it pays                                                                                                                                                        |
+| ----------------- | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Choir             | Noisy IV, Dark III, Crammed II, Eerie I | +7 Composure, Improvisation and Empathy on every officer, rising 7, 8, 9, 10, 12 by level (from 5 to 10, 2026-10-14). No morale.                                            |
+| Rose Window       | Eerie III, Elevated III, Cold II        | Units you send into a faction mate's fight get +10% damage and vitality, rising 10, 12, 14, 16, 20 by level (from 2 to 12, 2026-10-14).                                     |
+| Undercroft Stores | Dark IV, Cold III, Crammed II, Wet I    | +10% storage of HQ metal, planks, oil, scrap and supplies, rising 10, 13, 15, 18, 24 by level. Not caps.                                                                    |
+| Collection Plate  | Crammed IV, Noisy IV                    | Every passively producing structure in your district makes +10% more per modification fitted on it, rising to +24% per modification by level (10, 13, 15, 18, 24). No caps. |
+| Court of Arms     | Crammed III, Dark III, Cold II, Noisy I | Unit modifications 10% cheaper in resources, rising 10, 14, 18, 22, 30 by level. No muster cut.                                                                             |
+| Cathedral Close   | Crammed IV, Noisy III, Cold II          | 50 unit slots and 6 caps an hour, as a Fence Camp pays.                                                                                                                     |
+| Bishops' Crypt    | Eerie IV, Dark II, Cold II, Crammed II  | The Death Cloaks. Never worked up.                                                                                                                                          |
 
 ## The map
 

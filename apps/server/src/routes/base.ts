@@ -40,7 +40,7 @@ import {
   type BuildCancelRefusal,
   type BuildRefusal,
 } from '../district/build.js';
-import { buildBoostOilFor, buyBuildBoost } from '../district/boost.js';
+import { buildBoostOilFor, buildBoostPercentFor, buyBuildBoost } from '../district/boost.js';
 import { clearSlot } from '../district/modifications.js';
 import { settleBase } from '../district/settle.js';
 import { storeCeilingsOf } from '../district/stores.js';
@@ -184,6 +184,7 @@ export function registerBaseRoutes(app: FastifyInstance): void {
           result.reason,
           buildBoostOilFor(app.repos, settled.base, now),
           storeCeilingsOf(app.repos, settled.base, now),
+          buildBoostPercentFor(app.repos, settled.base, now),
         ),
       );
     }
@@ -289,6 +290,8 @@ function boostMessage(
   /** What the burn costs this crew, with the ground's cut off it (`buildBoostOilFor`). */
   oil: number,
   ceilings: StoreCeilings,
+  /** What the burn takes off for this crew (`buildBoostPercentFor`): 25, or 30. */
+  percent: number = BUILD_BOOST_PERCENT,
 ): string {
   const over = overTheStores({ oil }, ceilings);
   switch (reason) {
@@ -299,7 +302,7 @@ function boostMessage(
     case 'cannot_afford':
       return over
         ? `The burn costs ${oil} oil. ${overTheStoresText(over)}`
-        : `${BUILD_BOOST_HOURS} hours at ${BUILD_BOOST_PERCENT}% off costs ${oil} oil, and you are short`;
+        : `${BUILD_BOOST_HOURS} hours at ${percent}% off costs ${oil} oil, and you are short`;
   }
 }
 

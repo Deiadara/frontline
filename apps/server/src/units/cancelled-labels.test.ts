@@ -74,13 +74,13 @@ describe('what cancels a ground label, on the card', () => {
     const tower = 'bellfounders-tollingtower';
     expect(cancelled(await roster({ [tower]: 1 }), 'ghosts', 'noisy')).toBeNull();
     expect(cancelled(await roster({ [tower]: 1 }, [tower]), 'ghosts', 'noisy')).toBe(
-      'The Tolling Tower, while the bells ring',
+      'Tolling Tower, while the bells ring',
     );
   });
 
   it('names the held place that makes the crew immune', async () => {
     expect(cancelled(await roster({ 'blockhouse-chapel': 1 }), 'stitchers', 'eerie')).toBe(
-      'The Frontier Chapel',
+      'Frontier Chapel',
     );
   });
 
@@ -89,9 +89,10 @@ describe('what cancels a ground label, on the card', () => {
       cancelled(await roster({ 'bloodstone-stage': 3 }), 'the_crimson_dancer', 'crammed'),
     ).toBeNull();
     const at4 = await roster({ 'bloodstone-stage': 4 });
-    expect(cancelled(at4, 'the_crimson_dancer', 'crammed')).toBe('The Crimson Stage at level 4');
-    expect(cancelled(at4, 'the_crimson_dancer', 'wet')).toBe('The Crimson Stage at level 4');
-    // Her good ground is not a weakness, so nothing cancels it.
-    expect(cancelled(at4, 'the_crimson_dancer', 'open')).toBeNull();
+    expect(cancelled(at4, 'the_crimson_dancer', 'crammed')).toBe('Crimson Stage at level 4');
+    expect(cancelled(at4, 'the_crimson_dancer', 'wet')).toBe('Crimson Stage at level 4');
+    // A label she has no opinion about has no row to cancel at all. It was her OPEN advantage
+    // until 2026-10-23, when the label left the game and took her one good ground with it.
+    expect(cancelled(at4, 'the_crimson_dancer', 'eerie')).toBeUndefined();
   });
 });

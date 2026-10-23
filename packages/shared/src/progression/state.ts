@@ -74,6 +74,11 @@ export const PLAYER_XP_AWARDS = {
    * figure here is the Heap's level 1 pay; the award passes the held level's own (`scrapyardXp`).
    */
   scrapyardBuild: 200,
+  /**
+   * A trophy hall's day (the Trophy Hall or the Courtroom, maintainer 2026-10-18). The figure is a
+   * hall's level 1 pay for one unit type; the grant passes the wall's own (`trophyXpFor`).
+   */
+  trophyHall: 250,
 } as const;
 
 export type PlayerXpSource = keyof typeof PLAYER_XP_AWARDS;

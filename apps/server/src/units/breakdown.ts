@@ -267,7 +267,7 @@ function crewAndGroundLines(
       lines.push({
         source: spec.name,
         note: 'Your table',
-        percent: cardValue(held.card, held.mark),
+        percent: cardValue(held.card, held.mark, held.boost?.percent ?? 0),
       });
     }
   }

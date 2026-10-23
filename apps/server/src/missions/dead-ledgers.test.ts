@@ -3,12 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { fightMissionBattle, missionInfamySurcharge } from './battle.js';
 
 /**
- * Arca's two ledgers of the enemy's dead reach a battle job (maintainer, 2026-10-06: "all
- * units that were intimidated").
+ * The two ledgers of the enemy's dead reach a battle job (maintainer, 2026-10-06).
  *
- * The declared-fight settle paid the Fight Pit's surcharge on the enemy's intimidated dead and
- * SPECTACLE's on the Dancer's kills, and a battle job, which is a fight on the same engine, paid
- * neither. The first block pins that the job files the two ledgers at all; the second, what the
+ * The declared-fight settle paid SPECTACLE's surcharge on the Dancer's kills and the Pit's on its
+ * own ledger (the intimidated until batch A10, the Wonders' kills since), and a battle job, which
+ * is a fight on the same engine, paid neither. The first block pins that the job files the two ledgers at all; the second, what the
  * surcharge is worth at the job's half rate. What the settle does with them is
  * `dead-ledgers-settle.test.ts`, which holds the fight still.
  */
@@ -18,35 +17,36 @@ const SEEDS = Array.from({ length: 30 }, (_, index) => index + 1);
 
 describe('the ledgers a battle job files', () => {
   /*
-   * Twenty Juggernauts against an F-, the middle of the band: swept over thirty seeds, ten,
-   * twenty and thirty of them file intimidated dead on every seed at F- and twenty and thirty do
-   * at E; ten at E file none, and from D up only thirty do. Forty Razors are the control, a force
-   * with nothing to intimidate anybody with.
+   * The Robot Pit's ledger (batch A10, 2026-10-22): the enemy dead the crew's Wonders of
+   * Engineering are credited with, by their share of the damage that landed. Road Reavers, the
+   * one Wonder a Garage turns out, beside Razors; forty Razors alone are the control.
    */
-  it('files the enemy dead that fell too intimidated to fire, inside the kills', () => {
+  it('files the enemy dead the Wonders are credited with, inside the kills', () => {
+    let filed = 0;
     for (const seed of SEEDS) {
       const fought = fightMissionBattle({
         seed,
         jobName: 'The pit',
-        force: { juggernauts: 20 },
+        force: { road_reavers: 6, razors: 20 },
         vehicles: {},
-        grade: 'F-',
+        grade: 'E',
         territory: noCrewEffects(),
       });
-      expect(n(fought.intimidatedKills), `seed ${seed}`).toBeGreaterThan(0);
-      for (const [unitId, count] of Object.entries(fought.intimidatedKills)) {
+      if (n(fought.wonderKills) > 0) filed += 1;
+      for (const [unitId, count] of Object.entries(fought.wonderKills)) {
         expect(count, `${unitId} on seed ${seed}`).toBeLessThanOrEqual(fought.killed[unitId] ?? 0);
       }
-      const calm = fightMissionBattle({
+      const plain = fightMissionBattle({
         seed,
         jobName: 'The pit',
         force: { razors: 40 },
         vehicles: {},
-        grade: 'F-',
+        grade: 'E',
         territory: noCrewEffects(),
       });
-      expect(calm.intimidatedKills, `seed ${seed}`).toEqual({});
+      expect(plain.wonderKills, `seed ${seed}`).toEqual({});
     }
+    expect(filed).toBeGreaterThan(SEEDS.length / 2);
   });
 
   /*
@@ -72,22 +72,22 @@ describe('the ledgers a battle job files', () => {
 });
 
 describe('what the surcharge pays', () => {
-  const ledgers = (intimidated: Army, spectacle: Army) => ({
-    intimidatedKills: intimidated,
+  const ledgers = (spectacle: Army, wonders: Army) => ({
     spectacleKills: spectacle,
+    wonderKills: wonders,
   });
   const half = (points: number) => Math.ceil(points / 2);
 
-  it('pays nothing on empty ledgers, and nothing for the intimidated without a Pit', () => {
-    expect(missionInfamySurcharge(ledgers({}, {}), 100)).toBe(0);
-    expect(missionInfamySurcharge(ledgers({ razors: 6 }, {}), 0)).toBe(0);
+  it('pays nothing on empty ledgers, and nothing for the Wonders without a Pit', () => {
+    expect(missionInfamySurcharge(ledgers({}, {}), 40)).toBe(0);
+    expect(missionInfamySurcharge(ledgers({}, { razors: 6 }), 0)).toBe(0);
   });
 
-  it('pays the intimidated by the Pit percent and the Dancer whole, at the job half rate', () => {
+  it('pays the Wonders by the Pit percent and the Dancer whole, at the job half rate', () => {
     const six = infamyForKills({ razors: 6 });
-    expect(missionInfamySurcharge(ledgers({ razors: 6 }, {}), 100)).toBe(half(six));
-    expect(missionInfamySurcharge(ledgers({ razors: 6 }, {}), 50)).toBe(half(six / 2));
-    expect(missionInfamySurcharge(ledgers({}, { razors: 6 }), 0)).toBe(half(six));
+    expect(missionInfamySurcharge(ledgers({}, { razors: 6 }), 100)).toBe(half(six));
+    expect(missionInfamySurcharge(ledgers({}, { razors: 6 }), 50)).toBe(half(six / 2));
+    expect(missionInfamySurcharge(ledgers({ razors: 6 }, {}), 0)).toBe(half(six));
   });
 
   it('rounds up once on the whole surcharge, like the figure it sits on', () => {

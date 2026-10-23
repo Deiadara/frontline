@@ -1,4 +1,4 @@
-import { FEAT_MEASURE_SPECS } from '@frontline/shared';
+import { FEAT_MEASURE_SPECS, liftedFeatReward } from '@frontline/shared';
 import { ProgressBar, type ProgressTone } from '../../components/ui/ProgressBar';
 import { cn } from '../../lib/cn';
 import { ClaimButton } from './ClaimButton';
@@ -33,6 +33,7 @@ function Rung({
   nextDoor,
   claiming,
   onClaim,
+  rewardPercent,
 }: {
   rung: FeatRung;
   /** The top rung of the card as it is currently drawn. */
@@ -42,6 +43,8 @@ function Rung({
   /** This rung's claim is in flight. */
   claiming: boolean;
   onClaim: (featId: string) => void;
+  /** Chrome Row's lift on resources and XP, as the claim pays it (`liftedFeatReward`). */
+  rewardPercent: number;
 }) {
   const { spec, progress, step } = rung;
   const state = progress.state;
@@ -129,7 +132,10 @@ function Rung({
                 <span className="font-normal uppercase tracking-[0.12em] text-ink-400">{unit}</span>
               </span>
             </div>
-            <RewardTally reward={spec.reward} data-testid={`feat-pays-${spec.id}`} />
+            <RewardTally
+              reward={liftedFeatReward(spec.reward, rewardPercent)}
+              data-testid={`feat-pays-${spec.id}`}
+            />
           </>
         )}
       </div>
@@ -159,6 +165,7 @@ export function FeatLadder({
   block,
   claiming,
   onClaim,
+  rewardPercent = 0,
 }: {
   block: FeatBlock;
   /**
@@ -167,6 +174,8 @@ export function FeatLadder({
    */
   claiming: ReadonlySet<string>;
   onClaim: (featId: string) => void;
+  /** Percent more resources and XP every reward pays this crew (`FeatsResponse.rewardPercent`). */
+  rewardPercent?: number;
 }) {
   const first = block.rungs[0];
   if (first === undefined) return null;
@@ -272,6 +281,7 @@ export function FeatLadder({
               nextDoor={rung.spec.id === nextDoorId}
               claiming={claiming.has(rung.spec.id)}
               onClaim={onClaim}
+              rewardPercent={rewardPercent}
             />
           ))}
         </ol>

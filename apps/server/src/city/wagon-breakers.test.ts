@@ -100,8 +100,8 @@ describe('the Wagon Breakers', () => {
     const grant = grantDaily(repos, base, DAY, NOW)!;
     const after = repos.bases.findById(base.id)!;
     for (const id of grant.components) expect(after.inventory[id] ?? 0).toBeGreaterThan(0);
-    expect(grant.componentsFrom).toEqual(['The Wagon Breakers', 'The Wagon Breakers']);
-    expect(repos.social.notifications('u', 10)[0]?.body).toContain('from The Wagon Breakers');
+    expect(grant.componentsFrom).toEqual(['Wagon Breakers', 'Wagon Breakers']);
+    expect(repos.social.notifications('u', 10)[0]?.body).toContain('from Wagon Breakers');
     expect(repos.feats.tallies(base.id)[featMeasureKey('components_delivered')]).toBe(2);
   });
 });
@@ -167,7 +167,7 @@ describe('breaking a component down', () => {
 });
 
 describe('who may train Snipers and Breakers', () => {
-  it('asks for Box Nine and the Mess Room, by name, and no Live-Fire Range', () => {
+  it('asks for Box Nine and the Mess Room or the Long Ladle, by name, and no Live-Fire Range', () => {
     const snipers = findUnit('snipers')!;
     const breakers = findUnit('breakers')!;
     const yard: Building[] = [
@@ -181,7 +181,10 @@ describe('who may train Snipers and Breakers', () => {
         .filter((need) => need.kind === 'place')
         .map(describeRequirement);
     expect(missing(snipers)).toEqual(['Hold Box Nine in The Marshalling Yards']);
-    expect(missing(breakers)).toEqual(['Hold The Mess Room in The Marshalling Yards']);
+    // ...or the Long Ladle on Glasshouse Fields, the same bar since 2026-10-17.
+    expect(missing(breakers)).toEqual([
+      'Hold Mess Room in The Marshalling Yards, or The Long Ladle in Glasshouse Fields',
+    ]);
     expect(snipers.requires.some((need) => need.kind === 'modification')).toBe(false);
 
     take(repos, base.id, 'marshalling-yards-signalbox');

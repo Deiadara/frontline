@@ -1,6 +1,11 @@
 import { z } from 'zod';
 import { MILESTONE_DEEP_POCKETS, isPlayerUnlockActive } from '../progression/unlocks.js';
-import { RESOURCE_KEYS, type ResourceKey, type Resources } from '../resources.js';
+import {
+  RESOURCE_KEYS,
+  type PartialResources,
+  type ResourceKey,
+  type Resources,
+} from '../resources.js';
 import { effectiveMarketDiscount } from './discount.js';
 import { traderRates } from '../crew/passives.js';
 import { RESOURCE_CAP_VALUE, withoutFloatNoise } from './offers.js';
@@ -329,6 +334,8 @@ export function supplyBoard(
   discountPercent = 0,
   traderPoints: number | null = null,
   supplyCutPercent = 0,
+  /** The cut on one material's line alone (`supplyDiscountByResource`, the Fieldgate Market). */
+  supplyCutByResource: PartialResources = {},
 ): SupplyBoard {
   const allowance = supplyAllowance(level, bulkCapacity);
   const left = Math.max(0, allowance - Math.max(0, Math.floor(used)));
@@ -339,20 +346,13 @@ export function supplyBoard(
     storageCapacity: Math.max(0, Math.floor(bulkCapacity)),
     lines: SUPPLY_RESOURCES.map((key) => {
       const capacity = Math.max(0, Math.floor(capacityFor(key)));
+      const cut = supplyCutPercent + (supplyCutByResource[key] ?? 0);
       return {
         // No cast: `SupplyLine['key']` is derived from this very list now, so the two agree by
         // construction. The cast that used to sit here is what let the enum drift narrow unnoticed.
         key,
-        capsPerUnit: supplyUnitPrice(key, discountPercent, traderPoints, supplyCutPercent),
-        most: supplyAffordable(
-          key,
-          stock,
-          left,
-          capacity,
-          discountPercent,
-          traderPoints,
-          supplyCutPercent,
-        ),
+        capsPerUnit: supplyUnitPrice(key, discountPercent, traderPoints, cut),
+        most: supplyAffordable(key, stock, left, capacity, discountPercent, traderPoints, cut),
         capacity,
       };
     }),

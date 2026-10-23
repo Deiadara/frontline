@@ -18,7 +18,12 @@ import { OFFICER_PORTRAIT_IDS, OFFICER_ROLES, OFFICER_ROLE_LABELS } from './role
 import { RESOURCE_KEYS, RESOURCE_LABELS } from './resources.js';
 import { ART_MANIFEST, tryResolveAssetKey } from './art/manifest.js';
 import { DAMAGE_TYPES, UNIT_MODIFIERS, UNIT_STAT_KEYS } from './units/stats.js';
-import { UNIT_CATALOG, UNIT_TIERS, UNIT_TIER_LABELS } from './units/catalog.js';
+import {
+  UNITS_PENDING_AN_AREA,
+  UNIT_CATALOG,
+  UNIT_TIERS,
+  UNIT_TIER_LABELS,
+} from './units/catalog.js';
 import { doorsOn } from './units/unlocks.js';
 import { UNIT_MODIFICATIONS } from './units/modifications.js';
 
@@ -82,7 +87,7 @@ describe('every id points at something that exists', () => {
     it('leaves no damage type and no modifier with nobody carrying it', () => {
       const dealt = new Set(UNIT_CATALOG.map((u) => u.stats.damageType));
       expect(DAMAGE_TYPES.filter((t) => !dealt.has(t))).toEqual([]);
-      // On a sheet, or handed over by ground (`unit_modifier`, Arch Nineteen's golden Terror).
+      // On a sheet, or handed over by ground (`unit_modifier`, the Psychic Ward's Terror).
       const carried = new Set([
         ...UNIT_CATALOG.flatMap((u) => u.modifiers),
         ...EVERY_LOCATION.flatMap((l) =>
@@ -103,7 +108,10 @@ describe('every id points at something that exists', () => {
       for (const unit of UNIT_CATALOG) {
         for (const need of unit.requires) {
           if (need.kind === 'location') {
-            expect(need.locationIds.length, unit.id).toBeGreaterThan(0);
+            // Empty only for a unit awaiting an area of its own (the Loose End, 2026-10-17).
+            if (!UNITS_PENDING_AN_AREA.includes(unit.id)) {
+              expect(need.locationIds.length, unit.id).toBeGreaterThan(0);
+            }
             for (const id of need.locationIds) {
               expect(places.has(id), `${unit.id} needs ${id}, which is on no map`).toBe(true);
             }

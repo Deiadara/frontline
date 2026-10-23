@@ -65,6 +65,7 @@ export * from './battle/battlefield.js';
 export * from './battle/effects.js';
 export * from './battle/doors.js';
 export * from './battle/engine.js';
+export * from './battle/scarecrow.js';
 export * from './battle/forecast.js';
 export * from './battle/luck.js';
 export * from './battle/matchup.js';

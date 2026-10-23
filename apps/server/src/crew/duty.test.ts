@@ -119,12 +119,12 @@ async function declareFight(stack: Stack): Promise<string> {
    * Chrome Row, because the 2026-09-19 re-cut handed the Steelbelt to the Combine and a district
    * the regime holds end to end is shut: the only thing a crew may declare on is its gate, and
    * this helper wants an ordinary location fight to name an officer on. Chrome Row is the one
-   * contested district left with a seam, and the Exchange is in its squatted half.
+   * contested district left with a seam, and the Courtroom is in its squatted half.
    */
   const target: BattleTarget = {
     kind: 'location',
     districtId: 'chrome-row',
-    locationId: 'chrome-row-exchange',
+    locationId: 'chrome-row-courtroom',
   };
   const declared = await stack.app.inject({
     method: 'POST',

@@ -26,13 +26,23 @@ describe('ground that stopped opening what others like it open', () => {
     expect(opens('marshalling-yards-hump')).toEqual([]);
     expect(opens('marshalling-yards-messroom')).toEqual(['breakers']);
     expect(opens('telemetry-hill-uplink')).toEqual([]);
-    expect(opens('viaduct-archnineteen')).toEqual(['hollow_men']);
+    expect(opens('blacksite-blackward')).toEqual(['hollow_men']);
+    expect(opens('viaduct-workshop')).toEqual([]);
     expect(opens('viaduct-camp')).toEqual([]);
-    // Ashfall's yard, scaffolds, uplinks and lair still open theirs.
-    expect(opens('glasshouse-fields-haulers')).toEqual(['the_loose_end']);
-    expect(opens('annexes-scaffold')).toEqual(['the_colossus']);
-    expect(opens('ccs-uplink')).toEqual(['the_specter']);
-    expect(opens('undergrid-lair').sort()).toEqual(['the_abomination', 'the_twins']);
+    // Ashfall's scaffolds, uplinks and lair still open theirs; the Hauler Yard stopped opening the
+    // Loose End on 2026-10-17, and the Long Ladle opens the Breakers beside the Mess Room.
+    expect(opens('glasshouse-fields-haulers')).toEqual([]);
+    expect(opens('glasshouse-fields-ladle')).toEqual(['breakers']);
+    // The Colossus is the Junkyard's alone since 2026-10-19.
+    // ...and the Faculty is a Signal Source since batch A12: the Cyphon and nothing else.
+    expect(opens('annexes-scaffold')).toEqual(['cyphon']);
+    expect(opens('steelbelt-junkyard')).toEqual(['the_colossus']);
+    // The Specter has no ground anywhere since 2026-10-19.
+    expect(opens('ccs-uplink')).toEqual([]);
+    // The Abomination moved to Frankenstein's Lab alone on 2026-10-19, and the Laundry Stair opens
+    // the Cyphon alone, as a Signal Source, since batch A12 (2026-10-23).
+    expect(opens('undergrid-lair')).toEqual(['cyphon']);
+    expect(opens('undergrid-frankenstein')).toEqual(['the_abomination']);
   });
 });
 
@@ -61,9 +71,7 @@ describe('the Kennels', () => {
       kind: 'location',
       locationIds: ['bonded-row-kennels', 'steelbelt-kennels'],
     });
-    expect(describeRequirement(door!)).toBe(
-      'Hold The Kennels in Bonded Row, or The Doghouse in Steelbelt',
-    );
+    expect(describeRequirement(door!)).toBe('Hold Kennels in Bonded Row, or Doghouse in Steelbelt');
     expect(dogs.requires).toContainEqual({ kind: 'building', building: 'infirmary', level: 6 });
   });
 

@@ -99,7 +99,9 @@ export function requirementMet(need: UnitUnlockClause, context: UnlockContext): 
         (need.orLocationIds ?? []).some((id) => context.heldPlaces.has(id))
       );
     case 'place':
-      return context.heldPlaces.has(need.locationId);
+      return [need.locationId, ...(need.orLocationIds ?? [])].some((id) =>
+        context.heldPlaces.has(id),
+      );
     case 'vehicle':
       return context.buildableVehicles.has(need.vehicleId);
     case 'blueprint':
@@ -163,14 +165,16 @@ export function describeRequirement(need: UnitUnlockClause): string {
     case 'modification':
       return findModification(need.modificationId)?.name ?? need.modificationId;
     case 'location':
-      return `Hold ${anyOf(need.locationIds)}`;
+      return need.locationIds.length === 0
+        ? 'No place trains it yet'
+        : `Hold ${anyOf(need.locationIds)}`;
     case 'door':
       return `Hold ${[
         DOOR_NAMES[need.unitId] ?? 'the ground that musters them',
         ...(need.orLocationIds ?? []).map(placeAndDistrict),
       ].join(', or ')}`;
     case 'place':
-      return `Hold ${placeAndDistrict(need.locationId)}`;
+      return `Hold ${[need.locationId, ...(need.orLocationIds ?? [])].map(placeAndDistrict).join(', or ')}`;
     case 'vehicle':
       /*
        * "A Scrappy buildable in the Garage", not "The Scrappys".

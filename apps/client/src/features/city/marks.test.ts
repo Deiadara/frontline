@@ -36,6 +36,9 @@ const PAINTED = [
   // sweeps run over it.
   'coldwater-halt',
   'ironmouth',
+  // Arca's first two painted districts (2026-10-19).
+  'candlemarket',
+  'gravefields',
 ] as const;
 
 function marksOf(district: string): [string, Mark][] {

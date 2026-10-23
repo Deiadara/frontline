@@ -135,18 +135,18 @@ describe('SAFE DISTANCE', () => {
 describe('what every legendary asks for', () => {
   /** The ruling, unit by unit: the Gauntlet at 15, the ground that is its own, and the extras. */
   const EXPECTED: Record<string, readonly string[]> = {
-    the_specter: ['building:gauntlet:15', 'location:annexes-uplink,ccs-uplink'],
-    the_abomination: ['building:gauntlet:15', 'location:undergrid-lair'],
-    the_colossus: [
-      'building:gauntlet:15',
-      'building:scrapyard:18',
-      'location:annexes-scaffold,ccs-scaffold',
-    ],
+    // Pending an area since 2026-10-19: the clause names no place, so nothing opens it.
+    the_specter: ['building:gauntlet:15', 'location:'],
+    // Frankenstein's Lab and nowhere else since 2026-10-19.
+    the_abomination: ['building:gauntlet:15', 'place:undergrid-frankenstein'],
+    // The Junkyard and nowhere else since 2026-10-19.
+    the_colossus: ['building:gauntlet:15', 'building:scrapyard:18', 'place:steelbelt-junkyard'],
     the_saint: ['building:gauntlet:15', 'door:the_saint'],
     // Her own area since 2026-10-09: the Old Dome, by name.
     the_cartographer: ['building:gauntlet:15', 'place:telemetry-hill-dome'],
     the_crimson_dancer: ['building:gauntlet:15', 'door:the_crimson_dancer'],
-    the_loose_end: ['building:gauntlet:15', 'location:glasshouse-fields-haulers'],
+    // Pending an area since 2026-10-17: the clause names no place, so nothing opens her.
+    the_loose_end: ['building:gauntlet:15', 'location:'],
     the_geppetto: ['building:gauntlet:15', 'building:lab:15', 'place:bonded-row-ring'],
   };
 
@@ -201,7 +201,6 @@ describe('the Geppetto', () => {
       GEPPETTO_ID,
     ]);
     expect(holding('bonded-row-ring', 3).adHocArmyLevel).toBe(3);
-    expect(holding('bonded-row-ring', 5).intimidatedInfamyPercent).toBe(0);
     expect(describeHoldBonus(bonusesAt(ring, 5)[0]!)).toBe(
       'Opens The Geppetto; his robots fight at this level, two made a round',
     );

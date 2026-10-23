@@ -6,11 +6,11 @@ import type { Repositories } from '../db/repos/index.js';
  *
  * A board opens on the whole district now (maintainer, 2026-10-07), so a fixture cannot pick one
  * harmless location any more: it takes everything the district pays with it. The Annexes is the
- * least intrusive of the eight. Nothing on it moves a mission's clock, its pay, its haul, its XP
- * or its infamy, which is what the tests around these fixtures measure; what it does pay is
- * `build_speed`, `intel`, `research_speed`, `resource`, `intimidation` and `unit_vitality`, with
- * `unit_stealth` for holding it whole, so a test about a **fight** should expect a crew that is a
- * little harder to kill.
+ * least intrusive of the eight. Nothing on it moves a district job's clock, pay, haul, XP or
+ * infamy, which is what the tests around these fixtures measure. Two things a test can meet: the
+ * Annexe Uplink makes about one Miscellaneous job in five a special that pays 20% more, and the
+ * Quiet Ward, the Umbral Hideout and the whole-district `stealth_strength` make Twins, Ghosts and
+ * any unit with stealth above 50 stronger in a **fight**.
  */
 export const QUIET_BOARD = 'annexes';
 

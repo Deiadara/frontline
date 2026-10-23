@@ -1171,6 +1171,35 @@ export const PLATE_SUBJECTS = {
     boats on black water. Roughly twelve distinguishable quarters across the frame, separated by
     the walls, the canals and the viaduct, with quiet clearings for tags to stand in.
   `),
+  'plate-district-candlemarket': block(`
+    Candlemarket from above and slightly forward, the same camera as the other contested plates
+    and **no sky**: a night street market in the shadow of a cathedral, strings of bulbs over
+    everything, white stone gone grey under candle smoke. Seven places a player can stand, each
+    recognisable at a glance: a bell tower with the bell sold and a lit timber cabin built in its
+    place at top left, a bronze saint on a plinth draped in crimson in the middle of the square
+    with candles heaped at its foot, rows of canvas-roofed market stalls crowded with candles to
+    its left, a lane of lean-tos, washing lines and sleeping pilgrims to its right, a tallow works
+    of iron vats, pipes and a smoking chimney at the right edge, a domed white guild tomb with
+    statues at its door and a lamp lit inside at top right, a loft with a radio mast above the
+    stalls at top centre, and a stone gate with an arch and a lantern closing the bottom of the
+    frame. Warm candlelight on wet paving against cold grey stone and the cathedral's lit windows
+    above; emissives small and at head height. Painted signage is part of the street; nothing that
+    reads as a label for a game object.
+  `),
+  'plate-district-gravefields': block(`
+    Gravefields from above and slightly forward, the same camera as the other contested plates
+    and **no sky**: a terraced cemetery outside the city walls, white stone gone grey, a red lamp
+    on every tomb and a viaduct of lit arches across the top. Six places a player can stand, each
+    recognisable at a glance: a great domed mausoleum with statues on its steps and a shrine lit
+    inside at top centre, a market of canvas stalls selling bones and salvage on the terrace below
+    it to the left, a long timber-roofed hall with its ground floor lit and people drinking at
+    tables at centre right, terraces of family tombs with red lamps climbing the right half of the
+    frame, a stonecutter's yard with a crane and a workshop at the lower right, grave-goods
+    counters under lamps along the bottom terrace, and an arched iron gate flanked by hooded stone
+    mourners with a hearse cart beside it at the lower left. Lamplight and red votive glow on wet
+    stone against cold fog; emissives small and at head height. Painted signage is part of the
+    street; nothing that reads as a label for a game object.
+  `),
   'plate-city-terminus': block(`
     Terminus whole, from above and at an angle, the second city's answer to the Ashfall aerial and
     the screen a player opens the city on: a night rail city stacked along one line, seen across
@@ -1930,6 +1959,12 @@ export const UNIT_SUBJECTS: Readonly<Record<string, string>> = {
     stand at the edges copying him. Cold white light down the columns, warm candle glow at the
     floor, dust in the air.
   `),
+  // --- Fish (2026-10-17). Text only: the maintainer makes this one's art.
+  fish: block(`
+    A line of dock workers in cracked oilskins over salvaged steel plate, shoulder to shoulder on an
+    open quay at dawn, rifles levelled over a low wall of stacked crates. Grey sea light behind,
+    cold wet sheen on the plate, nets and floats piled at their feet.
+  `),
   // --- the Geppetto (2026-10-09). Text only: no image is generated until the maintainer asks.
   the_geppetto: block(`
     A frail old toymaker in a leather workshop apron and half-moon spectacles, kneeling among
@@ -1941,5 +1976,13 @@ export const UNIT_SUBJECTS: Readonly<Record<string, string>> = {
     A clumsy robot built from whatever was lying around: a stove for a chest, a pram's wheels, a
     mannequin's arm on one side and a pipe wrench on the other, a painted toy face. It stands
     square with its arms out as if shielding someone behind it. Dusty light in a crate yard.
+  `),
+  // The Cyphon (batch A12, 2026-10-23): a brief for the art run. The maintainer makes this one, so
+  // the card draws the silhouette until a delivery lands under `unit-cyphon`.
+  cyphon: block(`
+    A tall three-legged walking machine on a rooftop at night, no cockpit and nobody inside, a
+    relay mast for a head and a rack of charges where a chest would be. One leg mid-step over a
+    parapet, a thin signal light blinking at the top of the mast. Cold blue key from the sky,
+    warm sparks from the charge rack.
   `),
 };

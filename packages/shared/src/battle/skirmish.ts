@@ -10,6 +10,7 @@ import {
   simulate,
   type RatingFlats,
   type SideSetup,
+  type SideState,
   type Simulation,
 } from './engine.js';
 import { OfficerOutcomeSchema, type BattleOfficer } from './officer.js';
@@ -131,8 +132,9 @@ export const SkirmishOutcomeSchema = z.object({
   /** How many rounds it took. One means it was over before it started. */
   /**
    * Arca's ledgers of the dead, by the side that lost them and the unit id of the fallen:
-   * the bodies that were too intimidated to fire when they fell (the Fight Pit pays them over)
-   * and those credited to a SPECTACLE shooter (paid twice). Defaulted, because a stub engine
+   * the bodies that were too intimidated to fire when they fell (the Fight Pit pays them over),
+   * those credited to a SPECTACLE shooter (paid twice) and those credited to the side's Wonders
+   * of Engineering (the Robot Pit pays them over). Defaulted, because a stub engine
    * runs no fight and an empty ledger is the truthful answer for one.
    */
   kills: z
@@ -140,15 +142,17 @@ export const SkirmishOutcomeSchema = z.object({
       attacker: z.object({
         intimidated: z.record(z.string(), z.number().int().nonnegative()).default({}),
         spectacle: z.record(z.string(), z.number().int().nonnegative()).default({}),
+        wonders: z.record(z.string(), z.number().int().nonnegative()).default({}),
       }),
       defender: z.object({
         intimidated: z.record(z.string(), z.number().int().nonnegative()).default({}),
         spectacle: z.record(z.string(), z.number().int().nonnegative()).default({}),
+        wonders: z.record(z.string(), z.number().int().nonnegative()).default({}),
       }),
     })
     .default({
-      attacker: { intimidated: {}, spectacle: {} },
-      defender: { intimidated: {}, spectacle: {} },
+      attacker: { intimidated: {}, spectacle: {}, wonders: {} },
+      defender: { intimidated: {}, spectacle: {}, wonders: {} },
     }),
   rounds: z.number().int().nonnegative().default(0),
   /** Per-side, per-visibility notes: see `report.ts`. */
@@ -209,6 +213,16 @@ export const SkirmishOutcomeSchema = z.object({
     .object({ attacker: z.number().min(0).default(0), defender: z.number().min(0).default(0) })
     .default({ attacker: 0, defender: 0 }),
   /**
+   * UNDEAD (2026-10-19): how many times each side's units rose again in this fight. Defaulted, so a
+   * stub engine with no stacks need not write two zeroes.
+   */
+  risen: z
+    .object({
+      attacker: z.number().int().min(0).default(0),
+      defender: z.number().int().min(0).default(0),
+    })
+    .default({ attacker: 0, defender: 0 }),
+  /**
    * The Geppetto's robots on each side (AD HOC ARMY, 2026-10-09): how many he made and how many
    * were destroyed. Never in `fled`, `killed` or `winnerLosses`, which are mustered units only.
    * Optional so a stub engine, which has no robots, need not write two zeroes.
@@ -242,8 +256,8 @@ export interface SkirmishEngine {
 
 /** The ledgers of a fight nobody fought: see `SkirmishOutcome.kills`. */
 const emptyKills = (): SkirmishOutcome['kills'] => ({
-  attacker: { intimidated: {}, spectacle: {} },
-  defender: { intimidated: {}, spectacle: {} },
+  attacker: { intimidated: {}, spectacle: {}, wonders: {} },
+  defender: { intimidated: {}, spectacle: {}, wonders: {} },
 });
 
 const total = (force: Army): number => Object.values(force).reduce((sum, count) => sum + count, 0);
@@ -416,6 +430,10 @@ export function outcomeFrom(simulation: Simulation, input: SkirmishInput): Skirm
       attacker: openingJam(simulation.attacker),
       defender: openingJam(simulation.defender),
     },
+    risen: {
+      attacker: risenIn(simulation.attacker),
+      defender: risenIn(simulation.defender),
+    },
     battlefield: simulation.battlefield,
     adHocArmy: robots,
     analysis: analyseBattle({
@@ -538,8 +556,14 @@ export class CoinFlipSkirmishEngine implements SkirmishEngine {
       // jammed anybody: there were no stacks to read a jam off.
       officers: { attacker: null, defender: null },
       jam: { attacker: 0, defender: 0 },
+      risen: { attacker: 0, defender: 0 },
     };
   }
+}
+
+/** UNDEAD rises on one side of a fight, every stack summed (`Stack.risen`). */
+function risenIn(side: SideState): number {
+  return side.stacks.reduce((total, stack) => total + (stack.risen?.length ?? 0), 0);
 }
 
 /** The engine the server injects. Depend on the interface, never on this. */

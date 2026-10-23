@@ -437,6 +437,8 @@ describe('units against machines', () => {
       'the_crimson_dancer',
       'the_cartographer',
       'the_specter',
+      // The maintainer's 60 (batch A12, 2026-10-23): a walking relay, quicker than the Scar.
+      'cyphon',
     ]);
     for (const unit of UNIT_CATALOG) {
       if (named.has(unit.id)) continue;

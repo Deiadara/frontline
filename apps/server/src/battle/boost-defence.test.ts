@@ -114,7 +114,7 @@ async function makeStack(): Promise<Stack> {
   const baseId = chosen.json<{ base: { id: string } }>().base.id;
 
   // One location off the looters, so the Rustyard's gate is not armed and a location can be called.
-  const control = app.repos.city.control('steelbelt-bonefield');
+  const control = app.repos.city.control('steelbelt-junkyard');
   if (control) app.repos.city.put({ ...control, holder: { kind: 'crew', baseId }, garrison: {} });
 
   const base = app.repos.bases.findById(baseId);

@@ -806,6 +806,18 @@ const TERMINUS_UPPER_PLATE_DELIVERY = {
   aspect: '21:10',
 } as const satisfies Partial<AssetSpec>;
 
+/**
+ * Candlemarket and Gravefields, Arca's first two painted districts, delivered together at
+ * 3780x1800 (maintainer, 2026-10-19) and measured rather than read off the file names. One entry
+ * for the two, as the four Combine districts of Terminus share one: seven signs and a gate on the
+ * one, six and a gate on the other, are fractions of these exact images (`features/city/marks.ts`).
+ */
+const ARCA_LOWER_PLATE_DELIVERY = {
+  width: 3780,
+  height: 1800,
+  aspect: '21:10',
+} as const satisfies Partial<AssetSpec>;
+
 const SIZE_EXCEPTIONS: Readonly<
   Partial<Record<AssetKey, Pick<AssetSpec, 'width' | 'height' | 'aspect'>>>
 > = {
@@ -837,6 +849,8 @@ const SIZE_EXCEPTIONS: Readonly<
   'plate-district-viaduct': TERMINUS_UPPER_PLATE_DELIVERY,
   'plate-district-last-platform': TERMINUS_UPPER_PLATE_DELIVERY,
   'plate-district-blockhouse': TERMINUS_UPPER_PLATE_DELIVERY,
+  'plate-district-candlemarket': ARCA_LOWER_PLATE_DELIVERY,
+  'plate-district-gravefields': ARCA_LOWER_PLATE_DELIVERY,
 };
 
 /**
@@ -912,6 +926,10 @@ const plateDrafts = (
     // Arca whole (2026-10-07), the third city's map. Appended, for the seventh time: the seed is
     // the index.
     ['plate-city-arca', 'plate'],
+    // Candlemarket and Gravefields (2026-10-19), Arca's first two painted districts. Appended,
+    // for the eighth time: the seed is the index.
+    ['plate-district-candlemarket', 'plate'],
+    ['plate-district-gravefields', 'plate'],
   ] as const
 ).map(([key, assetClass], index) =>
   draft({
@@ -948,6 +966,8 @@ const plateDrafts = (
     ...(key === 'plate-district-viaduct' ? TERMINUS_UPPER_PLATE_DELIVERY : {}),
     ...(key === 'plate-district-last-platform' ? TERMINUS_UPPER_PLATE_DELIVERY : {}),
     ...(key === 'plate-district-blockhouse' ? TERMINUS_UPPER_PLATE_DELIVERY : {}),
+    ...(key === 'plate-district-candlemarket' ? ARCA_LOWER_PLATE_DELIVERY : {}),
+    ...(key === 'plate-district-gravefields' ? ARCA_LOWER_PLATE_DELIVERY : {}),
   }),
 );
 

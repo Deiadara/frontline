@@ -10,6 +10,7 @@ import {
   cardPoints,
   dealCards,
   describeCardBonus,
+  describeEmptySeatBonus,
   describeCardReads,
   seatOrder,
 } from './cards.js';
@@ -152,9 +153,43 @@ describe('what a card is worth', () => {
     );
   });
 
+  /*
+   * A seat nobody is in (maintainer, 2026-10-23): the channel in words, no figure. There is no
+   * holder to read a grade off, and `+0%` would read as a card that does not work.
+   */
+  it('says what an empty seat would pay without putting a number on it', () => {
+    expect(describeEmptySeatBonus('ace_spades')).toBe('Adds a bonus to damage when attacking');
+    expect(describeEmptySeatBonus('joker')).toBe(
+      'Adds a bonus to the luck on every page and component draw',
+    );
+    for (const card of FACTION_CARDS) {
+      expect(describeEmptySeatBonus(card)).not.toMatch(/\d/);
+    }
+  });
+
   it('pushes its own channels, none of them another card`s', () => {
     const channels = FACTION_CARDS.flatMap((card) => FACTION_CARD_SPECS[card].channels);
     expect(new Set(channels).size).toBe(channels.length);
     expect(channels).toHaveLength(6);
+  });
+});
+
+/*
+ * The Command Uplink's lift (batch A11, maintainer 2026-10-23): on the graded figure, rounded once,
+ * and named on the card's line.
+ */
+describe('a card the Command Uplink lifts', () => {
+  it('pays the Ace 13 at level 1 and 15 at level 5 at S+, and says what lifted it', () => {
+    expect(cardValue('ace_spades', 'S+')).toBe(10);
+    expect(cardValue('ace_spades', 'S+', 30)).toBe(13);
+    expect(cardValue('ace_spades', 'S+', 50)).toBe(15);
+    expect(cardValue('jack_clubs', 'S+', 30)).toBe(Math.round(25 * 1.3));
+    expect(describeCardBonus('ace_spades', 'S+', { percent: 30, source: 'Command Uplink' })).toBe(
+      '+13% damage when attacking (boosted by Command Uplink)',
+    );
+    expect(describeCardBonus('joker', 'S+', { percent: 50, source: 'Command Uplink' })).toBe(
+      'Luck 15: better odds of rarer pages and components (boosted by Command Uplink)',
+    );
+    expect(describeCardBonus('ace_spades', 'S+')).toBe('+10% damage when attacking');
   });
 });

@@ -3,17 +3,19 @@ import {
   CITY_LOCATIONS,
   MAX_LOCATION_LEVEL,
   bonusesAt,
+  findDistrict,
   noTerritoryEffects,
   territoryEffectsFor,
 } from '../city/index.js';
 import { UNIT_CATALOG, findUnit } from '../units/index.js';
 import { HOUSING_BASE, unitSlotCapacity } from './production.js';
 import {
-  UNIT_SLOTS_PER_LOCATION,
+  UNIT_SLOTS_PER_DIFFICULTY,
   UNIT_SLOTS_PER_LOCATION_LEVEL,
   districtUnitSlotCapacity,
   unitSlotCostOf,
   unitSlotDraw,
+  unitSlotsForHolding,
 } from './unit-slots.js';
 import type { Building } from './state.js';
 
@@ -54,39 +56,57 @@ describe('what a district can house (§A1)', () => {
   });
 
   /**
-   * §B5: the maintainer's rule, through the real fold: taking a location is worth twenty people, and
-   * a few locations are worth a good deal more on top.
+   * §B5, retuned 2026-10-23: taking a location is worth ten people a point of its district's
+   * difficulty, and a few locations are worth a good deal more on top.
    */
-  it('pays twenty for any location held, and more for the ones people live on', () => {
-    expect(held(PLAIN.id)).toBe(UNIT_SLOTS_PER_LOCATION);
-    expect(held(CAMP.id)).toBeGreaterThan(UNIT_SLOTS_PER_LOCATION);
+  it('pays by the district`s difficulty for any location held, and more where people live', () => {
+    expect(held(PLAIN.id)).toBe(BASE_BEDS);
+    expect(held(CAMP.id)).toBeGreaterThan(BASE_BEDS);
   });
 
   /**
-   * §A4: the flat twenty is for the block, and every level above the first adds three beds.
+   * The same block is worth more inside the compound than on the waterfront.
    *
-   * The two are separate terms on purpose. If the twenty scaled, holding a fresh location would be
-   * worth less than it is today and every existing crew's ceiling would move under them; if the
-   * per-level beds were folded into the twenty, forty fresh locations would house as many people
+   * The whole point of the retune, and the one assertion that fails if the fold goes back to a
+   * flat figure: the Docks at difficulty 1 pay a tenth of what the CCS at 10 pays for the same
+   * act of holding a block. Read off two real districts rather than the constant alone, so a
+   * location authored into the wrong district is caught here too.
+   */
+  it('pays ten a point of difficulty, so hard ground houses more', () => {
+    expect(UNIT_SLOTS_PER_DIFFICULTY).toBe(10);
+    expect(unitSlotsForHolding(findDistrict('neon-docks')!)).toBe(10);
+    expect(unitSlotsForHolding(findDistrict('ccs')!)).toBe(100);
+    const docks = CITY_LOCATIONS.find((one) => one.districtId === 'neon-docks' && plain(one))!;
+    const compound = CITY_LOCATIONS.find((one) => one.districtId === 'ccs' && plain(one))!;
+    expect(held(compound.id)).toBe(held(docks.id) * 10);
+  });
+
+  /**
+   * §A4: the beds for holding are for the block, and every level above the first adds seven more.
+   *
+   * The two are separate terms on purpose. If the holding beds scaled, holding a fresh location
+   * would be worth less than it is today and every existing crew's ceiling would move under them;
+   * if the per-level beds were folded into them, forty fresh locations would house as many people
    * as one worked one. Written as literals so a retune of either constant has to come past here.
    */
-  it('adds seven beds a step on top of the flat twenty, and nothing at level one', () => {
+  it('adds seven beds a step on top of the holding beds, and nothing at level one', () => {
     // Seven since the ladder went to five levels (2026-10-06); the last level is a double step
-    // (2026-10-09), so 55 at the top where it was 48.
+    // (2026-10-09), so 35 of them at the top.
     expect(UNIT_SLOTS_PER_LOCATION_LEVEL).toBe(7);
-    expect(held(PLAIN.id, 1)).toBe(20);
-    expect(held(PLAIN.id, 2)).toBe(27);
-    expect(held(PLAIN.id, 4)).toBe(41);
-    expect(held(PLAIN.id, MAX_LOCATION_LEVEL)).toBe(55);
+    expect(held(PLAIN.id, 1)).toBe(BASE_BEDS);
+    expect(held(PLAIN.id, 2)).toBe(BASE_BEDS + 7);
+    expect(held(PLAIN.id, 4)).toBe(BASE_BEDS + 21);
+    expect(held(PLAIN.id, MAX_LOCATION_LEVEL)).toBe(BASE_BEDS + 35);
   });
 
   /**
    * §A4: a location that houses people scales *that* separately, on the ordinary bonus curve.
    *
    * The Fence Camp's own 50 is a hold bonus like any other and goes up with `LEVEL_SCALE`, so at
-   * the ceiling, six times over with the double last step, it is 300. The flat 20 underneath it does not move, and the per-level beds are the
-   * same seven a Scrap Press gets. Three terms, three curves, and the sum is checked against the
-   * parts so a change to any one of them cannot hide inside the total.
+   * the ceiling, six times over with the double last step, it is 300. The beds for holding the
+   * block underneath it do not move with the level, and the per-level beds are the same seven a
+   * Scrap Press gets. Three terms, three curves, and the sum is checked against the parts so a
+   * change to any one of them cannot hide inside the total.
    */
   it('scales a housing location on its own curve, over and above the other two terms', () => {
     const own = (level: number): number =>
@@ -94,11 +114,13 @@ describe('what a district can house (§A1)', () => {
         (sum, bonus) => sum + (bonus.kind === 'unit_slots' ? bonus.flat : 0),
         0,
       );
-    expect([own(1), own(4), own(MAX_LOCATION_LEVEL)]).toEqual([50, 200, 300]);
+    // The Barges' written ladder since the Ashfall rework (2026-10-17): 30, 50, 70, 90, 130.
+    expect([own(1), own(4), own(MAX_LOCATION_LEVEL)]).toEqual([30, 90, 130]);
 
-    expect(held(CAMP.id, 1)).toBe(70);
-    expect(held(CAMP.id, 4)).toBe(241);
-    expect(held(CAMP.id, MAX_LOCATION_LEVEL)).toBe(355);
+    // The Barges are in the Docks, difficulty 1, so the beds for holding them are ten.
+    expect(held(CAMP.id, 1)).toBe(40);
+    expect(held(CAMP.id, 4)).toBe(121);
+    expect(held(CAMP.id, MAX_LOCATION_LEVEL)).toBe(175);
     for (const level of [1, 4, MAX_LOCATION_LEVEL]) {
       expect(held(CAMP.id, level), `level ${level}`).toBe(held(PLAIN.id, level) + own(level));
     }
@@ -107,10 +129,12 @@ describe('what a district can house (§A1)', () => {
 
 /** The Moored Barges, a camp that houses people. */
 const CAMP = CITY_LOCATIONS.find((location) => location.id === 'neon-docks-barges')!;
-/** A location with no beds of its own, so only the two flat terms are in play. */
-const PLAIN = CITY_LOCATIONS.find(
-  (location) => !location.bonuses.some((bonus) => bonus.kind === 'unit_slots'),
-)!;
+/** Whether a location pays no beds of its own, so only the two flat terms are in play. */
+const plain = (location: (typeof CITY_LOCATIONS)[number]): boolean =>
+  !location.bonuses.some((bonus) => bonus.kind === 'unit_slots');
+const PLAIN = CITY_LOCATIONS.find(plain)!;
+/** What holding `PLAIN`'s block is worth, by its district's difficulty (2026-10-23). */
+const BASE_BEDS = unitSlotsForHolding(findDistrict(PLAIN.districtId)!);
 
 /** What one location held at `level`, and nothing else, is worth in beds. */
 const held = (locationId: string, level = 1): number =>

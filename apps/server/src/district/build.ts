@@ -219,7 +219,7 @@ function orderSeconds(
   now: Date,
   admin: boolean,
 ): number {
-  const burn = buildBoostPercent(base.economy.buildBoostUntil, now);
+  const burn = buildBoostPercent(base.economy.buildBoostUntil, now, effects.buildBoostExtraPercent);
   return clockSeconds(structure, level, base, effects, burn, admin);
 }
 

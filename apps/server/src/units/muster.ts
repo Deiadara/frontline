@@ -178,6 +178,10 @@ export function musterRatesFor(
     costPercentByTier: effects.musterCostByTier,
     // Telemetry Hill held whole (2026-10-09): one tier's units off the clock only.
     speedPercentByTier: effects.musterSpeedByTier,
+    // The Steelbelt held whole (2026-10-17): a tier that musters with no supplies on the bill.
+    suppliesFreeByTier: effects.musterSuppliesFreeByTier,
+    // Glasshouse Fields held whole (2026-10-17): every unit's supplies line, a plain share.
+    suppliesCutPercent: effects.musterSuppliesCutPercent,
     // §B5: the Greenhouse, and the modifications that grow with it.
     suppliesPercent: musterSuppliesReduction(base.buildings),
     veteranPercent: chairPassiveOf(effects, 'veteran', 'muster_cost'),
@@ -200,6 +204,9 @@ export function ratesForUnit(rates: MusterRates, unit: UnitSpec): MusterRates {
     costPercent: rates.costPercent + home.costPercent + (rates.costPercentByTier[unit.tier] ?? 0),
     speedPercent:
       rates.speedPercent + home.speedPercent + (rates.speedPercentByTier[unit.tier] ?? 0),
+    suppliesFree: (rates.suppliesFreeByTier?.[unit.tier] ?? 0) > 0,
+    suppliesCutPercent:
+      (rates.suppliesFreeByTier?.[unit.tier] ?? 0) > 0 ? 100 : (rates.suppliesCutPercent ?? 0),
   };
 }
 
@@ -209,6 +216,12 @@ export interface MusterRates {
   costPercentByTier: Partial<Record<UnitTier, number>>;
   /** Off one tier's clock only (Telemetry Hill's Wonders). Read only through {@link ratesForUnit}. */
   speedPercentByTier: Partial<Record<UnitTier, number>>;
+  /** Tiers mustered with no supplies (the Steelbelt held whole). Read through {@link ratesForUnit}. */
+  suppliesFreeByTier?: Partial<Record<UnitTier, number>>;
+  /** This unit's bill drops its supplies line: set by {@link ratesForUnit}, absent crew-wide. */
+  suppliesFree?: boolean;
+  /** A plain share off the supplies line: crew-wide here, 100 for a free tier through {@link ratesForUnit}. */
+  suppliesCutPercent?: number;
   suppliesPercent: number;
   /** The Veteran's passive, off every line after the other cuts (2026-10-04). */
   veteranPercent: number;
@@ -556,6 +569,7 @@ export function queueMuster(repos: Repositories, input: MusterInput): MusterResu
     rates.costPercent,
     rates.suppliesPercent,
     rates.veteranPercent,
+    rates.suppliesCutPercent ?? 0,
   );
   if (!canAfford(base.resources, cost)) {
     const refused = refuse('cannot_afford');

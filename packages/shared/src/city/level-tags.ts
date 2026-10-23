@@ -6,10 +6,10 @@ import { EVERY_LOCATION } from './atlas.js';
 
 /**
  * A tag a unit can be handed and does not carry on its sheet (maintainer, 2026-10-09): SAFE
- * DISTANCE off Box Nine, DRUNK off the Mess Room, GOOD BOY off the Kennels, ROOFTOP off the
- * Repeater Mast, PERCEPTION off the Old Dome, the second rung of AD HOC ARMY off the Crate Ring,
+ * DISTANCE off Box Nine, DRUNK off the Mess Room, GOOD BOY off the Kennels, PERCEPTION off the
+ * Old Dome, the second rung of AD HOC ARMY off the Crate Ring,
  * and since 2026-10-14 the rules a door pays by level (PAPERCUT off a level-5 Crimson Stage) and
- * the marks an officer's perk brings (Opening Volley off a Kennel Master). The card draws one the
+ * the marks an officer's perk brings (Opening Hit off a Kennel Master). The card draws one the
  * crew has not unlocked greyed out with a cross, and says how to.
  *
  * Every source that can hand a unit a rule is folded here, so a grant added elsewhere is on the
@@ -22,7 +22,7 @@ export interface LevelTag {
   ruleId?: UnitRuleId;
   /**
    * The modifier the tag is, when a location hands over a modifier rather than a rule (Arch
-   * Nineteen's golden Terror for the Hollow Men, 2026-10-13), and whether it comes in gold.
+   * Nineteen's Terror for the Hollow Men, 2026-10-13), and whether it comes in gold.
    */
   modifierId?: UnitModifierId;
   golden?: true;
@@ -91,17 +91,11 @@ const BY_UNIT: ReadonlyMap<string, readonly LevelTag[]> = (() => {
           unlock: unlockAt(location.name, level),
         });
       }
-      if (bonus.kind === 'ad_hoc_army') {
-        add('the_geppetto', {
-          ruleId: 'ad_hoc_army',
-          label: 'Ad Hoc Army II',
-          description: 'He makes two robots a round instead of one.',
-          locationId: location.id,
-          level: 5,
-          unlock: unlockAt(location.name, 5),
-          ruleLevel: 5,
-        });
-      }
+      /*
+       * AD HOC ARMY II is not a tag of its own (maintainer, 2026-10-17): the Geppetto's one chip
+       * reads AD HOC ARMY II in place once his Crate Ring is at level 5, as every tag that can
+       * become II does, so there is no greyed II chip waiting beside it.
+       */
       // A door's ladder, by the level each rule on it is first paid (`battle/doors.ts`).
       if (bonus.kind === 'unit_door') {
         for (const step of doorRuleSteps(bonus.unitId)) {

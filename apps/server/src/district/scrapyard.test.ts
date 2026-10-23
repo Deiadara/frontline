@@ -322,7 +322,7 @@ describe('§B9: the Scrapyard builds add-ons', () => {
     });
 
     // ...and the same card for a different sheet is a second, legal purchase.
-    const second = buildAddon(repos, built.base, 'upgrade', open.id, undefined, 'ghosts');
+    const second = buildAddon(repos, built.base, 'upgrade', open.id, undefined, 'scrapers');
     expect(second.kind, second.kind === 'refused' ? second.reason : '').toBe('built');
   });
 

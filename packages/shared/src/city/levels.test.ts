@@ -6,6 +6,7 @@ import { LocationControlSchema } from './control.js';
 import { EVERY_LOCATION, findLocation } from './atlas.js';
 import { CITY_DISTRICTS, CONTESTED_DISTRICTS, RESIDENTIAL_DISTRICTS } from './districts.js';
 import {
+  COMBAT_LEVEL_SCALE,
   AUTHORED_UPGRADE_NOTES,
   LATE_UPGRADE_NOTES,
   LEVEL_SCALE,
@@ -15,6 +16,7 @@ import {
   bonusesAt,
   clampLevel,
   describeHoldBonus,
+  isUpgradable,
   upgradeCost,
   upgradeNote,
 } from './locations.js';
@@ -35,6 +37,8 @@ const at = (id: string) => findLocation(id)!;
 const SAME_AT_EVERY_LEVEL: ReadonlySet<string> = new Set([
   'bellfounders-tollingtower',
   'blockhouse-reactor',
+  // The daily buy-now, the same at every level (Ashfall rework, 2026-10-17).
+  'neon-docks-tideline',
 ]);
 
 describe('a location at a level', () => {
@@ -65,13 +69,14 @@ describe('a location at a level', () => {
     expect(LEVEL_SCALE).toEqual([1, 2, 3, 4, 6]);
     expect(UPGRADE_COST_SCALE).toEqual([4.5, 8.8, 17.2, 33.7]);
 
-    // A Gas Station is 18 oil an hour fresh, and six times that fully worked.
+    // Arca's Chandlery is 20 oil an hour fresh, and six times that fully worked. (The Substation
+    // is a switch since the Ashfall rework, 2026-10-19.)
     const oilAt = (level: number): number =>
-      bonusesAt(at('steelbelt-pumps'), level).reduce(
+      bonusesAt(at('candlemarket-chandlery'), level).reduce(
         (sum, b) => sum + (b.kind === 'resource' && b.resource === 'oil' ? b.perHour : 0),
         0,
       );
-    expect([1, 2, 3, 4, 5].map(oilAt)).toEqual([18, 36, 54, 72, 108]);
+    expect([1, 2, 3, 4, 5].map(oilAt)).toEqual([20, 40, 60, 80, 120]);
 
     /*
      * The first upgrade is what the old upgrade to level 4 cost, to the plank: one mix
@@ -114,20 +119,37 @@ describe('a location at a level', () => {
       });
 
     // A share of a fight runs the gentler combat ladder (`COMBAT_LEVEL_SCALE`): 4.75 times at
-    // the top rather than six.
-    expect(ladder(at('chrome-row-overlook'), 'defense_percent')).toEqual([12, 21, 30, 39, 57]);
+    // the top rather than six. Folded by hand since the Household Barricade, the last ground
+    // paying a defence on it, took a written gate ladder (batch A11, 2026-10-23).
+    expect(
+      ladder(
+        { bonuses: [{ kind: 'defense_percent', percent: 8 }], levelScale: COMBAT_LEVEL_SCALE },
+        'defense_percent',
+      ),
+    ).toEqual([8, 14, 20, 26, 38]);
     // Straight multiplication, rounded: flat points and per-hour rates.
     expect(ladder({ bonuses: [{ kind: 'intimidation', flat: 6 }] }, 'intimidation')).toEqual([
       6, 12, 18, 24, 36,
     ]);
     // A group lift is half the card's figure, floored, and one more a step.
-    expect(ladder(at('ccs-broadcast'), 'officer_group')).toEqual([2, 3, 4, 5, 7]);
-    expect(ladder(at('annexes-loft'), 'intimidation')).toEqual([3, 6, 9, 12, 18]);
+    // Folded by hand since the Command Broadcast became a Signal Source (batch A12, 2026-10-23).
+    expect(
+      ladder({ bonuses: [{ kind: 'officer_group', group: 'social', flat: 5 }] }, 'officer_group'),
+    ).toEqual([2, 3, 4, 5, 7]);
     // The whole-number channels: one more at every step, whatever the multiplier says.
-    expect(ladder(at('blacksite-drill'), 'training_sessions')).toEqual([1, 2, 3, 4, 6]);
-    expect(ladder(at('neon-docks-cranegate'), 'intel')).toEqual([38, 76, 114, 152, 228]);
-    expect(ladder(at('annexes-uplink'), 'intel')).toEqual([18, 36, 54, 72, 108]);
-    expect(ladder(at('blacksite-blackward'), 'battle_stims')).toEqual([2, 4, 6, 8, 12]);
+    // Folded by hand: the Drill Hall took a written ladder in batch A10 (2026-10-22).
+    expect(
+      ladder({ bonuses: [{ kind: 'training_sessions', flat: 1 }] }, 'training_sessions'),
+    ).toEqual([1, 2, 3, 4, 6]);
+    // Folded by hand since the Command Uplink, the last ground paying spy points on the
+    // multiplier, went to lifting faction cards (batch A11, 2026-10-23).
+    expect(ladder({ bonuses: [{ kind: 'intel', percent: 18 }] }, 'intel')).toEqual([
+      18, 36, 54, 72, 108,
+    ]);
+    // ...and so is the Psychic Ward's old syringe count, which went to the Hollow Men (batch A10).
+    expect(ladder({ bonuses: [{ kind: 'battle_stims', flat: 2 }] }, 'battle_stims')).toEqual([
+      2, 4, 6, 8, 12,
+    ]);
   });
 
   /**
@@ -200,7 +222,7 @@ describe('a location at a level', () => {
    * A door, a wall of pamphlets and a trophy hall carry no figure, and are worth their level:
    * the unit behind the door climbs its own ladder off it (`doorSteps`), the wall holds one more
    * pin, the hall pays more. Those count their stamped `level` here, and a rule arriving at a
-   * level with no figure at all (Arch Nineteen's golden Terror at 5) counts as one thing more.
+   * level with no figure at all (the Psychic Ward's Terror at 5) counts as one thing more.
    *
    * The one exception is a flat step the maintainer wrote out: the Parade Ground's sessions and
    * Physical points are 1, 1, 1, 1, 2 and 1, 2, 3, 3, 5 (2026-10-14), so level 4 pays what 3 did.
@@ -210,6 +232,10 @@ describe('a location at a level', () => {
   it('pays more at every level, for every location, unless a written ladder says otherwise', () => {
     for (const location of EVERY_LOCATION) {
       const { id } = location;
+      // Ground that is never worked up has no ladder to climb (`isFixedGround`): a city trait is
+      // worth how many you hold, and asking it to pay more at level 2 asks about a level it has
+      // not got. The Signal Sources and, since 2026-10-23, the Mausoleums.
+      if (!isUpgradable(location)) continue;
       for (let level = 1; level < MAX_LOCATION_LEVEL; level += 1) {
         const now = bonusesAt(location, level);
         const next = bonusesAt(location, level + 1);
@@ -240,8 +266,8 @@ describe('a location at a level', () => {
   });
 
   it('is worth what the top of the scale says, fully worked against fresh', () => {
-    const fresh = bonusesAt(at('steelbelt-pumps'), 1);
-    const worked = bonusesAt(at('steelbelt-pumps'), MAX_LOCATION_LEVEL);
+    const fresh = bonusesAt(at('candlemarket-chandlery'), 1);
+    const worked = bonusesAt(at('candlemarket-chandlery'), MAX_LOCATION_LEVEL);
     const oil = (list: ReturnType<typeof bonusesAt>): number =>
       list.reduce(
         (sum, b) => sum + (b.kind === 'resource' && b.resource === 'oil' ? b.perHour : 0),
@@ -251,9 +277,12 @@ describe('a location at a level', () => {
   });
 });
 
+/** Ground that can be worked up: every location but the Signal Sources (batch A12, 2026-10-23). */
+const WORKED = EVERY_LOCATION.filter(isUpgradable);
+
 describe('what an upgrade costs and what it is', () => {
   it('prices every step of the ladder and refuses one past the top', () => {
-    for (const location of EVERY_LOCATION) {
+    for (const location of WORKED) {
       const { id } = location;
       for (let level = 1; level < MAX_LOCATION_LEVEL; level += 1) {
         const cost = upgradeCost(location, level);
@@ -268,7 +297,7 @@ describe('what an upgrade costs and what it is', () => {
   it('charges more for each one than the last', () => {
     const spend = (cost: ReturnType<typeof upgradeCost>): number =>
       RESOURCE_KEYS.reduce((sum, key) => sum + (cost?.[key] ?? 0), 0);
-    for (const location of EVERY_LOCATION) {
+    for (const location of WORKED) {
       const { id } = location;
       for (let level = 1; level < MAX_LOCATION_LEVEL - 1; level += 1) {
         expect(spend(upgradeCost(location, level + 1)), `${id} @${level}`).toBeGreaterThan(
@@ -286,7 +315,7 @@ describe('what an upgrade costs and what it is', () => {
    * place. Every one is checked for being a sentence rather than a label.
    */
   it('says what each upgrade actually does, in the player’s words', () => {
-    for (const location of EVERY_LOCATION) {
+    for (const location of WORKED) {
       const { id } = location;
       for (let level = 1; level < MAX_LOCATION_LEVEL; level += 1) {
         const note = upgradeNote(location, level) ?? '';
@@ -311,8 +340,13 @@ describe('what an upgrade costs and what it is', () => {
    */
   it('authors the first three by hand and shares the rest', () => {
     expect(LATE_UPGRADE_NOTES).toHaveLength(MAX_LOCATION_LEVEL - 1 - AUTHORED_UPGRADE_NOTES);
-    for (const location of EVERY_LOCATION) {
+    for (const location of WORKED) {
       const { id } = location;
+      // A Signal Source has no levels, so no notes (batch A12, 2026-10-23).
+      if (location.upgrades === undefined) {
+        expect(upgradeNote(location, 1), id).toBeNull();
+        continue;
+      }
       for (let level = 1; level <= AUTHORED_UPGRADE_NOTES; level += 1) {
         expect(upgradeNote(location, level), `${id} -> ${level + 1}`).toBe(
           location.upgrades[level - 1],
@@ -402,7 +436,7 @@ describe('what every upgrade is made of', () => {
   });
 
   it('bills every location at every level in that ratio, and in nothing else', () => {
-    for (const location of EVERY_LOCATION) {
+    for (const location of WORKED) {
       const { id } = location;
       for (let level = 1; level < MAX_LOCATION_LEVEL; level += 1) {
         const cost = upgradeCost(location, level);
@@ -437,11 +471,11 @@ describe('what every upgrade is made of', () => {
   it('opens where the maintainer put it and tops out five figures up', () => {
     // The first upgrade is 4.5 times the location's figure now (the old upgrade to level 4), so the
     // opening spread is that of the catalogue's 80 to 460 planks, times 4.95.
-    const opening = EVERY_LOCATION.map((location) => upgradeCost(location, 1)?.planks ?? 0);
+    const opening = WORKED.map((location) => upgradeCost(location, 1)?.planks ?? 0);
     expect(Math.min(...opening)).toBeGreaterThanOrEqual(300);
     expect(Math.max(...opening)).toBeLessThanOrEqual(3_000);
 
-    const final = EVERY_LOCATION.map(
+    const final = WORKED.map(
       (location) => upgradeCost(location, MAX_LOCATION_LEVEL - 1)?.planks ?? 0,
     );
     expect(Math.min(...final)).toBeGreaterThan(2_000);

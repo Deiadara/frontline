@@ -373,6 +373,15 @@ describe('officer injury (§D4)', () => {
    *     the correct answer for a duration and the wrong answer for a schedule, and it is exactly the
    *     distinction `time/zone.ts` is about.
    */
+  it('takes Saint Ferrous`s share off the hours, and never runs below none', () => {
+    const hurt = new Date('2026-10-18T12:00:00.000Z');
+    const hours = (percent: number) =>
+      (Date.parse(officerRecoveryAt(hurt, percent)) - hurt.getTime()) / 3_600_000;
+    expect(hours(20)).toBeCloseTo(OFFICER_INJURY_HOURS * 0.8, 9);
+    expect(hours(40)).toBeCloseTo(OFFICER_INJURY_HOURS * 0.6, 9);
+    expect(hours(150)).toBe(0);
+  });
+
   it('runs a fixed number of hours through a midnight and a summer-time change', () => {
     // 23:30 in Athens on the night the clocks go forward (29 March 2026, 03:00 becomes 04:00).
     const hurt = new Date('2026-03-28T21:30:00.000Z');

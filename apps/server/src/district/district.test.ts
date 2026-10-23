@@ -35,7 +35,8 @@ import {
   type Resources,
   startingTraining,
   CITY_LOCATIONS,
-  UNIT_SLOTS_PER_LOCATION,
+  findDistrict,
+  unitSlotsForHolding,
   xpForClock,
 } from '@frontline/shared';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -845,7 +846,10 @@ describe('unit slots (§A1: one pool)', () => {
     const held = repos.city.control(location.id)!;
     repos.city.put({ ...held, holder: { kind: 'crew', baseId: base.id } });
 
-    expect(districtUnitSlots(repos, base).capacity).toBe(bare + UNIT_SLOTS_PER_LOCATION);
+    // Ten beds a point of the district's difficulty since 2026-10-23, where it was a flat 20.
+    expect(districtUnitSlots(repos, base).capacity).toBe(
+      bare + unitSlotsForHolding(findDistrict(location.districtId)!),
+    );
   });
 });
 

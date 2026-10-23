@@ -167,7 +167,7 @@ export function MemberWindow({
                 Reads {describeCardReads(member.card)}, with their Right Hand&rsquo;s lift. At their{' '}
                 {member.cardMark}:{' '}
                 <span className="text-ink-100">
-                  {describeCardBonus(member.card, member.cardMark)}
+                  {describeCardBonus(member.card, member.cardMark, member.cardBoost ?? null)}
                 </span>{' '}
                 for everybody at the table.
               </p>

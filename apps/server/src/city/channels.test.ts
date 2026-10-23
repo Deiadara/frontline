@@ -7,6 +7,7 @@ import {
   type CrewEffects,
   EVERY_LOCATION,
   MAX_LOCATION_LEVEL,
+  isUpgradable,
   bonusesAt,
   BUILDING_MAX_LEVEL,
   gateDefensePercent,
@@ -180,8 +181,17 @@ describe('every channel a location pays into', () => {
 
   it('scales with the level a location has been worked up to', () => {
     // Two switches are the same at every level by ruling: the Tolling Tower and the Reactor Shed.
-    const switches = new Set(['bellfounders-tollingtower', 'blockhouse-reactor']);
-    for (const location of EVERY_LOCATION.filter((one) => !switches.has(one.id))) {
+    // The Tideline's daily buy-now is a rule, the same at every level (2026-10-17).
+    const switches = new Set([
+      'bellfounders-tollingtower',
+      'blockhouse-reactor',
+      'neon-docks-tideline',
+    ]);
+    // Ground that is never worked up has no level to scale with: a city trait is worth how many
+    // you hold (`isFixedGround`, 2026-10-23). The Signal Sources and the Mausoleums.
+    const laddered = EVERY_LOCATION.filter((one) => !switches.has(one.id) && isUpgradable(one));
+    expect(laddered.length).toBeGreaterThan(EVERY_LOCATION.length - 20);
+    for (const location of laddered) {
       const fresh = bonusesAt(location, 1).reduce((sum, bonus) => sum + magnitude(bonus), 0);
       const worked = bonusesAt(location, MAX_LOCATION_LEVEL).reduce(
         (sum, bonus) => sum + magnitude(bonus),

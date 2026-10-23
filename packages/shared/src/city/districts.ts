@@ -4,12 +4,14 @@ import { AllegianceSchema, governmentGarrisonFor, type Allegiance } from '../all
 import { IdSchema } from './../primitives.js';
 import {
   AUTHORED_UPGRADE_NOTES,
-  COMBAT_LEVEL_SCALE,
+  isFixedGround,
   LocationSchema,
+  fiveLevelLadder,
   type HoldBonus,
   type Location,
 } from './locations.js';
 import { envLabel } from './labels.js';
+import { IRONSIDES_MUSTER_GROUND } from './ironsides-ground.js';
 
 /**
  * The city (GDD §A4): ten districts, hard-authored, with the locations inside them.
@@ -271,6 +273,8 @@ export interface UnifiedBonus {
   /** Named, because "you have taken the whole district" deserves to be said out loud. */
   title: string;
   bonus: HoldBonus;
+  /** A second line paid on the same condition (the Docks' two shops, 2026-10-17). */
+  also?: HoldBonus;
 }
 
 /**
@@ -284,43 +288,56 @@ export interface UnifiedBonus {
 export const UNIFIED_BONUSES: Readonly<Record<string, UnifiedBonus>> = {
   'neon-docks': {
     title: 'The Whole Waterfront',
+    // Ashfall rework, batch A2 (maintainer, 2026-10-17): the supply run and the Broker, flat 15%
+    // each. It was twelve points off market prices.
     /*
      * Everything in this city that was not made here came over this quay, and a crew that holds
      * all of it is buying at the price the boat charged rather than the price the street does.
      *
-     * Deliberately not another resource line: the Docks already pay caps at the Tideline and
-     * supplies at the Pumphouse and the Galley, and a unified bonus that paid a third of the same
-     * would make finishing the district indistinguishable from farming its best hold.
+     * Deliberately not another resource line: the Docks already pay oil at the Pumphouse and
+     * supplies at the Galley, and a unified bonus that paid more of the same would make finishing
+     * the district indistinguishable from farming its best hold.
      */
-    bonus: { kind: 'market_discount', percent: 12 },
+    bonus: { kind: 'supply_discount', percent: 15 },
+    also: { kind: 'broker_rate', percent: 15 },
   },
   steelbelt: {
-    title: 'Run of the Belt',
-    // Cut from 10 with every general muster cut (maintainer, 2026-10-01).
-    bonus: { kind: 'muster_cost', percent: 2 },
+    // Ashfall rework, batch A4 (maintainer, 2026-10-17): the Belt's haulers, fed off the works
+    // canteen and carrying for the works, so Carrier-tier units muster with no supplies and carry a
+    // quarter more. It was 2% off every muster, as Run of the Belt.
+    title: 'Hauled Off the Belt',
+    bonus: { kind: 'tier_supplies_free', tier: 'carrier' },
+    also: { kind: 'tier_loot', tier: 'carrier', percent: 25 },
   },
   'chrome-row': {
-    title: 'The Row Runs For You',
-    // Downtown end to end: everybody who moves anything in this city owes somebody here, and
-    // every crew you send out is back sooner for it. Deliberately not more morale: the Regal
-    // and the Cracked Anvil are already in this district and pay in exactly that.
-    bonus: { kind: 'mission_speed', percent: 10 },
+    title: 'The Row Keeps the Books',
+    // Ashfall rework, batch A6 (maintainer, 2026-10-18): downtown end to end, and every feat you
+    // collect pays 20% more resources and XP. Items, units, boosts and pages as written.
+    bonus: { kind: 'feat_reward', percent: 20 },
   },
   undergrid: {
-    title: 'Hand on the Power Spine',
-    bonus: { kind: 'build_speed', percent: 12 },
+    // Batch A8 (maintainer, 2026-10-19): every research rung 20% cheaper, a plain share after the
+    // Lab's cut. It was 12% faster building.
+    title: 'The Spine Pays for Research',
+    bonus: { kind: 'research_cost_cut', percent: 20 },
   },
   annexes: {
-    title: 'The Faculty Answers To You',
-    bonus: { kind: 'unit_stealth', percent: 20 },
+    // Batch A9 (maintainer, 2026-10-19): units above 50 stealth in the fight 10% stronger, damage
+    // and vitality both. It was 20% stealth.
+    title: 'Nobody Sees You Coming',
+    bonus: { kind: 'stealth_strength', percent: 10 },
   },
   'glasshouse-fields': {
+    // Ashfall rework, batch A5 (maintainer, 2026-10-17): every unit's supplies line 20% cheaper,
+    // a plain share. The name still fits: the belt feeds whoever musters. It was 15% muster speed.
     title: 'The Green Belt Is Fed',
-    bonus: { kind: 'muster_speed', percent: 15 },
+    bonus: { kind: 'muster_supplies_cut', percent: 20 },
   },
   blacksite: {
-    title: 'The Garrison Is Yours',
-    bonus: { kind: 'unit_offense', percent: 15 },
+    // Batch A11 (maintainer, 2026-10-23): +5% damage on every unit attacking a gate, as the
+    // principal or an attacking ally. It was "The Garrison Is Yours", +15% unit offense everywhere.
+    title: 'Taught to Take Walls',
+    bonus: { kind: 'gate_assault', percent: 5 },
   },
   ccs: {
     title: 'The Spire Is Taken',
@@ -397,10 +414,16 @@ function locationsIn(districtId: string, entries: readonly LocationEntry[]): Loc
 function assertPlayable(location: Location): void {
   const { id } = location;
   if (location.bonuses.length === 0) throw new Error(`${id} is worth nothing to hold`);
-  if (location.upgrades.length !== AUTHORED_UPGRADE_NOTES) {
+  // A city trait is fixed ground: no price and no notes, and nothing else may be. Signal Sources
+  // (batch A12) and, since 2026-10-23, the Mausoleums. See `isFixedGround`.
+  const fixed = location.upgradeCost === undefined && location.upgrades === undefined;
+  if (fixed !== isFixedGround(location)) {
+    throw new Error(`${id}: only a city trait, and every one, is ground with no levels`);
+  }
+  if (!fixed && location.upgrades?.length !== AUTHORED_UPGRADE_NOTES) {
     throw new Error(`${id} needs ${AUTHORED_UPGRADE_NOTES} upgrade notes`);
   }
-  if (!Number.isInteger(location.upgradeCost) || location.upgradeCost <= 0) {
+  if (!fixed && (!Number.isInteger(location.upgradeCost) || (location.upgradeCost ?? 0) <= 0)) {
     throw new Error(`${id} has no upgrade price, so it can never be worked up`);
   }
   if (location.labels.length === 0) {
@@ -469,14 +492,17 @@ const ASHFALL: readonly WithoutCity<District>[] = [
     locations: locationsIn('neon-docks', [
       {
         slug: 'tideline',
-        name: 'The Tideline Market',
+        name: 'Tideline Market',
         icon: 'market',
         blurb: 'Awnings, arguments, and a hundred people moving goods nobody has papers for.',
-        reward: 'A cut of everything that changes hands.',
-        bonuses: [{ kind: 'resource', resource: 'caps', perHour: 30 }],
+        reward:
+          'The Runner sets up here first. Once a day you take one of his lots at the opening price, before anybody else can bid.',
+        // Ashfall rework, batch A2 (maintainer, 2026-10-17): the daily buy-now, the same at every
+        // level. It replaced A1's supply and Broker rates, which moved to the whole district.
+        bonuses: [{ kind: 'runner_buy_now' }],
         labels: [L('crammed', 2), L('noisy', 2), L('wet', 1)],
         contexts: ['urban'],
-        baseDefense: 3,
+        weight: 3,
         upgradeCost: 130,
         upgrades: [
           'The pitches are numbered and rented instead of fought over.',
@@ -490,11 +516,15 @@ const ASHFALL: readonly WithoutCity<District>[] = [
         name: 'Dockside Pumphouse',
         icon: 'water_works',
         blurb: 'Intake screens, settling beds and a pumphouse under a corrugated roof.',
-        reward: 'Supplies, because clean water is most of what growing it takes.',
-        bonuses: [{ kind: 'resource', resource: 'supplies', perHour: 26 }],
+        reward:
+          'Oil. What settles out of the harbour water is half fuel, and the pumps skim it off for you.',
+        // Ashfall rework, batch A1 (maintainer, 2026-10-17): oil only, no supplies.
+        bonuses: [
+          { kind: 'resource', resource: 'oil', perHour: 25, ladder: fiveLevelLadder(25, 70) },
+        ],
         labels: [L('wet', 2), L('noisy', 1), L('crammed', 1)],
         contexts: ['indoor'],
-        baseDefense: 3,
+        weight: 3,
         upgradeCost: 150,
         upgrades: [
           'Better plumbing: the leaking main under the yard is dug up and replaced.',
@@ -512,10 +542,16 @@ const ASHFALL: readonly WithoutCity<District>[] = [
           'Cut by hand under the old customs line, shored with railway sleepers, and in continuous use since before anybody now alive.',
         reward:
           'Every crew you send anywhere is back sooner. There is a shorter way and you own it.',
-        bonuses: [{ kind: 'mission_speed', percent: 12 }],
+        /*
+         * Ashfall rework, batch A1 (maintainer, 2026-10-17): 5% scaling up to 15% off every
+         * mission, in any city. Written as points into the mission clock (a divisor after
+         * `missionSpeedCut`), chosen so the time saved reads 5, 7, 9, 11 and 15% by level, as the
+         * Printworks Tunnels are; `fiveLevelLadder(5, 15)` as points saves 5, 7, 8, 10 and 13%.
+         */
+        bonuses: [{ kind: 'mission_speed', percent: 5, ladder: [5, 8, 10, 12, 18] }],
         labels: [L('crammed', 2), L('dark', 2), L('eerie', 1)],
         contexts: ['underground'],
-        baseDefense: 4,
+        weight: 4,
         upgradeCost: 250,
         upgrades: [
           'The flooded section is pumped and the shoring replaced. It is safe at a run.',
@@ -529,15 +565,14 @@ const ASHFALL: readonly WithoutCity<District>[] = [
         name: 'The Wet Galley',
         icon: 'soup_kitchen',
         blurb: 'Trestle tables, a queue that starts before dawn, and two women who never sit down.',
-        reward: 'Supplies off the ration line, and a crew that has eaten fights like one.',
+        reward: 'Supplies off the ration line: whatever the queue does not eat comes to you.',
+        // Ashfall rework, batch A1 (maintainer, 2026-10-17): supplies only, no morale or beds.
         bonuses: [
-          { kind: 'resource', resource: 'supplies', perHour: 14 },
-          { kind: 'unit_morale', flat: 6 },
-          { kind: 'unit_slots', flat: 15 },
+          { kind: 'resource', resource: 'supplies', perHour: 25, ladder: fiveLevelLadder(25, 70) },
         ],
         labels: [L('crammed', 2), L('noisy', 2)],
         contexts: ['indoor', 'urban'],
-        baseDefense: 1,
+        weight: 1,
         upgradeCost: 100,
         upgrades: [
           'A second serving line, so the queue clears before the food does.',
@@ -549,19 +584,18 @@ const ASHFALL: readonly WithoutCity<District>[] = [
       // People have been living on the moored barges longer than anybody has been calling it a slum.
       {
         slug: 'barges',
-        name: 'The Moored Barges',
+        name: 'Moored Barges',
         icon: 'refugee_camp',
         blurb:
           'Two thousand people along the green belt fence, in whatever they could carry, because the food is on the other side of it.',
         reward:
           'More people than any building in your district could house, and every one of them looking for a reason to be useful.',
-        bonuses: [
-          { kind: 'unit_slots', flat: 50 },
-          { kind: 'resource', resource: 'caps', perHour: 6 },
-        ],
+        // Ashfall rework, batch A2 (maintainer, 2026-10-17): unit slots only, +20 a level with the
+        // last step double. No caps.
+        bonuses: [{ kind: 'unit_slots', flat: 30, ladder: [30, 50, 70, 90, 130] }],
         labels: [L('crammed', 2), L('wet', 1), L('noisy', 1)],
         contexts: ['open_ground', 'urban'],
-        baseDefense: 1,
+        weight: 1,
         upgradeCost: 170,
         upgrades: [
           'Standpipes and latrines. The camp stops being an outbreak waiting to happen.',
@@ -580,37 +614,30 @@ const ASHFALL: readonly WithoutCity<District>[] = [
         icon: 'watchtower',
         blurb:
           'A lattice mast with a cabin on top, a working pair of glasses, and a line of sight over four districts.',
-        reward: 'Everything your spies do, they do better: everywhere in the city, not just here.',
-        bonuses: [
-          /*
-           * 38: the tower's own 20, plus the sight of one district and the second scouting party it
-           * paid until scouting left the game (2026-09-29), each converted at what `perkWorth` prices
-           * one whole thing on a `wide` channel, nine points. It scales on `LEVEL_SCALE` like every
-           * percentage, so the tower is still the best intel ground in the city at every level.
-           */
-          { kind: 'intel', percent: 38 },
-        ],
-        labels: [L('elevated', 2), L('windy', 2), L('open', 1)],
+        reward:
+          'A Signal Source: the mast the Cyphons on this side of the river take their orders off.',
+        /*
+         * A Signal Source (batch A12, maintainer 2026-10-23) and nothing else: holding it opens the
+         * Cyphon, and every Source held raises their cap by fifty and their evasion by five.
+         * It was location upgrades and gate raises sooner.
+         */
+        bonuses: [{ kind: 'signal_source' }],
+        labels: [L('elevated', 2), L('windy', 2)],
         contexts: ['open_ground', 'urban'],
-        baseDefense: 5,
-        upgradeCost: 240,
-        upgrades: [
-          'The cabin is glazed and manned around the clock instead of at somebody’s convenience.',
-          'Optics off a dead Combine spotter post, and somebody who knows how to use them.',
-          'A relay to your own district, so what is seen here is known there within the minute.',
-        ],
+        weight: 5,
       },
 
       {
         slug: 'chandler',
-        name: 'The Chandlery',
+        name: 'Chandlery',
         icon: 'pawn_shop',
         blurb: 'A barred window, a long counter, and a back room with better stock.',
         reward: 'A smaller cut, and a fence who moves what a raid brings back.',
-        bonuses: [{ kind: 'loot_capacity', percent: 15 }],
+        // Ashfall rework, batch A2 (maintainer, 2026-10-17).
+        bonuses: [{ kind: 'loot_capacity', percent: 5, ladder: fiveLevelLadder(5, 15) }],
         labels: [L('crammed', 2), L('dark', 1), L('wet', 1)],
         contexts: ['indoor', 'urban'],
-        baseDefense: 1,
+        weight: 1,
         upgradeCost: 80,
         upgrades: [
           'The back room is cleared and shelved. Twice the stock, half the arguments.',
@@ -671,19 +698,18 @@ const ASHFALL: readonly WithoutCity<District>[] = [
     locations: locationsIn('steelbelt', [
       {
         slug: 'press',
-        name: 'No. 4 Press House',
+        name: 'Press House',
         icon: 'scrap_press',
         blurb: 'Baling presses and a sorting floor that has not stopped since before the war.',
         reward: 'Scrap, steadily, for as long as you hold it.',
+        // Ashfall rework, batch A3 (maintainer, 2026-10-17): scrap only, +25 a level with the last
+        // step double. No planks.
         bonuses: [
-          { kind: 'resource', resource: 'scrap', perHour: 24 },
-          // §D5b: a press takes wrecks apart, and a wreck is not all metal. Mirrors the Scrapyard
-          // building, which yields both for the same reason.
-          { kind: 'resource', resource: 'planks', perHour: 18 },
+          { kind: 'resource', resource: 'scrap', perHour: 40, ladder: [40, 65, 90, 115, 165] },
         ],
         labels: [L('noisy', 3), L('crammed', 2)],
         contexts: ['urban', 'indoor'],
-        baseDefense: 2,
+        weight: 2,
         upgradeCost: 160,
         upgrades: [
           'The second baler comes back online and the sorting floor stops backing up.',
@@ -693,23 +719,51 @@ const ASHFALL: readonly WithoutCity<District>[] = [
       },
 
       {
-        slug: 'bonefield',
-        name: "The Breaker's Yard",
+        // The Breaker's Yard until batch A8 (maintainer, 2026-10-19), with the id following the name.
+        slug: 'junkyard',
+        name: 'Junkyard',
         icon: 'war_machine_graveyard',
         blurb: 'A field of dead armour, half of it sunk, some of it not as dead as it looks.',
         reward:
-          'Hulls, plate and running gear, and troops that come back from more than they should.',
-        bonuses: [{ kind: 'unit_vitality', percent: 10 }],
-        labels: [L('open', 2), L('eerie', 2), L('toxic', 1)],
+          'Where the Colossus is put together, out of everything the field ever buried. Work the yard up and it comes out heavier, and at the top it walks over whatever cannot get out of its way.',
+        /*
+         * Batch A8 (maintainer, 2026-10-19), replacing A3's components and machine cut entirely:
+         * the one place the Colossus is mustered (with its blueprint, Gauntlet 15 and Scrapyard 18),
+         * +150 vitality and +75 damage on it a level, the last step double, and a golden SQUASH at
+         * level 5.
+         */
+        bonuses: [
+          {
+            kind: 'unit_stat_flat',
+            stat: 'vitality',
+            flat: 150,
+            unitId: 'the_colossus',
+            ladder: [150, 300, 450, 600, 900],
+          },
+          {
+            kind: 'unit_stat_flat',
+            stat: 'offense',
+            flat: 75,
+            unitId: 'the_colossus',
+            ladder: [75, 150, 225, 300, 450],
+          },
+          {
+            kind: 'unit_modifier',
+            unitId: 'the_colossus',
+            modifier: 'squash',
+            golden: true,
+            fromLevel: 5,
+          },
+        ],
+        labels: [L('eerie', 2), L('toxic', 1)],
         contexts: ['open_ground'],
-        baseDefense: 6,
+        weight: 6,
         upgradeCost: 300,
         upgrades: [
           'A gantry crane over the north field. Whole hulls instead of what could be carried.',
           'The sunk row is dug out and drained: the best of it was always at the bottom.',
           'A cutting shop on site, so what leaves is stock rather than wreckage.',
         ],
-        levelScale: COMBAT_LEVEL_SCALE,
       },
 
       {
@@ -717,11 +771,13 @@ const ASHFALL: readonly WithoutCity<District>[] = [
         name: 'Toolhouse Pawn',
         icon: 'pawn_shop',
         blurb: 'A barred window, a long counter, and a back room with better stock.',
-        reward: 'A smaller cut, and a fence who moves what a raid brings back.',
-        bonuses: [{ kind: 'loot_capacity', percent: 15 }],
+        reward:
+          'A pawnbroker on the Belt who takes whatever your crews bring back and pays it out in caps.',
+        // Ashfall rework, batch A3 (maintainer, 2026-10-17): caps off every job, nothing else.
+        bonuses: [{ kind: 'mission_caps', percent: 10, ladder: fiveLevelLadder(10, 20) }],
         labels: [L('crammed', 3), L('dark', 1)],
         contexts: ['indoor', 'urban'],
-        baseDefense: 1,
+        weight: 1,
         upgradeCost: 80,
         upgrades: [
           'The back room is cleared and shelved. Twice the stock, half the arguments.',
@@ -733,21 +789,31 @@ const ASHFALL: readonly WithoutCity<District>[] = [
       // A drained slag pit the shift kids ride. Industrial ground put to a use nobody planned.
       {
         slug: 'ramp',
-        name: 'The Slag Bowl',
+        name: 'Slag Bowl',
         icon: 'skate_ground',
         blurb: 'A drained reservoir the kids took over, and then the couriers after them.',
-        reward: 'Everything you field moves faster.',
-        bonuses: [{ kind: 'unit_speed', percent: 12 }],
-        labels: [L('open', 3), L('hot', 1)],
+        reward:
+          'The kids who ride the bowl grow up into the rabble you field: steadier under fire and harder to hit.',
+        // Ashfall rework, batch A3 (maintainer, 2026-10-17): rabble only, morale and evasion.
+        bonuses: [
+          { kind: 'unit_morale', tier: 'rabble', flat: 5, ladder: fiveLevelLadder(5, 10) },
+          {
+            kind: 'unit_stat_flat',
+            stat: 'evasion',
+            tier: 'rabble',
+            flat: 5,
+            ladder: fiveLevelLadder(5, 10),
+          },
+        ],
+        labels: [L('hot', 1)],
         contexts: ['open_ground'],
-        baseDefense: 1,
+        weight: 1,
         upgradeCost: 130,
         upgrades: [
           'The cracked half is resurfaced, which doubles the usable ground.',
           'Lights on poles. The couriers train after dark, which is when they work.',
           'A run built out to the street, so the practice is the route rather than a shape.',
         ],
-        levelScale: COMBAT_LEVEL_SCALE,
       },
 
       {
@@ -757,14 +823,16 @@ const ASHFALL: readonly WithoutCity<District>[] = [
         blurb:
           'Four pumps under a sagging canopy, a shop with nothing in it, and tanks underneath that turned out to be mostly full.',
         reward:
-          'Oil out of the ground, and the scrap off everything anybody abandoned on the forecourt.',
+          'Oil out of the ground, and at the top of the ladder a tanker of it for the Generator: its burn takes 30% off the build queue rather than 25%.',
+        // Ashfall rework, batch A4 (maintainer, 2026-10-17): oil only, +20 a level with the last
+        // step double, and the Generator's burn five points deeper at level 5. No scrap.
         bonuses: [
-          { kind: 'resource', resource: 'oil', perHour: 18 },
-          { kind: 'resource', resource: 'scrap', perHour: 8 },
+          { kind: 'resource', resource: 'oil', perHour: 30, ladder: [30, 50, 70, 90, 130] },
+          { kind: 'build_boost_extra', percent: 5, ladder: [0, 0, 0, 0, 5] },
         ],
-        labels: [L('open', 2), L('toxic', 2)],
+        labels: [L('toxic', 2)],
         contexts: ['open_ground', 'urban'],
-        baseDefense: 2,
+        weight: 2,
         upgradeCost: 120,
         upgrades: [
           'The underground tanks are pumped out properly instead of siphoned by hand.',
@@ -776,15 +844,45 @@ const ASHFALL: readonly WithoutCity<District>[] = [
       // Named, not renamed: it puts Cyberhounds on the roster, by id. See `units/catalog.ts`.
       {
         slug: 'kennels',
-        name: 'The Doghouse',
+        name: 'Doghouse',
         icon: 'doghouse',
         blurb:
           'Kennels under the flyover, a surgery at the back, and forty animals that go quiet when the right person walks in.',
-        reward: 'Working dogs, augmented, and handlers who have done this before.',
-        bonuses: [{ kind: 'intimidation', flat: 6 }],
+        reward:
+          'Working dogs, augmented, and handlers who have done this before. The hounds raised here are yours, and the best of them look after your rabble.',
+        /*
+         * Ashfall rework, batch A4 (maintainer, 2026-10-17): exactly the Kennels. Holding it opens
+         * the Cyberhounds (their requirement names both places), every level makes them tougher
+         * and harder-hitting, and at level 5 they are GOOD BOYs. No intimidation. Held with the
+         * Kennels, both ladders pay, and GOOD BOY is GOOD BOY II (`units/tag-levels.ts`).
+         */
+        bonuses: [
+          {
+            kind: 'unit_stat_flat',
+            stat: 'armor',
+            flat: 5,
+            unitId: 'cyber_dogs',
+            ladder: fiveLevelLadder(5, 30),
+          },
+          {
+            kind: 'unit_stat_flat',
+            stat: 'vitality',
+            flat: 30,
+            unitId: 'cyber_dogs',
+            ladder: fiveLevelLadder(30, 180),
+          },
+          {
+            kind: 'unit_stat_flat',
+            stat: 'offense',
+            flat: 30,
+            unitId: 'cyber_dogs',
+            ladder: fiveLevelLadder(30, 180),
+          },
+          { kind: 'unit_mark', unitId: 'cyber_dogs', mark: 'good_boy', fromLevel: 5 },
+        ],
         labels: [L('noisy', 3), L('crammed', 1), L('dark', 1)],
         contexts: ['urban', 'indoor'],
-        baseDefense: 3,
+        weight: 3,
         upgradeCost: 180,
         upgrades: [
           'The surgery gets a clean room, and the survival rate stops being a talking point.',
@@ -797,24 +895,43 @@ const ASHFALL: readonly WithoutCity<District>[] = [
       // got a canteen: the shift has to eat somewhere.
       {
         slug: 'canteen',
-        name: 'The Shift Canteen',
+        name: 'Shift Canteen',
         icon: 'soup_kitchen',
         blurb: 'Trestle tables, a queue that starts before dawn, and two women who never sit down.',
-        reward: 'Supplies off the ration line, and a crew that has eaten fights like one.',
-        bonuses: [
-          { kind: 'resource', resource: 'supplies', perHour: 14 },
-          { kind: 'unit_morale', flat: 6 },
-          { kind: 'unit_slots', flat: 15 },
-        ],
+        reward:
+          'The canteen feeds one kind of your rabble before every shift: name them, and they hit harder and take more.',
+        // Ashfall rework, batch A4 (maintainer, 2026-10-17): one Rabble unit type, named by the
+        // holder on the Reactor Shed's picker and locked 12 hours, +10 rising to +50 damage and
+        // vitality. No supplies, morale or beds.
+        bonuses: [{ kind: 'canteen_choice', flat: 10, ladder: fiveLevelLadder(10, 50) }],
         labels: [L('crammed', 2), L('noisy', 2), L('hot', 1)],
         contexts: ['indoor', 'urban'],
-        baseDefense: 1,
+        weight: 1,
         upgradeCost: 100,
         upgrades: [
           'A second serving line, so the queue clears before the food does.',
           'Cold store out the back. Nothing is thrown away at the end of a day any more.',
           'Bread ovens. People come here who did not have to, which is worth more than the bread.',
         ],
+      },
+
+      {
+        slug: 'outpost',
+        name: 'Scrap Outpost',
+        icon: 'watchtower',
+        blurb:
+          'A timber tower at the corner of the palisade, a cabin of welded sheet on top, and a lamp that is never out.',
+        reward:
+          'A Signal Source: somebody strung an aerial off the cabin roof, and it reaches further than the tower does.',
+        /*
+         * A Signal Source (batch A12, maintainer 2026-10-23) and nothing else: holding it opens the
+         * Cyphon, and every Source held raises their cap by fifty and their evasion by five. New
+         * that day, on the watchtower left of the Press House in the painting.
+         */
+        bonuses: [{ kind: 'signal_source' }],
+        labels: [L('elevated', 2), L('windy', 2)],
+        contexts: ['open_ground'],
+        weight: 2,
       },
     ]),
   },
@@ -831,25 +948,30 @@ const ASHFALL: readonly WithoutCity<District>[] = [
     blurb:
       'What is left of downtown: bank halls turned into markets, a picture house that never closed, and a transmitter mast nobody has managed to hold for a whole season.',
     locations: locationsIn('chrome-row', [
+      // The Exchange until the Ashfall rework, batch A6 (maintainer, 2026-10-18): the Courtroom, with
+      // the id following the name.
       {
-        slug: 'exchange',
-        name: 'The Exchange',
-        icon: 'downtown_market',
+        slug: 'courtroom',
+        name: 'Courtroom',
+        icon: 'trophy_hall',
         blurb:
-          'The old exchange floor, still trading, with the board on the wall repainted every morning by somebody who knows.',
-        reward: 'Every trade in the city is quoted to you at a better number than to anybody else.',
-        bonuses: [
-          { kind: 'market_discount', percent: 10 },
-          { kind: 'resource', resource: 'caps', perHour: 12 },
-        ],
-        labels: [L('noisy', 3), L('crammed', 2), L('open', 1)],
+          'The old exchange floor turned into a court nobody appointed: every crew that comes before it is judged, and the verdicts hang on the wall.',
+        reward:
+          'Every kind of enemy you have beaten while you sit in judgement pays you, every day, and the court’s own standing pays you experience on top.',
+        /*
+         * Arca's Trophy Hall, exactly (maintainer, 2026-10-18): a daily pay for every unit type
+         * killed while it is held, at the hall's level, and the XP a type both halls now pay
+         * (`TROPHY_XP_PER_TYPE`). A separate source from the Trophy Hall: each pays its own.
+         */
+        bonuses: [{ kind: 'trophies' }],
+        labels: [L('noisy', 3), L('crammed', 2)],
         contexts: ['indoor', 'urban'],
-        baseDefense: 4,
+        weight: 4,
         upgradeCost: 170,
         upgrades: [
-          'Your people are on the floor at open, which is where the day’s price is decided.',
-          'A seat on the board. The number goes up when you say it does.',
-          'The clearing book runs through your hands. Everyone else trades on your terms.',
+          'A bench that does not wobble and a clerk who writes every verdict down.',
+          'The gallery is rebuilt, and the city comes to watch the losers named.',
+          'Every judgement is printed and posted. Crews that lost to you read it twice.',
         ],
       },
 
@@ -859,37 +981,46 @@ const ASHFALL: readonly WithoutCity<District>[] = [
         icon: 'broadcast_tower',
         blurb:
           'A mast with a working transmitter, and whoever holds it decides what the city hears.',
-        reward: 'Your name arrives before your people do.',
-        bonuses: [{ kind: 'intimidation', flat: 10 }],
-        labels: [L('elevated', 3), L('windy', 2), L('open', 1)],
+        reward:
+          'A Signal Source: the transmitter still works, and the Cyphons listen to nothing else.',
+        /*
+         * A Signal Source (batch A12, maintainer 2026-10-23) and nothing else: holding it opens the
+         * Cyphon, and every Source held raises their cap by fifty and their evasion by five.
+         * It was Signals on every officer and stealth on Wonders and Specialists.
+         */
+        bonuses: [{ kind: 'signal_source' }],
+        labels: [L('elevated', 3), L('windy', 2)],
         contexts: ['open_ground'],
-        baseDefense: 5,
-        upgradeCost: 150,
-        upgrades: [
-          'Output doubled. The signal reaches the upper levels for the first time.',
-          'A standby set, so being knocked off air stops being a thing that happens.',
-          'Your own hour, every evening, and the city has started planning around it.',
-        ],
+        weight: 5,
       },
 
       {
         slug: 'overlook',
-        name: 'The Overlook',
+        name: 'Overlook',
         icon: 'high_ground',
         blurb:
           'A roofline, a water tower, a spoil heap. Whatever counts as looking down around here.',
-        reward: 'Everything you hold in this city is harder to take off you.',
-        bonuses: [{ kind: 'defense_percent', percent: 12 }],
-        labels: [L('open', 3), L('elevated', 2), L('windy', 1)],
+        reward:
+          'Your specialists learn to shoot from the roofline, and reach further from anywhere.',
+        // Ashfall rework, batch A6 (maintainer, 2026-10-18): Specialist range, 5 to 10. No defence.
+        bonuses: [
+          {
+            kind: 'unit_stat_flat',
+            stat: 'range',
+            tier: 'specialist',
+            flat: 5,
+            ladder: fiveLevelLadder(5, 10),
+          },
+        ],
+        labels: [L('elevated', 2), L('windy', 1)],
         contexts: ['open_ground'],
-        baseDefense: 4,
+        weight: 4,
         upgradeCost: 210,
         upgrades: [
           'Sandbagged firing positions instead of whatever people were crouching behind.',
           'A cut stair up the back, so the position can be reinforced under fire.',
           'Overhead cover and a ready magazine. It stops being a vantage and becomes a work.',
         ],
-        levelScale: COMBAT_LEVEL_SCALE,
       },
 
       {
@@ -897,18 +1028,27 @@ const ASHFALL: readonly WithoutCity<District>[] = [
         name: 'Saint Ferrous',
         icon: 'hospital',
         blurb: 'Four working theatres, a generator, and staff who stayed when the funding did not.',
-        reward: 'What comes back from a fight comes back in better shape.',
-        bonuses: [{ kind: 'unit_vitality', percent: 12 }],
+        reward:
+          'Your hurt officers are back on their feet sooner, and every Stitcher you field works beside the hospital’s own.',
+        /*
+         * Ashfall rework, batch A6 (maintainer, 2026-10-18): injured officers heal 20% scaling to 40%
+         * faster, and the Cold Store's Stitcher aura, 1 to 5 by level. Held with the Cold Store,
+         * the two auras add.
+         */
+        bonuses: [
+          { kind: 'officer_healing', percent: 20, ladder: fiveLevelLadder(20, 40) },
+          // One a level, explicit and not doubled (maintainer, 2026-10-18).
+          { kind: 'stitcher_vitality', flat: 1, ladder: [1, 2, 3, 4, 5] },
+        ],
         labels: [L('crammed', 2), L('noisy', 2), L('eerie', 1)],
         contexts: ['indoor', 'urban'],
-        baseDefense: 3,
+        weight: 3,
         upgradeCost: 170,
         upgrades: [
           'The generator is overhauled, so a theatre stops going dark mid-operation.',
           'A blood bank. The thing they most often ran out of stops running out.',
           'A trauma bay at the door. The ones who used to die on the step do not.',
         ],
-        levelScale: COMBAT_LEVEL_SCALE,
       },
 
       {
@@ -918,11 +1058,13 @@ const ASHFALL: readonly WithoutCity<District>[] = [
         blurb:
           'The one in the middle of the district: a long coat, a raised fist, and a plinth every road in Chrome Row runs past.',
         reward:
-          'It is what they are fighting for. A crew that holds it walks into a fight harder to frighten.',
-        bonuses: [{ kind: 'unit_morale', flat: 10 }],
-        labels: [L('open', 4), L('elevated', 1)],
+          'It is what they are fighting for. Name the kind of fighter it stands for, and every one of them stands taller.',
+        // Ashfall rework, batch A6 (maintainer, 2026-10-18): one tier named, never the Carriers,
+        // +15 morale rising to +25 on every unit of it. Nothing else.
+        bonuses: [{ kind: 'tier_morale_choice', flat: 15, ladder: fiveLevelLadder(15, 25) }],
+        labels: [L('elevated', 1)],
         contexts: ['open_ground', 'urban'],
-        baseDefense: 4,
+        weight: 4,
         upgradeCost: 120,
         upgrades: [
           'The plinth is scrubbed and the name re-cut. People stop to read it again.',
@@ -937,11 +1079,20 @@ const ASHFALL: readonly WithoutCity<District>[] = [
         icon: 'cinema',
         blurb:
           'Eight hundred seats, a projector somebody has kept running out of stubbornness, and four reels left.',
-        reward: 'Two hours somewhere else. A crew that gets that fights differently the next day.',
-        bonuses: [{ kind: 'unit_morale', flat: 12 }],
+        reward:
+          'Two hours somewhere else. Your officers come out of it better talkers, liars and know-alls.',
+        // Ashfall rework, batch A6 (maintainer, 2026-10-18): four officer skills, 5 to 10. No morale.
+        bonuses: (['diplomacy', 'improvisation', 'deception', 'encyclopedia'] as const).map(
+          (attribute) => ({
+            kind: 'officer_skill' as const,
+            attribute,
+            flat: 5,
+            ladder: fiveLevelLadder(5, 10),
+          }),
+        ),
         labels: [L('dark', 3), L('crammed', 2), L('eerie', 1)],
         contexts: ['indoor'],
-        baseDefense: 2,
+        weight: 2,
         upgradeCost: 100,
         upgrades: [
           'The projector is rebuilt and the sound comes back. It stops being a silent film.',
@@ -956,11 +1107,14 @@ const ASHFALL: readonly WithoutCity<District>[] = [
         icon: 'tavern',
         blurb:
           'Low ceiling, long bar, and a corner table that has been the same three people’s corner table for twenty years.',
-        reward: 'A room where the city’s hardest people drink, and somebody who can introduce you.',
-        bonuses: [{ kind: 'unit_morale', flat: 5 }],
+        reward:
+          'A room where the city’s hardest people drink, and the smith in the corner plates whatever you have bolted on.',
+        // Ashfall rework, batch A6 (maintainer, 2026-10-18): armour per modification a unit wears,
+        // 5 to 10 each. No morale.
+        bonuses: [{ kind: 'modification_armor', flat: 5, ladder: fiveLevelLadder(5, 10) }],
         labels: [L('crammed', 3), L('noisy', 2), L('dark', 1)],
         contexts: ['indoor', 'urban'],
-        baseDefense: 3,
+        weight: 3,
         upgradeCost: 130,
         upgrades: [
           'The cellar is restocked and the back room is yours whenever you want it.',
@@ -975,11 +1129,16 @@ const ASHFALL: readonly WithoutCity<District>[] = [
         icon: 'arcade',
         blurb:
           'Forty cabinets, nine of them working, and a change machine that has never been robbed.',
-        reward: 'Reflex work disguised as an evening off. Recruits come off the bench quicker.',
-        bonuses: [{ kind: 'muster_speed', percent: 12 }],
+        reward:
+          'Forty cabinets and a change machine that has never been robbed. The take is yours.',
+        // Ashfall rework, batch A6 (maintainer, 2026-10-18): caps only, +30 a level, the last step
+        // double. No muster speed.
+        bonuses: [
+          { kind: 'resource', resource: 'caps', perHour: 70, ladder: [70, 100, 130, 160, 220] },
+        ],
         labels: [L('noisy', 3), L('dark', 2), L('crammed', 1)],
         contexts: ['indoor', 'urban'],
-        baseDefense: 1,
+        weight: 1,
         upgradeCost: 100,
         upgrades: [
           'Half the dead cabinets are cannibalised into working ones.',
@@ -1007,15 +1166,18 @@ const ASHFALL: readonly WithoutCity<District>[] = [
         name: 'Undergrid Substation',
         icon: 'power_station',
         blurb:
-          'A Combine switching yard off the old trunk, with a bunded tank farm behind it for the standby sets.',
-        // §A1 took the district grid out of the game, and a location that fed it would now feed
-        // nothing. Re-pointed at the fuel bunkers behind the yard rather than dropped: this was one of
-        // the strongest holds on the map, and a place worth taking that pays nothing is a dead marker.
-        reward: 'Fuel by the drum, off the standby tanks nobody has come back to meter.',
-        bonuses: [{ kind: 'resource', resource: 'oil', perHour: 20 }],
+          'The generator of the city: a Combine switching yard off the old trunk, and every lamp from here to the river hangs off it.',
+        reward:
+          'Your hand on the city’s power. Throw it off and the streets go dark, and on a cold day they go cold.',
+        /*
+         * Ashfall rework, batch A7 (maintainer, 2026-10-19): a holder switch, ON or OFF, on the
+         * lamps' pattern and 6-hour cooldown. ON changes nothing; OFF lays Dark (and Cold on a cold
+         * day) at the level's tier over the district, or IV over the city at level 5. Taken ON.
+         */
+        bonuses: [{ kind: 'power_switch' }],
         labels: [L('noisy', 2), L('toxic', 2), L('crammed', 1)],
         contexts: ['urban'],
-        baseDefense: 5,
+        weight: 5,
         upgradeCost: 230,
         upgrades: [
           'The cracked tank at the north end is patched and brought back into service.',
@@ -1025,19 +1187,40 @@ const ASHFALL: readonly WithoutCity<District>[] = [
       },
 
       {
-        slug: 'vault9',
-        name: 'Transformer Vault 9',
-        icon: 'power_station',
+        // Transformer Vault 9 until the Ashfall rework, batch A7 (maintainer, 2026-10-19), with the
+        // id following the name.
+        slug: 'frankenstein',
+        name: 'Frankenstein’s Lab',
+        icon: 'mad_scientist_lair',
         blurb:
-          'A Combine switching yard off the old trunk, with a bunded tank farm behind it for the standby sets.',
-        // §A1 took the district grid out of the game, and a location that fed it would now feed
-        // nothing. Re-pointed at the fuel bunkers behind the yard rather than dropped: this was one of
-        // the strongest holds on the map, and a place worth taking that pays nothing is a dead marker.
-        reward: 'Fuel by the drum, off the standby tanks nobody has come back to meter.',
-        bonuses: [{ kind: 'resource', resource: 'oil', perHour: 20 }],
+          'A transformer vault with the transformers still live, a slab under them, and something on the slab that twitches when the load comes on.',
+        reward:
+          'The only place the Abomination is made, and every level here makes it worse to meet. At the top, it will not stay dead.',
+        /*
+         * Ashfall rework, batch A7 (maintainer, 2026-10-19): the Abomination alone. The one place
+         * that musters it (with Gauntlet 15), +100 damage and vitality on it a level, the last step
+         * double, and UNDEAD at level 5.
+         */
+        bonuses: [
+          {
+            kind: 'unit_stat_flat',
+            stat: 'offense',
+            flat: 100,
+            unitId: 'the_abomination',
+            ladder: [100, 200, 300, 400, 600],
+          },
+          {
+            kind: 'unit_stat_flat',
+            stat: 'vitality',
+            flat: 100,
+            unitId: 'the_abomination',
+            ladder: [100, 200, 300, 400, 600],
+          },
+          { kind: 'unit_mark', unitId: 'the_abomination', mark: 'undead', fromLevel: 5 },
+        ],
         labels: [L('dark', 2), L('hot', 2), L('noisy', 2)],
         contexts: ['urban'],
-        baseDefense: 5,
+        weight: 5,
         upgradeCost: 230,
         upgrades: [
           'The cracked tank at the north end is patched and brought back into service.',
@@ -1048,33 +1231,78 @@ const ASHFALL: readonly WithoutCity<District>[] = [
 
       {
         slug: 'junction',
-        name: 'The Weeping Junction',
+        name: 'Weeping Junction',
         icon: 'sewer_junction',
         blurb: 'A brick chamber where six storm drains meet. It goes everywhere.',
-        reward: 'Your people can get places without being seen getting there.',
-        bonuses: [{ kind: 'unit_stealth', percent: 15 }],
+        reward:
+          'Where the Ash Walkers learn the drains. Hold it to raise them, and work it up to make them hit from nowhere.',
+        /*
+         * Ashfall rework, batch A7 (maintainer, 2026-10-19): the Ash Walkers alone. Holding it is
+         * part of their muster requirement, +25 damage and vitality on them a level (the last step
+         * double), and a golden AMBUSH at level 5. No stealth.
+         */
+        bonuses: [
+          {
+            kind: 'unit_stat_flat',
+            stat: 'offense',
+            flat: 25,
+            unitId: 'ash_walkers',
+            ladder: [25, 50, 75, 100, 150],
+          },
+          {
+            kind: 'unit_stat_flat',
+            stat: 'vitality',
+            flat: 25,
+            unitId: 'ash_walkers',
+            ladder: [25, 50, 75, 100, 150],
+          },
+          {
+            kind: 'unit_modifier',
+            unitId: 'ash_walkers',
+            modifier: 'ambush',
+            golden: true,
+            fromLevel: 5,
+          },
+        ],
         labels: [L('crammed', 2), L('dark', 2), L('wet', 2)],
         contexts: ['underground'],
-        baseDefense: 2,
+        weight: 2,
         upgradeCost: 130,
         upgrades: [
           'The collapsed eastern run is dug out. Two more ways in and out.',
           'Duckboards and lamps the whole length, so a crew moves at walking pace.',
           'A mapped network with marked exits in six districts. Nobody goes the wrong way.',
         ],
-        levelScale: COMBAT_LEVEL_SCALE,
       },
 
       {
-        slug: 'reagent',
-        name: 'Reagent Works',
-        icon: 'chemical_plant',
-        blurb: 'Cracking towers and a tank farm. Everything downwind of it tastes of it.',
-        reward: 'Oil, cracked on site.',
-        bonuses: [{ kind: 'resource', resource: 'oil', perHour: 14 }],
+        // Reagent Works until the Ashfall rework, batch A7 (maintainer, 2026-10-19), with the id
+        // following the name.
+        slug: 'camp',
+        name: 'Underground Camp',
+        // People living rough, not a plant: the nearest icon the set has until a camp is drawn.
+        icon: 'tavern',
+        blurb:
+          'Shacks knocked together under the gate road, washing strung between them, and more people living down here than anybody has counted.',
+        reward:
+          'Room for your people, and the ones who already know the tunnels come back from a fight in better shape.',
+        /*
+         * Ashfall rework, batch A7 (maintainer, 2026-10-19): unit slots 30, 45, 60, 75, 105, and
+         * +50 rising to +100 vitality on every unit with an UNDERGROUND advantage. No oil.
+         */
+        bonuses: [
+          { kind: 'unit_slots', flat: 30, ladder: [30, 45, 60, 75, 105] },
+          {
+            kind: 'unit_stat_flat',
+            stat: 'vitality',
+            flat: 50,
+            rule: 'tunnel_rat',
+            ladder: fiveLevelLadder(50, 100),
+          },
+        ],
         labels: [L('toxic', 3), L('noisy', 2), L('crammed', 1)],
         contexts: ['indoor', 'urban'],
-        baseDefense: 4,
+        weight: 4,
         upgradeCost: 170,
         upgrades: [
           'The third cracking tower is repacked and lit.',
@@ -1085,16 +1313,23 @@ const ASHFALL: readonly WithoutCity<District>[] = [
 
       {
         slug: 'customs',
-        name: 'The Old Customs Run',
+        name: 'Old Customs Run',
         icon: 'smugglers_tunnel',
         blurb:
           'Cut by hand under the old customs line, shored with railway sleepers, and in continuous use since before anybody now alive.',
         reward:
-          'Every crew you send anywhere is back sooner. There is a shorter way and you own it.',
-        bonuses: [{ kind: 'mission_speed', percent: 12 }],
+          'Everything you send anywhere in this city gets there sooner: crews on a job, and units moving between your places.',
+        /*
+         * Ashfall rework, batch A7 (maintainer, 2026-10-19): travel inside Ashfall only, 10 rising
+         * to 20, on the Bricked Arches' per-city channel: mission road legs and unit moves between
+         * the crew's places, never battle columns. No mission speed.
+         */
+        bonuses: [
+          { kind: 'mission_travel', percent: 10, ladder: fiveLevelLadder(10, 20), moves: true },
+        ],
         labels: [L('crammed', 3), L('dark', 2), L('eerie', 1)],
         contexts: ['underground'],
-        baseDefense: 4,
+        weight: 4,
         upgradeCost: 250,
         upgrades: [
           'The flooded section is pumped and the shoring replaced. It is safe at a run.',
@@ -1110,19 +1345,24 @@ const ASHFALL: readonly WithoutCity<District>[] = [
         blurb:
           'Eight roads under one roof, half the fleet still on them, and overhead line that is live in places.',
         reward:
-          'The city gets smaller. Everything you send anywhere leaves sooner and arrives faster.',
+          'The depot’s stores, carted out on your behalf: supplies, planks and metal off the yard.',
         /*
-         * One channel since 2026-10-07 (maintainer: "nerf the bonuses and make them percentage based
-         * for now"). The depot paid 18% and four flat minutes, and the flat half was there because a
-         * percentage is worth what the clock is worth: four minutes bit on the ten-minute hop next
-         * door and were a rounding error on a march. Flat minutes also survived the crossing, where
-         * they were never meant to matter. The four are 4 more points on the travel channel instead,
-         * which bends with everything else through `travelSpeedCut`.
+         * Ashfall rework, batch A7 (maintainer, 2026-10-19): supplies 40 to 140, HQ metal 10 to 35
+         * and planks 40 to 140 an hour, each climbing a step a level, the last step double. No travel.
          */
-        bonuses: [{ kind: 'travel_speed', percent: 22 }],
+        bonuses: [
+          { kind: 'resource', resource: 'supplies', perHour: 40, ladder: [40, 60, 80, 100, 140] },
+          {
+            kind: 'resource',
+            resource: 'highQualityMetal',
+            perHour: 10,
+            ladder: [10, 15, 20, 25, 35],
+          },
+          { kind: 'resource', resource: 'planks', perHour: 40, ladder: [40, 60, 80, 100, 140] },
+        ],
         labels: [L('dark', 2), L('crammed', 2), L('noisy', 1)],
         contexts: ['indoor', 'urban'],
-        baseDefense: 3,
+        weight: 3,
         upgradeCost: 230,
         upgrades: [
           'Two cars are made roadworthy and the depot road is cleared to the street.',
@@ -1133,26 +1373,21 @@ const ASHFALL: readonly WithoutCity<District>[] = [
 
       {
         slug: 'lair',
-        name: 'The Laundry Stair',
+        name: 'Laundry Stair',
         icon: 'mad_scientist_lair',
         blurb:
           'Down a service stair behind a laundry: tanks, a generator, an operating table, and forty years of notes in one handwriting.',
         reward:
-          'Everything needed to make something that should not exist, and the notes explaining how.',
-        bonuses: [
-          { kind: 'research_speed', percent: 8 },
-          { kind: 'unit_offense', percent: 6 },
-        ],
+          'A Signal Source: a cable down the stair, spliced into a line that runs under the whole city.',
+        /*
+         * A Signal Source (batch A12, maintainer 2026-10-23) and nothing else: holding it opens the
+         * Cyphon, and every Source held raises their cap by fifty and their evasion by five.
+         * It was more damage on Chemical units.
+         */
+        bonuses: [{ kind: 'signal_source' }],
         labels: [L('toxic', 2), L('eerie', 2), L('dark', 1), L('crammed', 1)],
         contexts: ['underground', 'indoor'],
-        baseDefense: 7,
-        upgradeCost: 290,
-        upgrades: [
-          'The tanks are drained, cleaned and refilled. Whatever was in them is gone.',
-          'Power off your own grid rather than the generator, so nothing is interrupted again.',
-          'The notes are transcribed and understood. That is the upgrade, and it is the frightening one.',
-        ],
-        levelScale: COMBAT_LEVEL_SCALE,
+        weight: 7,
       },
     ]),
   },
@@ -1171,14 +1406,29 @@ const ASHFALL: readonly WithoutCity<District>[] = [
     locations: locationsIn('annexes', [
       {
         slug: 'faculty',
-        name: 'The Faculty Annexe',
+        name: 'Faculty Annexe',
         icon: 'university',
         blurb: 'Lecture halls turned workshops, and a library nobody got round to burning.',
-        reward: 'Every research project finishes sooner.',
-        bonuses: [{ kind: 'research_speed', percent: 12 }],
+        reward:
+          'A blueprint page off the shelves every morning, better ones the higher you work it, and officers who come out of the reading rooms knowing more.',
+        /*
+         * Batch A8 (maintainer, 2026-10-19): a page a day of a blueprint not finished and a page not
+         * held, two at level 5, on odds rows 1, 2, 3, 4 and 4 as the Seized Goods Office rolls
+         * them (the Joker's luck applies), and Encyclopedia, Communication and Medicine +5 to 10 on
+         * every officer. No research speed.
+         */
+        bonuses: [
+          { kind: 'daily_page', counts: [1, 1, 1, 1, 2], odds: [1, 2, 3, 4, 4] },
+          ...(['encyclopedia', 'communication', 'medicine'] as const).map((attribute) => ({
+            kind: 'officer_skill' as const,
+            attribute,
+            flat: 5,
+            ladder: fiveLevelLadder(5, 10),
+          })),
+        ],
         labels: [L('crammed', 3), L('dark', 2), L('noisy', 1)],
         contexts: ['indoor', 'urban'],
-        baseDefense: 3,
+        weight: 3,
         upgradeCost: 160,
         upgrades: [
           'The east reading room is reopened and catalogued.',
@@ -1192,13 +1442,20 @@ const ASHFALL: readonly WithoutCity<District>[] = [
         name: 'Annexe Uplink',
         icon: 'satellite_uplink',
         blurb: 'A dish on a mast, aligned by hand, talking to something still in orbit.',
-        reward: 'What goes over the air in this city, your spies have already read.',
+        reward:
+          'What goes over the air, read before anybody else: work on your Miscellaneous board that nobody else was told about.',
         // Two districts of sight until the whole city became visible (2026-09-29), converted at nine
         // points of intel a district, the rate `perkWorth` prices one whole thing on a `wide` channel.
-        bonuses: [{ kind: 'intel', percent: 18 }],
-        labels: [L('elevated', 3), L('windy', 3), L('open', 1)],
+        /*
+         * Batch A9 (maintainer, 2026-10-19): special missions and nothing else. Each job on the
+         * holder's Miscellaneous board has a 20% chance to be found by the Uplink, paying 20 rising
+         * to 40% more resources and XP and sure of a page the crew does not hold
+         * (`missions/special.ts`). No spy points, and it no longer opens the Specter.
+         */
+        bonuses: [{ kind: 'special_missions', percent: 20, ladder: fiveLevelLadder(20, 40) }],
+        labels: [L('elevated', 3), L('windy', 3)],
         contexts: ['open_ground'],
-        baseDefense: 5,
+        weight: 5,
         upgradeCost: 180,
         upgrades: [
           'The dish is re-aimed properly and the signal stops dropping out at dusk.',
@@ -1209,21 +1466,42 @@ const ASHFALL: readonly WithoutCity<District>[] = [
 
       {
         slug: 'ward',
-        name: 'The Quiet Ward',
+        name: 'Quiet Ward',
         icon: 'gene_clinic',
         blurb: 'Sealed theatres, cold storage, and a waiting room nobody waits in.',
-        reward: 'Work can be done on people here that cannot be done anywhere else.',
-        bonuses: [{ kind: 'unit_vitality', percent: 8 }],
+        reward:
+          'Where the Twins are made, and the only place that can. Work it up and they come out of it stronger, and at the top the ground they stand on turns wrong.',
+        /*
+         * Batch A9 (maintainer, 2026-10-19): the Twins alone. The one place that trains them, +50
+         * damage and vitality on them a level (the last step double), and a golden SCARECROW at
+         * level 5. No unit vitality.
+         */
+        bonuses: [
+          {
+            kind: 'unit_stat_flat',
+            stat: 'offense',
+            flat: 50,
+            unitId: 'the_twins',
+            ladder: [50, 100, 150, 200, 300],
+          },
+          {
+            kind: 'unit_stat_flat',
+            stat: 'vitality',
+            flat: 50,
+            unitId: 'the_twins',
+            ladder: [50, 100, 150, 200, 300],
+          },
+          { kind: 'unit_mark', unitId: 'the_twins', mark: 'scarecrow', fromLevel: 5 },
+        ],
         labels: [L('cold', 3), L('eerie', 3), L('crammed', 1)],
         contexts: ['indoor'],
-        baseDefense: 6,
+        weight: 6,
         upgradeCost: 200,
         upgrades: [
           'Theatre two is recommissioned and the cold store is stocked properly.',
           'A sequencer that works, which changes what can be attempted here at all.',
           'Three surgeons on rotation. The theatre stops being idle six days a week.',
         ],
-        levelScale: COMBAT_LEVEL_SCALE,
       },
 
       {
@@ -1231,11 +1509,20 @@ const ASHFALL: readonly WithoutCity<District>[] = [
         name: 'Cold Row',
         icon: 'foundry',
         blurb: 'Two cupola furnaces and a pour floor, running whenever there is fuel for it.',
-        reward: 'High-quality metal. Nothing else in the city makes it in quantity.',
-        bonuses: [{ kind: 'resource', resource: 'highQualityMetal', perHour: 3 }],
+        reward: 'High-quality metal, and the scrap the furnaces throw off making it.',
+        // Batch A9 (maintainer, 2026-10-19): scrap and HQ metal 20 to 70 an hour each.
+        bonuses: [
+          { kind: 'resource', resource: 'scrap', perHour: 20, ladder: [20, 30, 40, 50, 70] },
+          {
+            kind: 'resource',
+            resource: 'highQualityMetal',
+            perHour: 20,
+            ladder: [20, 30, 40, 50, 70],
+          },
+        ],
         labels: [L('hot', 3), L('noisy', 3), L('crammed', 1)],
         contexts: ['indoor', 'urban'],
-        baseDefense: 4,
+        weight: 4,
         upgradeCost: 290,
         upgrades: [
           'The second cupola is relined and lit for the first time in a decade.',
@@ -1246,19 +1533,28 @@ const ASHFALL: readonly WithoutCity<District>[] = [
 
       {
         slug: 'orrery',
-        name: 'The Orrery',
+        name: 'Orrery',
         icon: 'planetarium',
         blurb:
           'A dome, a projector the size of a car, and a hundred and eighty seats nobody has sat in for years.',
         reward:
           'A room built for thinking in, and an optical bench worth more than the building around it.',
+        /*
+         * Batch A9 (maintainer, 2026-10-19): research 10 rising to 20% cheaper, and Navigation,
+         * Analysis and Cybernetics +5 to 10 on every officer. No research clock, no spy points.
+         */
         bonuses: [
-          { kind: 'research_speed', percent: 18 },
-          { kind: 'intel', percent: 6 },
+          { kind: 'research_cost_cut', percent: 10, ladder: fiveLevelLadder(10, 20) },
+          ...(['navigation', 'analysis', 'cybernetics'] as const).map((attribute) => ({
+            kind: 'officer_skill' as const,
+            attribute,
+            flat: 5,
+            ladder: fiveLevelLadder(5, 10),
+          })),
         ],
         labels: [L('dark', 4), L('eerie', 2), L('crammed', 1)],
         contexts: ['indoor'],
-        baseDefense: 3,
+        weight: 3,
         upgradeCost: 190,
         upgrades: [
           'The projector is rebuilt and the dome is dark again for the first time in years.',
@@ -1268,19 +1564,40 @@ const ASHFALL: readonly WithoutCity<District>[] = [
       },
 
       {
-        slug: 'loft',
-        name: 'Nine Roofs',
+        // Nine Roofs until batch A9 (maintainer, 2026-10-19), with the id following the name.
+        slug: 'umbral',
+        name: 'Umbral Hideout',
         icon: 'pirate_radio',
         blurb:
-          'A transmitter in a loft, a wire aerial over four roofs, and an operator who moves it every few weeks.',
-        reward: 'You hear what the city is saying, and some of what it would rather not.',
+          'A loft over four roofs that nobody has ever found the way into twice, and a crew that comes and goes by the gutters.',
+        reward:
+          'You train Ghosts here. The longer you keep it, the less anybody sees of them and the harder they hit when they are seen.',
+        /*
+         * Batch A9 (maintainer, 2026-10-19): the Ghosts alone. Holding it is part of their muster
+         * requirement; their stealth is 75, 80, 85, 90 (on a sheet of 75) and their damage +50 to
+         * +200 at levels 1 to 4, level 5 keeping level 4's and adding FOCUS. No spy points, no
+         * intimidation.
+         */
         bonuses: [
-          { kind: 'intel', percent: 12 },
-          { kind: 'intimidation', flat: 3 },
+          {
+            kind: 'unit_stat_flat',
+            stat: 'stealth',
+            flat: 0,
+            unitId: 'ghosts',
+            ladder: [0, 5, 10, 15, 15],
+          },
+          {
+            kind: 'unit_stat_flat',
+            stat: 'offense',
+            flat: 50,
+            unitId: 'ghosts',
+            ladder: [50, 100, 150, 200, 200],
+          },
+          { kind: 'unit_mark', unitId: 'ghosts', mark: 'focus', fromLevel: 5 },
         ],
         labels: [L('crammed', 3), L('dark', 2), L('elevated', 2)],
         contexts: ['indoor', 'urban'],
-        baseDefense: 2,
+        weight: 2,
         upgradeCost: 100,
         upgrades: [
           'A directional aerial. Twice the reach and half the chance of being found.',
@@ -1293,27 +1610,20 @@ const ASHFALL: readonly WithoutCity<District>[] = [
       // note on the Colossus in `units/catalog.ts` for why that matters.
       {
         slug: 'scaffold',
-        name: 'The Unfinished Faculty',
+        name: 'Unfinished Faculty',
         icon: 'construction_site',
         blurb:
           'A tower crane, a poured raft the size of a city block, and thirty years of nobody finishing it.',
-        reward:
-          'Lifting gear nothing else in the city has. Some things can only be assembled standing up.',
-        bonuses: [
-          { kind: 'build_speed', percent: 10 },
-          // §D5b: the one place on the map with a timber yard already on it. It paid no resource at
-          // all before, which made it the only location whose whole worth was a percentage.
-          { kind: 'resource', resource: 'planks', perHour: 22 },
-        ],
-        labels: [L('elevated', 3), L('open', 2), L('windy', 2)],
+        reward: 'A Signal Source: the crane’s jib carries an aerial the Faculty never knew it had.',
+        /*
+         * A Signal Source (batch A12, maintainer 2026-10-23) and nothing else: holding it opens the
+         * Cyphon, and every Source held raises their cap by fifty and their evasion by five.
+         * It was cheaper location upgrades and a sixth build slot at level 5.
+         */
+        bonuses: [{ kind: 'signal_source' }],
+        labels: [L('elevated', 3), L('windy', 2)],
         contexts: ['open_ground', 'urban'],
-        baseDefense: 6,
-        upgradeCost: 460,
-        upgrades: [
-          'The tower crane is recommissioned and passes a load test at full radius.',
-          'A second crane on the east raft, so two things can be built at once.',
-          'The site is decked, lit and enclosed. It becomes a yard rather than a hole.',
-        ],
+        weight: 6,
       },
     ]),
   },
@@ -1335,11 +1645,27 @@ const ASHFALL: readonly WithoutCity<District>[] = [
         name: 'Glasshouse Intake',
         icon: 'water_works',
         blurb: 'Intake screens, settling beds and a pumphouse under a corrugated roof.',
-        reward: 'Supplies, because clean water is most of what growing it takes.',
-        bonuses: [{ kind: 'resource', resource: 'supplies', perHour: 26 }],
+        reward:
+          'Dry sheds behind the intake: room for more food and more timber than your own stores could take.',
+        // Ashfall rework, batch A5 (maintainer, 2026-10-17): the supplies and planks shelves,
+        // 10% scaling to 30% each, and nothing else.
+        bonuses: [
+          {
+            kind: 'storage_resource',
+            resource: 'supplies',
+            percent: 10,
+            ladder: fiveLevelLadder(10, 30),
+          },
+          {
+            kind: 'storage_resource',
+            resource: 'planks',
+            percent: 10,
+            ladder: fiveLevelLadder(10, 30),
+          },
+        ],
         labels: [L('wet', 3), L('noisy', 1), L('crammed', 1)],
         contexts: ['indoor'],
-        baseDefense: 3,
+        weight: 3,
         upgradeCost: 150,
         upgrades: [
           'Better plumbing: the leaking main under the yard is dug up and replaced.',
@@ -1353,11 +1679,22 @@ const ASHFALL: readonly WithoutCity<District>[] = [
         name: 'Fieldgate Market',
         icon: 'market',
         blurb: 'Awnings, arguments, and a hundred people moving goods nobody has papers for.',
-        reward: 'A cut of everything that changes hands.',
-        bonuses: [{ kind: 'resource', resource: 'caps', perHour: 30 }],
-        labels: [L('crammed', 2), L('noisy', 2), L('open', 1)],
+        reward:
+          'A cut of everything that changes hands, and the growers sell you their supplies at the gate price.',
+        // Ashfall rework, batch A5 (maintainer, 2026-10-17): caps 50 scaling to 150, and a flat
+        // 20% off supplies on the supply run at every level.
+        bonuses: [
+          { kind: 'resource', resource: 'caps', perHour: 50, ladder: fiveLevelLadder(50, 150) },
+          {
+            kind: 'supply_discount',
+            resource: 'supplies',
+            percent: 20,
+            ladder: [20, 20, 20, 20, 20],
+          },
+        ],
+        labels: [L('crammed', 2), L('noisy', 2)],
         contexts: ['urban'],
-        baseDefense: 3,
+        weight: 3,
         upgradeCost: 130,
         upgrades: [
           'The pitches are numbered and rented instead of fought over.',
@@ -1368,22 +1705,20 @@ const ASHFALL: readonly WithoutCity<District>[] = [
 
       {
         slug: 'berm',
-        name: 'The Berm',
+        name: 'Berm',
         icon: 'high_ground',
         blurb:
           'A roofline, a water tower, a spoil heap. Whatever counts as looking down around here.',
-        reward: 'Everything you hold in this city is harder to take off you.',
-        bonuses: [{ kind: 'defense_percent', percent: 12 }],
-        labels: [L('elevated', 2), L('open', 2), L('windy', 2)],
+        reward: 'A Signal Source: a relay dug into the spoil, high enough to reach the whole Belt.',
+        /*
+         * A Signal Source (batch A12, maintainer 2026-10-23) and nothing else: holding it opens the
+         * Cyphon, and every Source held raises their cap by fifty and their evasion by five.
+         * It was the GUARD units' vitality and range, and the GUARD pick at level 5.
+         */
+        bonuses: [{ kind: 'signal_source' }],
+        labels: [L('elevated', 2), L('windy', 2)],
         contexts: ['open_ground'],
-        baseDefense: 4,
-        upgradeCost: 210,
-        upgrades: [
-          'Sandbagged firing positions instead of whatever people were crouching behind.',
-          'A cut stair up the back, so the position can be reinforced under fire.',
-          'Overhead cover and a ready magazine. It stops being a vantage and becomes a work.',
-        ],
-        levelScale: COMBAT_LEVEL_SCALE,
+        weight: 4,
       },
 
       {
@@ -1392,14 +1727,25 @@ const ASHFALL: readonly WithoutCity<District>[] = [
         icon: 'rail_yard',
         blurb: 'Sidings, a turntable, and rolling stock that will move if pushed hard enough.',
         reward:
-          'Bogies, axles and drive parts by the wagonload: everything the garage has been improvising.',
+          'Shunting by hand in all weathers: every officer you keep comes out of the yard stronger, fitter and harder to break.',
+        /*
+         * Ashfall rework, batch A5 (maintainer, 2026-10-17): Strength, Stamina and Toughness 5
+         * scaling to 10 on every officer, and nothing else. No vehicle or road cuts, and it no
+         * longer opens the Loose End, who has no ground until a new area is written for her.
+         */
         bonuses: [
-          { kind: 'vehicle_parts', percent: 20 },
-          { kind: 'travel_speed', percent: 10 },
+          { kind: 'officer_skill', attribute: 'strength', flat: 5, ladder: fiveLevelLadder(5, 10) },
+          { kind: 'officer_skill', attribute: 'stamina', flat: 5, ladder: fiveLevelLadder(5, 10) },
+          {
+            kind: 'officer_skill',
+            attribute: 'toughness',
+            flat: 5,
+            ladder: fiveLevelLadder(5, 10),
+          },
         ],
-        labels: [L('open', 3), L('noisy', 1), L('windy', 1)],
+        labels: [L('noisy', 1), L('windy', 1)],
         contexts: ['open_ground'],
-        baseDefense: 4,
+        weight: 4,
         upgradeCost: 270,
         upgrades: [
           'The turntable is freed off, so stock stops having to be dragged out backwards.',
@@ -1413,15 +1759,34 @@ const ASHFALL: readonly WithoutCity<District>[] = [
         name: 'The Long Ladle',
         icon: 'soup_kitchen',
         blurb: 'Trestle tables, a queue that starts before dawn, and two women who never sit down.',
-        reward: 'Supplies off the ration line, and a crew that has eaten fights like one.',
+        reward:
+          'Where the Breakers eat between jobs. Yours come out of it hitting harder and harder to put down, and at the top they go looking for the Rabble.',
+        /*
+         * Ashfall rework, batch A5 (maintainer, 2026-10-17): exactly the Mess Room. Holding it
+         * opens the Breakers (their `place` names both), damage and vitality from level 2, DRUNK at
+         * level 5. Held with the Mess Room both ladders pay and DRUNK is DRUNK II. No supplies,
+         * morale or beds.
+         */
         bonuses: [
-          { kind: 'resource', resource: 'supplies', perHour: 14 },
-          { kind: 'unit_morale', flat: 6 },
-          { kind: 'unit_slots', flat: 15 },
+          {
+            kind: 'unit_stat_flat',
+            stat: 'offense',
+            flat: 0,
+            unitId: 'breakers',
+            ladder: fiveLevelLadder(0, 100),
+          },
+          {
+            kind: 'unit_stat_flat',
+            stat: 'vitality',
+            flat: 0,
+            unitId: 'breakers',
+            ladder: fiveLevelLadder(0, 150),
+          },
+          { kind: 'unit_mark', unitId: 'breakers', mark: 'drunk', fromLevel: 5 },
         ],
         labels: [L('crammed', 3), L('noisy', 1), L('hot', 1)],
         contexts: ['indoor', 'urban'],
-        baseDefense: 1,
+        weight: 1,
         upgradeCost: 100,
         upgrades: [
           'A second serving line, so the queue clears before the food does.',
@@ -1437,23 +1802,13 @@ const ASHFALL: readonly WithoutCity<District>[] = [
         blurb:
           'Twelve pews, a working bell, and a man who has buried more of this district than anybody would like to count.',
         reward:
-          'Everyone on your books holds together better under things that break people, and nobody runs because the person beside them did.',
-        bonuses: [
-          { kind: 'officer_group', group: 'mental', flat: 5 },
-          /*
-           * The cascade, cut (`steady_nerve`).
-           *
-           * A collapse in this engine spreads: one stack breaks, the next is shaken by it, and a force
-           * ahead on casualties walks off in two rounds (`battle/morale.ts`). This removes that term
-           * and nothing else, so a line still breaks from its own losses and from what is opposite it.
-           * Deliberately the whole of the bonus rather than a share: half a cascade is a slower
-           * collapse, and what a chapel buys is that the panic does not travel.
-           */
-          { kind: 'steady_nerve' },
-        ],
+          'The rabble come here before a fight and leave it steadier: nobody who has rung that bell runs first.',
+        // Ashfall rework, batch A5 (maintainer, 2026-10-17): Rabble morale only, +5 scaling to +10.
+        // No officer skills, and no steady nerve (the Chaplain perk and the Veteran's rung still pay it).
+        bonuses: [{ kind: 'unit_morale', tier: 'rabble', flat: 5, ladder: fiveLevelLadder(5, 10) }],
         labels: [L('eerie', 2), L('dark', 2), L('cold', 1)],
         contexts: ['indoor'],
-        baseDefense: 2,
+        weight: 2,
         upgradeCost: 120,
         upgrades: [
           'The roof is made good and the bell rings on the hour again.',
@@ -1465,19 +1820,18 @@ const ASHFALL: readonly WithoutCity<District>[] = [
       // Against the fence, on the wrong side of the food.
       {
         slug: 'fence',
-        name: 'The Fence Camp',
+        name: 'Fence Camp',
         icon: 'refugee_camp',
         blurb:
           'Two thousand people along the green belt fence, in whatever they could carry, because the food is on the other side of it.',
         reward:
           'More people than any building in your district could house, and every one of them looking for a reason to be useful.',
-        bonuses: [
-          { kind: 'unit_slots', flat: 50 },
-          { kind: 'resource', resource: 'caps', perHour: 6 },
-        ],
-        labels: [L('crammed', 2), L('open', 1), L('noisy', 1), L('cold', 1)],
+        // Ashfall rework, batch A5 (maintainer, 2026-10-17): unit slots only, +30 a level with the
+        // last step double. No caps.
+        bonuses: [{ kind: 'unit_slots', flat: 50, ladder: [50, 80, 110, 140, 200] }],
+        labels: [L('crammed', 2), L('noisy', 1), L('cold', 1)],
         contexts: ['open_ground', 'urban'],
-        baseDefense: 1,
+        weight: 1,
         upgradeCost: 170,
         upgrades: [
           'Standpipes and latrines. The camp stops being an outbreak waiting to happen.',
@@ -1490,7 +1844,7 @@ const ASHFALL: readonly WithoutCity<District>[] = [
       // district was named for these and had no location standing on them.
       {
         slug: 'glasshouses',
-        name: 'The Glasshouses',
+        name: 'Glasshouses',
         icon: 'glasshouse',
         blurb:
           'The row of glass houses along the top of the fields, lamps lit inside and windmills pumping the beds. Everything under that glass is on a Combine manifest before it is picked.',
@@ -1500,10 +1854,20 @@ const ASHFALL: readonly WithoutCity<District>[] = [
          * the kitchen is what is left after the Combine has weighed it; this is the growing itself,
          * so it pays less than the water it depends on and more than the ration line.
          */
-        bonuses: [{ kind: 'resource', resource: 'supplies', perHour: 22 }],
+        // Ashfall rework, batch A5 (maintainer, 2026-10-17): supplies and planks, +20 and +15 a level
+        // with the last step double.
+        bonuses: [
+          {
+            kind: 'resource',
+            resource: 'supplies',
+            perHour: 40,
+            ladder: [40, 60, 80, 100, 140],
+          },
+          { kind: 'resource', resource: 'planks', perHour: 30, ladder: [30, 45, 60, 75, 105] },
+        ],
         labels: [L('hot', 3), L('wet', 2), L('crammed', 1)],
         contexts: ['indoor'],
-        baseDefense: 3,
+        weight: 3,
         upgradeCost: 160,
         upgrades: [
           'The broken panes are glazed and the lamps rewired. Nothing freezes in the night beds any more.',
@@ -1540,16 +1904,23 @@ const ASHFALL: readonly WithoutCity<District>[] = [
         icon: 'armory',
         blurb:
           'The hardened bunker at the centre of the yard, under the tower, racks lit orange inside. Everything the rifle company carries when it goes out came off those racks.',
-        reward: 'Cheaper units, and a bench that will fit anything you can find a part for.',
+        reward: 'Plate for everyone who fights with a rifle: the racks were built for them.',
+        /*
+         * Batch A10 (maintainer, 2026-10-22): every unit of yours that deals Ballistic damage takes
+         * +10 armour, rising to 20. The muster and modification cuts went.
+         */
         bonuses: [
-          // 1 on `LEVEL_SCALE`: 1 at level 1, 3 at 4, 6 at 10. It was 12, so 66 at 10, the outlier
-          // among the general muster cuts (maintainer, 2026-10-01).
-          { kind: 'muster_cost', percent: 1 },
-          { kind: 'refit_discount', percent: 20 },
+          {
+            kind: 'unit_stat_flat',
+            stat: 'armor',
+            flat: 10,
+            damageType: 'ballistic',
+            ladder: fiveLevelLadder(10, 20),
+          },
         ],
         labels: [L('crammed', 4), L('dark', 2), L('cold', 1)],
         contexts: ['indoor'],
-        baseDefense: 6,
+        weight: 6,
         upgradeCost: 270,
         upgrades: [
           'The armourer’s bench is set up properly and somebody is on it every day.',
@@ -1564,56 +1935,43 @@ const ASHFALL: readonly WithoutCity<District>[] = [
         icon: 'barricade',
         blurb:
           'The fortified compound at the top of the hill, its great gate under the red-diamond banners, and the ramparts running down from it along the whole left of the yard. The only way in is under those banners.',
-        reward: 'A harder approach to everything behind it, held by people who will not leave it.',
-        bonuses: [
-          { kind: 'defense_percent', percent: 8 },
-          /*
-           * The line learns the wall (`unit_mark`, `city/locations.ts`).
-           *
-           * Ironsides already taunt, which is the sheet that most wants `stalwart` and least deserves
-           * it for free: a shield line that pulls three quarters of the fire and then runs is the exact
-           * failure the taunt was written to fix. Granted rather than written onto the sheet, so it is
-           * ground somebody has to hold instead of a unit that got quietly better.
-           */
-          { kind: 'unit_mark', unitId: 'ironsides', mark: 'stalwart' },
-        ],
+        reward:
+          'Where the Ironsides are trained, and the only place in the city that can. Work it up and the wall gets thicker.',
+        /*
+         * Batch A10 (maintainer, 2026-10-22): the Ironsides alone. Holding it is what lets a crew
+         * muster them, and it pays what every Ironsides muster ground pays
+         * (`IRONSIDES_MUSTER_GROUND`): +75 vitality on them a level, the last step doubled, and
+         * HOLDS THE LINE. No defence.
+         */
+        bonuses: [...IRONSIDES_MUSTER_GROUND],
         labels: [L('crammed', 3), L('elevated', 3), L('windy', 1)],
         contexts: ['urban'],
-        baseDefense: 5,
+        weight: 5,
         upgradeCost: 260,
         upgrades: [
           'The gaps are filled and the whole line is tied together with rebar.',
           'A second course of containers, offset, so nothing has a straight run at it.',
           'Firing slits, a sally port, and a roof over the fighting step.',
         ],
-        levelScale: COMBAT_LEVEL_SCALE,
       },
 
       {
         slug: 'watchtower',
-        name: 'The Watchtower',
+        name: 'Watchtower',
         icon: 'watchtower',
         blurb:
           'The tower left of centre with the searchlight on top. Whoever is up there sees the whole yard lit at once, and most of the city past it.',
-        reward: 'Everything your spies do, they do better: everywhere in the city, not just here.',
-        bonuses: [
-          /*
-           * 38: the tower's own 20, plus the sight of one district and the second scouting party it
-           * paid until scouting left the game (2026-09-29), each converted at what `perkWorth` prices
-           * one whole thing on a `wide` channel, nine points. It scales on `LEVEL_SCALE` like every
-           * percentage, so the tower is still the best intel ground in the city at every level.
-           */
-          { kind: 'intel', percent: 38 },
-        ],
-        labels: [L('elevated', 4), L('windy', 3), L('open', 1)],
+        reward:
+          'A Signal Source: the searchlight cabin hides a relay the Combine wired and forgot.',
+        /*
+         * A Signal Source (batch A12, maintainer 2026-10-23) and nothing else: holding it opens the
+         * Cyphon, and every Source held raises their cap by fifty and their evasion by five.
+         * It was spy points and defensive spy points.
+         */
+        bonuses: [{ kind: 'signal_source' }],
+        labels: [L('elevated', 4), L('windy', 3)],
         contexts: ['open_ground', 'urban'],
-        baseDefense: 5,
-        upgradeCost: 240,
-        upgrades: [
-          'The cabin is glazed and manned around the clock instead of at somebody’s convenience.',
-          'Optics off a dead Combine spotter post, and somebody who knows how to use them.',
-          'A relay to your own district, so what is seen here is known there within the minute.',
-        ],
+        weight: 5,
       },
 
       {
@@ -1623,16 +1981,16 @@ const ASHFALL: readonly WithoutCity<District>[] = [
         blurb:
           'The lit ring at the bottom left of the yard. Machines are set against each other in it, and against men when the crowd wants that instead; the bookmaker takes both.',
         reward:
-          'Every enemy you frighten before the first shot is worth twice the name when it dies.',
+          'The crowd learns the names of machines. What your Wonders kill is worth more to you.',
         /*
-         * Double infamy for the intimidated, and nothing else (maintainer, 2026-10-06). The morale
-         * and the porters' line went with the rework; the pit stopped being anybody's door the same
-         * day, when the Condemned moved to the Watch Cell and the Crimson Dancer to her Stage.
+         * Batch A10 (maintainer, 2026-10-22): the enemy dead your Wonders of Engineering are
+         * credited with pay 20% more infamy, rising to 40%. It was double infamy for the
+         * intimidated (2026-10-06).
          */
-        bonuses: [{ kind: 'intimidated_infamy', percent: 100 }],
+        bonuses: [{ kind: 'wonder_infamy', percent: 20, ladder: fiveLevelLadder(20, 40) }],
         labels: [L('noisy', 4), L('crammed', 3), L('hot', 1)],
         contexts: ['indoor', 'urban'],
-        baseDefense: 2,
+        weight: 2,
         upgradeCost: 130,
         upgrades: [
           'Tiered benches and a bell. Twice the crowd and four times the noise.',
@@ -1647,32 +2005,42 @@ const ASHFALL: readonly WithoutCity<District>[] = [
         icon: 'war_machine_graveyard',
         blurb:
           'Trucks and tracked vehicles drawn up below the armoury, right of centre. Half of it runs, the other half is spares, and the gantry does not care which.',
-        reward:
-          'Hulls, plate and running gear, and troops that come back from more than they should.',
-        bonuses: [{ kind: 'unit_vitality', percent: 10 }],
-        labels: [L('open', 3), L('toxic', 2), L('noisy', 2)],
+        reward: 'Hulls and running gear, and every machine you own made to take a few more aboard.',
+        /*
+         * Batch A10 (maintainer, 2026-10-22): every vehicle carries 10% more units, rising to 20,
+         * rounded up per machine. No unit vitality.
+         */
+        bonuses: [{ kind: 'vehicle_capacity', percent: 10, ladder: fiveLevelLadder(10, 20) }],
+        labels: [L('toxic', 2), L('noisy', 2)],
         contexts: ['open_ground'],
-        baseDefense: 6,
+        weight: 6,
         upgradeCost: 300,
         upgrades: [
           'A gantry crane over the north field. Whole hulls instead of what could be carried.',
           'The sunk row is dug out and drained: the best of it was always at the bottom.',
           'A cutting shop on site, so what leaves is stock rather than wreckage.',
         ],
-        levelScale: COMBAT_LEVEL_SCALE,
       },
 
       {
         slug: 'drill',
-        name: 'The Drill Hall',
+        name: 'Drill Hall',
         icon: 'gym',
         blurb:
           'The bunker at the top right, with the rifle company drawn up in ranks on the square in front of it. Drill every morning, iron every evening, nobody excused.',
-        reward: 'One more session in the day than the day has room for.',
-        bonuses: [{ kind: 'training_sessions', flat: 1 }],
+        reward:
+          'One more session in the day than the day has room for, and officers who come out of it harder.',
+        /*
+         * Batch A10 (maintainer, 2026-10-22), the Parade Ground's shape: one more training session
+         * a day, two at level 5, and every officer's physical attributes +1, 2, 3, 3, 5.
+         */
+        bonuses: [
+          { kind: 'training_sessions', flat: 1, ladder: [1, 1, 1, 1, 2] },
+          { kind: 'officer_group', group: 'physical', flat: 1, ladder: [1, 2, 3, 3, 5] },
+        ],
         labels: [L('noisy', 3), L('crammed', 2), L('hot', 2)],
         contexts: ['indoor', 'urban'],
-        baseDefense: 2,
+        weight: 2,
         upgradeCost: 140,
         upgrades: [
           'The upstairs room is cleared out, which doubles the floor.',
@@ -1688,11 +2056,33 @@ const ASHFALL: readonly WithoutCity<District>[] = [
         blurb:
           'The cyan-lit room set into the high wall on the right, glass on the yard side. The Combine takes minds apart in there and puts them back the way it wants them; what walks out remembers the wall and very little else.',
         reward:
-          'Syringes. Handed out before a fight, they bring somebody back to strength who had no right to be.',
-        bonuses: [{ kind: 'battle_stims', flat: 2 }],
+          'Where the Hollow Men are made, and made better the longer you keep it. At the top they learn to frighten.',
+        /*
+         * Batch A10 (maintainer, 2026-10-22): the Hollow Men's ground, taken over whole from Arch
+         * Nineteen. They are made here (named in their requirements), every level to 4 makes yours
+         * tougher and harder-hitting (+50 vitality and +30 damage a level), and level 5 keeps level
+         * 4 and adds Terror, the one Terror every unit shares. No battle stims.
+         */
+        bonuses: [
+          {
+            kind: 'unit_stat_flat',
+            stat: 'vitality',
+            flat: 50,
+            unitId: 'hollow_men',
+            ladder: [50, 100, 150, 200, 200],
+          },
+          {
+            kind: 'unit_stat_flat',
+            stat: 'offense',
+            flat: 30,
+            unitId: 'hollow_men',
+            ladder: [30, 60, 90, 120, 120],
+          },
+          { kind: 'unit_modifier', unitId: 'hollow_men', modifier: 'terror', fromLevel: 5 },
+        ],
         labels: [L('eerie', 4), L('crammed', 3), L('toxic', 1)],
         contexts: ['indoor', 'underground'],
-        baseDefense: 4,
+        weight: 4,
         upgradeCost: 150,
         upgrades: [
           'A second bench and a chemist on it. Output goes from a trickle to a supply.',
@@ -1703,19 +2093,34 @@ const ASHFALL: readonly WithoutCity<District>[] = [
 
       {
         slug: 'pile',
-        name: 'The Pile',
+        name: 'Pile',
         icon: 'nuclear_plant',
         blurb:
           'Reactor drums and a cooling tower in the far bottom-right corner, steaming. The Combine never shut it down; it only stopped saying what it was for.',
         reward:
-          'High-quality metal out of the turbine hall, and a fuelling crew who make every barrel of oil you burn go further.',
+          'Scrap, timber, high-quality metal and oil out of the turbine hall and the yard around it, every hour.',
+        /*
+         * Batch A10 (maintainer, 2026-10-22): scrap and planks 30 to 105, HQ metal 10 to 35 and oil
+         * 20 to 70 an hour, the last step doubled. No oil efficiency.
+         */
         bonuses: [
-          { kind: 'resource', resource: 'highQualityMetal', perHour: 5 },
-          { kind: 'resource_yield', resource: 'oil', percent: 12 },
+          { kind: 'resource', resource: 'scrap', perHour: 30, ladder: [30, 45, 60, 75, 105] },
+          { kind: 'resource', resource: 'planks', perHour: 30, ladder: [30, 45, 60, 75, 105] },
+          {
+            kind: 'resource',
+            resource: 'highQualityMetal',
+            perHour: 10,
+            ladder: [10, 15, 20, 25, 35],
+          },
+          { kind: 'resource', resource: 'oil', perHour: 20, ladder: [20, 30, 40, 50, 70] },
         ],
-        labels: [L('toxic', 4), L('hot', 2), L('eerie', 2), L('foggy', 1)],
+        // Dark II added 2026-10-22, in the pass that took the Unlit keyword out: it was one of
+        // three locations fighting below street level with no `dark` label at all, and the other
+        // two name their own light in the blurb (a cyan-lit cell, a basement with good lighting).
+        // Nothing lights a reactor hall the regime stopped explaining.
+        labels: [L('toxic', 4), L('hot', 2), L('eerie', 2), L('dark', 2), L('foggy', 1)],
         contexts: ['indoor', 'underground'],
-        baseDefense: 7,
+        weight: 7,
         upgradeCost: 400,
         upgrades: [
           'The turbine hall is shored and lit, so the salvage crews stop working blind.',
@@ -1743,13 +2148,17 @@ const ASHFALL: readonly WithoutCity<District>[] = [
         name: 'Command Uplink',
         icon: 'satellite_uplink',
         blurb: 'A dish on a mast, aligned by hand, talking to something still in orbit.',
-        reward: 'What goes over the air in this city, your spies have already read.',
-        // Two districts of sight until the whole city became visible (2026-09-29), converted at nine
-        // points of intel a district, the rate `perkWorth` prices one whole thing on a `wide` channel.
-        bonuses: [{ kind: 'intel', percent: 18 }],
-        labels: [L('elevated', 4), L('windy', 3), L('open', 2)],
+        reward:
+          'Your voice at the faction table carries further: the card your Overseer holds pays the whole table more.',
+        /*
+         * Batch A11 (maintainer, 2026-10-23): the card the holder's Overseer holds at the faction
+         * table pays 30% more, rising to 50%, and the whole table is paid the boosted figure. Only
+         * while they hold a seat, and only after its Onboarding. No spy points.
+         */
+        bonuses: [{ kind: 'seat_card_boost', percent: 30, ladder: fiveLevelLadder(30, 50) }],
+        labels: [L('elevated', 4), L('windy', 3)],
         contexts: ['open_ground'],
-        baseDefense: 5,
+        weight: 5,
         upgradeCost: 180,
         upgrades: [
           'The dish is re-aimed properly and the signal stops dropping out at dusk.',
@@ -1763,16 +2172,19 @@ const ASHFALL: readonly WithoutCity<District>[] = [
         name: 'Combine Armory',
         icon: 'armory',
         blurb: 'Racks, a workbench, and a door that took three people to open the first time.',
-        reward: 'Cheaper units, and a bench that will fit anything you can find a part for.',
+        reward:
+          'Every card bolted on a unit is plate and bulk as well as whatever it was made for.',
+        /*
+         * Batch A11 (maintainer, 2026-10-23): per modification fitted, +5 armour at every level and
+         * +50 vitality rising to 100. The muster and modification cuts went.
+         */
         bonuses: [
-          // 1 on `LEVEL_SCALE`: 1 at level 1, 3 at 4, 6 at 10. It was 12, so 66 at 10, the outlier
-          // among the general muster cuts (maintainer, 2026-10-01).
-          { kind: 'muster_cost', percent: 1 },
-          { kind: 'refit_discount', percent: 20 },
+          { kind: 'modification_armor', flat: 5, ladder: [5, 5, 5, 5, 5] },
+          { kind: 'modification_vitality_flat', flat: 50, ladder: fiveLevelLadder(50, 100) },
         ],
         labels: [L('crammed', 4), L('dark', 3), L('cold', 2)],
         contexts: ['indoor'],
-        baseDefense: 6,
+        weight: 6,
         upgradeCost: 270,
         upgrades: [
           'The armourer’s bench is set up properly and somebody is on it every day.',
@@ -1783,32 +2195,27 @@ const ASHFALL: readonly WithoutCity<District>[] = [
 
       {
         slug: 'household',
-        name: 'The Household Barricade',
+        name: 'Household Barricade',
         icon: 'barricade',
         blurb: 'Sea containers, rubble and rebar, arranged by somebody who had thought about it.',
-        reward: 'A harder approach to everything behind it, held by people who will not leave it.',
-        bonuses: [
-          { kind: 'defense_percent', percent: 8 },
-          /*
-           * The line learns the wall (`unit_mark`, `city/locations.ts`).
-           *
-           * Ironsides already taunt, which is the sheet that most wants `stalwart` and least deserves
-           * it for free: a shield line that pulls three quarters of the fire and then runs is the exact
-           * failure the taunt was written to fix. Granted rather than written onto the sheet, so it is
-           * ground somebody has to hold instead of a unit that got quietly better.
-           */
-          { kind: 'unit_mark', unitId: 'ironsides', mark: 'stalwart' },
-        ],
+        reward:
+          'Your people have learned to fight from behind a wall: any gate you hold is harder to take.',
+        /*
+         * Batch A11 (maintainer, 2026-10-23): your units fight 10% better defending at a gate, your
+         * home gate or a captured one you hold, rising to 20% (`gate_fight`, damage and vitality).
+         * The defence and the Ironsides' HOLDS THE LINE went: II now needs two Ironsides muster
+         * grounds.
+         */
+        bonuses: [{ kind: 'gate_fight', percent: 10, ladder: fiveLevelLadder(10, 20) }],
         labels: [L('crammed', 4), L('elevated', 3), L('cold', 1)],
         contexts: ['urban'],
-        baseDefense: 5,
+        weight: 5,
         upgradeCost: 260,
         upgrades: [
           'The gaps are filled and the whole line is tied together with rebar.',
           'A second course of containers, offset, so nothing has a straight run at it.',
           'Firing slits, a sally port, and a roof over the fighting step.',
         ],
-        levelScale: COMBAT_LEVEL_SCALE,
       },
 
       {
@@ -1818,55 +2225,58 @@ const ASHFALL: readonly WithoutCity<District>[] = [
         blurb:
           'Two studios, a records library, and a switchboard that still connects to places nobody can name.',
         reward:
-          'Everyone on your books gets better at the half of the job that is talking to people.',
-        bonuses: [{ kind: 'officer_group', group: 'social', flat: 5 }],
+          'A Signal Source: the switchboard still connects to places nobody can name, and the Cyphons are some of them.',
+        /*
+         * A Signal Source (batch A12, maintainer 2026-10-23) and nothing else: holding it opens the
+         * Cyphon, and every Source held raises their cap by fifty and their evasion by five.
+         * It was social attributes on every officer.
+         */
+        bonuses: [{ kind: 'signal_source' }],
         labels: [L('crammed', 3), L('dark', 3), L('eerie', 2)],
         contexts: ['indoor', 'urban'],
-        baseDefense: 4,
-        upgradeCost: 130,
-        upgrades: [
-          'Studio two is brought back, so training stops competing with transmission.',
-          'The records library is catalogued. Nine thousand hours of how people talked.',
-          'A standing school. Your officers are taught here, and it shows in a room.',
-        ],
+        weight: 4,
       },
 
       {
         slug: 'ascension',
-        name: 'The Ascension Clinic',
+        name: 'Ascension Clinic',
         icon: 'gene_clinic',
         blurb: 'Sealed theatres, cold storage, and a waiting room nobody waits in.',
-        reward: 'Work can be done on people here that cannot be done anywhere else.',
-        bonuses: [{ kind: 'unit_vitality', percent: 8 }],
+        reward:
+          'Where the Juggernauts are finished properly: twice what the Reliquary Lab makes of them, level for level.',
+        /*
+         * Batch A12 (maintainer, 2026-10-23): the Juggernauts alone. It musters them (their door
+         * clause names it beside the Reliquary Lab), and pays twice what the Lab's door pays at the
+         * same level, every tag the levelling hands over at II (`unit_door_double`). No vitality.
+         */
+        bonuses: [{ kind: 'unit_door_double', unitId: 'juggernauts' }],
         labels: [L('cold', 4), L('eerie', 3), L('crammed', 2), L('toxic', 1)],
         contexts: ['indoor'],
-        baseDefense: 6,
+        weight: 6,
         upgradeCost: 200,
         upgrades: [
           'Theatre two is recommissioned and the cold store is stocked properly.',
           'A sequencer that works, which changes what can be attempted here at all.',
           'Three surgeons on rotation. The theatre stops being idle six days a week.',
         ],
-        levelScale: COMBAT_LEVEL_SCALE,
       },
 
       {
         slug: 'scaffold',
-        name: 'The Unfinished Wing',
+        name: 'Unfinished Wing',
         icon: 'construction_site',
         blurb:
           'A tower crane, a poured raft the size of a city block, and thirty years of nobody finishing it.',
         reward:
-          'Lifting gear nothing else in the city has. Some things can only be assembled standing up.',
-        bonuses: [
-          { kind: 'build_speed', percent: 10 },
-          // §D5b: the one place on the map with a timber yard already on it. It paid no resource at
-          // all before, which made it the only location whose whole worth was a percentage.
-          { kind: 'resource', resource: 'planks', perHour: 22 },
-        ],
-        labels: [L('elevated', 4), L('windy', 3), L('open', 2), L('noisy', 1)],
+          'A floor plate the size of a block, and room on it for a great many people to live.',
+        /*
+         * Batch A12 (maintainer, 2026-10-23): unit slots alone, 125 and 50 a level, the last step
+         * doubled. No build speed and no planks.
+         */
+        bonuses: [{ kind: 'unit_slots', flat: 125, ladder: [125, 175, 225, 275, 375] }],
+        labels: [L('elevated', 4), L('windy', 3), L('noisy', 1)],
         contexts: ['open_ground', 'urban'],
-        baseDefense: 6,
+        weight: 6,
         upgradeCost: 460,
         upgrades: [
           'The tower crane is recommissioned and passes a load test at full radius.',
@@ -1877,19 +2287,21 @@ const ASHFALL: readonly WithoutCity<District>[] = [
 
       {
         slug: 'martyrs',
-        name: 'The Martyrs’ Ground',
+        name: 'Martyrs’ Ground',
         icon: 'graveyard',
         blurb:
           'Terraced plots up the cut, the older half subsided, and a lodge at the gate with a light on.',
         reward:
-          'Holding this ground says something the city does not forget, and what is buried here was buried with its rings on.',
-        bonuses: [
-          { kind: 'infamy_gain', percent: 15 },
-          { kind: 'resource', resource: 'caps', perHour: 10 },
-        ],
-        labels: [L('eerie', 4), L('dark', 2), L('open', 2), L('cold', 2)],
+          'Remember the martyrs: every one of yours who falls in a fight is a name the city learns.',
+        /*
+         * Batch A12 (maintainer, 2026-10-23): "Remember the martyrs" alone, +0.5 infamy for every
+         * unit slot of the crew's own units that dies in combat, rising to 1, in declared fights and
+         * battle jobs, the fight's total rounded down. No infamy percent and no caps.
+         */
+        bonuses: [{ kind: 'martyr_infamy', perSlot: 0.5, ladder: fiveLevelLadder(0.5, 1) }],
+        labels: [L('eerie', 4), L('dark', 2), L('cold', 2)],
         contexts: ['open_ground'],
-        baseDefense: 3,
+        weight: 3,
         upgradeCost: 100,
         upgrades: [
           'The lodge is manned and the gates are shut at night. It becomes yours visibly.',
@@ -1900,22 +2312,26 @@ const ASHFALL: readonly WithoutCity<District>[] = [
 
       {
         slug: 'chapel',
-        name: 'The Chosen Chapel',
+        name: 'Chosen Chapel',
         icon: 'combine_chapel',
         blurb:
           'A chapel in name. Glass, steel and a long table under the vault, and the room the whole city is run from. The pews were taken out a long time ago.',
         reward:
-          'Your name walks in ahead of your people, and nobody you send out is frightened of anything that lives here.',
+          'The room the city was run from pays like it, and nobody you send out is frightened of anything that lives here.',
+        /*
+         * Batch A12 (maintainer, 2026-10-23): caps 300 rising by 50 a level, the last step double,
+         * and +5 morale on every unit, rising to 10. No intimidation.
+         */
         bonuses: [
-          { kind: 'intimidation', flat: 12 },
-          { kind: 'unit_morale', flat: 8 },
+          { kind: 'resource', resource: 'caps', perHour: 300, ladder: [300, 350, 400, 450, 550] },
+          { kind: 'unit_morale', flat: 5, ladder: fiveLevelLadder(5, 10) },
         ],
         labels: [L('elevated', 3), L('eerie', 3), L('dark', 2), L('crammed', 1)],
         contexts: ['indoor', 'urban'],
         /**
          * The Chosen Chapel: where the Combine commands the city from (maintainer, 2026-09-19).
          *
-         * The hardest ground in the game before anybody is standing on it. `baseDefense` 9 against a
+         * The hardest ground in the game before anybody is standing on it. `weight` 9 against a
          * ceiling of 7 everywhere else, and it is meant to read that way on the map: this is the one
          * location whose capture is the end of the campaign rather than a step in it, and Directive
          * Zero is stood in it (`city/combine.ts`).
@@ -1925,14 +2341,13 @@ const ASHFALL: readonly WithoutCity<District>[] = [
          * is the CCS unified bonus (a market discount) and neither repeats another CCS location, which
          * `city.test.ts` holds.
          */
-        baseDefense: 9,
+        weight: 9,
         upgradeCost: 420,
         upgrades: [
           'The long table is yours, and the people who used to sit at it know it.',
           'The vault is lit again. Whoever looks up at the spire sees a different flag on it.',
           'Orders go out from here, and the city does what it always did with orders from here.',
         ],
-        levelScale: COMBAT_LEVEL_SCALE,
         /** §D8: taking the room the Combine ran the city from is the event of the whole game. */
         captureInfamy: 40,
       },

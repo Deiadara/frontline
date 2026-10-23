@@ -89,6 +89,8 @@ describe('sections', () => {
       'plate-district-last-platform',
       'plate-district-blockhouse',
       'plate-city-arca',
+      'plate-district-candlemarket',
+      'plate-district-gravefields',
     ]);
     // The officer pool is opaque and croppable and lands here too, all of it. Read off the pool
     // rather than typed: the board added ten faces once and has three times since.

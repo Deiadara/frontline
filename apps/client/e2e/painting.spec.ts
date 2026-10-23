@@ -61,6 +61,10 @@ const PAINTED = [
   'viaduct',
   'last-platform',
   'blockhouse',
+  // Arca's first two painted districts (2026-10-19). Served the Terminus way: the stand-in
+  // detail is any district outside Ashfall's.
+  'candlemarket',
+  'gravefields',
 ] as const;
 
 interface Box {

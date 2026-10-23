@@ -36,7 +36,6 @@ import {
   garrisonSize,
   startingGarrison,
   isHeldBy,
-  locationDefense,
   sameHolder,
   startingControl,
   startingHolder,
@@ -124,7 +123,7 @@ describe('the locations inside it (§A4)', () => {
       const { id } = location;
       expect(location.blurb.length, id).toBeGreaterThan(20);
       expect(location.reward.length, id).toBeGreaterThan(15);
-      expect(location.baseDefense, id).toBeGreaterThan(0);
+      expect(location.weight, id).toBeGreaterThan(0);
       for (const bonus of location.bonuses) expect(describeHoldBonus(bonus), id).toBeTruthy();
     }
   });
@@ -299,7 +298,7 @@ describe('who holds what (§A4)', () => {
 
     // The squatters take the best ground, not the first ground: an empty location a new crew can
     // walk onto has to be the *cheap* one, or "open" buys them nothing.
-    const defenseOf = (location: (typeof open.locations)[number]): number => location.baseDefense;
+    const defenseOf = (location: (typeof open.locations)[number]): number => location.weight;
     expect(Math.min(...held.map(defenseOf))).toBeGreaterThanOrEqual(
       Math.max(...empty.map(defenseOf)),
     );
@@ -370,13 +369,8 @@ describe('who holds what (§A4)', () => {
     expect(isHeldBy(control('x', { holder: { kind: 'government' } }), MINE)).toBe(false);
   });
 
-  it('makes a location harder to take for the ground and the garrison', () => {
+  it('counts a garrison in heads, whoever they are', () => {
     const location = CITY_LOCATIONS[0]!;
-    const bare = locationDefense(location, control(location.id));
-    const held = locationDefense(location, control(location.id, { garrison: { razors: 20 } }));
-
-    expect(bare).toBe(location.baseDefense);
-    expect(held).toBeGreaterThan(bare);
     expect(garrisonSize(control(location.id, { garrison: { razors: 3, ghosts: 2 } }))).toBe(5);
   });
 
@@ -430,7 +424,7 @@ describe('what territory is worth (§A4)', () => {
         location.id,
         control(location.id, {
           holder:
-            location.id === district.locations[0]!.id
+            location.id === 'undergrid-depot'
               ? { kind: 'crew', baseId: MINE }
               : { kind: 'government' },
         }),
@@ -445,10 +439,10 @@ describe('what territory is worth (§A4)', () => {
     const one = territoryEffectsFor(MINE, CITY_LOCATIONS, partial);
     const all = territoryEffectsFor(MINE, CITY_LOCATIONS, whole);
 
-    // The Undergrid's locations are substations with fuel bunkers behind them; its unified bonus
-    // is faster building on top (§A1 re-pointed the substations at oil when the grid went).
-    expect(one.perHour.oil ?? 0).toBeGreaterThan(0);
-    expect(all.buildSpeedPercent).toBeGreaterThan(one.buildSpeedPercent);
+    // The Lamplight Depot pays its stores (2026-10-19); the Undergrid's unified bonus is cheaper
+    // research on top (batch A8).
+    expect(one.perHour.supplies ?? 0).toBeGreaterThan(0);
+    expect(all.researchCostCutPercent).toBeGreaterThan(one.researchCostCutPercent);
   });
 
   it('never pays a crew for ground somebody else is holding', () => {
@@ -547,7 +541,7 @@ describe('NPC garrisons (§A3, §A4)', () => {
   /**
    * One curve for both parties (maintainer, 2026-09-29): a looter plot stands exactly the slots
    * the Combine would on the same ground, so a difficulty number means one thing whoever holds
-   * it. The looters were on a head count of their own, `1.2 * difficulty + 0.9 * baseDefense`,
+   * it. The looters were on a head count of their own, `1.2 * difficulty + 0.9 * weight`,
    * which stood 12 on the Undergrid's Laundry Stair against a budget of 44. The real-engine walk
    * that shows the ladder climbing is `apps/server/src/city/difficulty-ladder.test.ts`.
    */
@@ -565,7 +559,7 @@ describe('NPC garrisons (§A3, §A4)', () => {
     expect(looterPlots.length).toBeGreaterThan(20);
     for (const { district, location } of looterPlots) {
       const garrison = startingGarrison(location, district);
-      const budget = combineSlotBudget(district.difficulty, location.baseDefense);
+      const budget = combineSlotBudget(district.difficulty, location.weight);
       expect(slotsOf(garrison), location.id).toBe(budget);
       expect(Object.keys(garrison).sort(), location.id).toEqual(['razors', 'scrapers']);
     }

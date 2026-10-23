@@ -397,6 +397,13 @@ export const MissionSchema = z.object({
    */
   goldenPercent: z.number().int().nonnegative().optional(),
   /**
+   * The Annexe Uplink's terms on a job it found, frozen at launch (2026-10-19): the percent more
+   * resources it pays (its XP is already in `xp`), and the odds row its sure page is drawn on.
+   * Absent on any other run.
+   */
+  specialPercent: z.number().int().nonnegative().optional(),
+  specialPageRow: z.number().int().min(1).optional(),
+  /**
    * §I1: allegiance XP a clean run of this pays, frozen at launch for the same reason.
    *
    * What actually lands is this, or `FAILED_MISSION_XP_SHARE` of it for a run that came home

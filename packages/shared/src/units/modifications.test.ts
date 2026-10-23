@@ -40,6 +40,8 @@ const KNOWN_OVERSHOOT: readonly string[] = [
   'cyber_dogs.morale',
   'cyber_dogs.speed',
   'cyber_dogs.stealth',
+  // The Cyphon's morale 70 (batch A12, 2026-10-23), the maintainer's figure.
+  'cyphon.morale',
   'death_cloaks.morale',
   'demolishers.morale',
   'ghosts.morale',

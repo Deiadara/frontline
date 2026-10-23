@@ -128,3 +128,15 @@ describe('what a fight was worth telling somebody about', () => {
     ]);
   });
 });
+
+// UNDEAD (2026-10-19): a contested win something of this crew's rose again in.
+describe('a win that came back from the dead', () => {
+  it('counts a contested win with a rise in it, and nothing else', () => {
+    expect(battleFeatsEarned(fight({ risen: 2 }))).toEqual(['battles_won_undead']);
+    expect(battleFeatsEarned(fight({ risen: 0 }))).toEqual([]);
+    expect(battleFeatsEarned(fight({ risen: 1, won: false }))).toEqual([]);
+    expect(battleFeatsEarned(fight({ risen: 1, enemyForce: 0 }))).not.toContain(
+      'battles_won_undead',
+    );
+  });
+});

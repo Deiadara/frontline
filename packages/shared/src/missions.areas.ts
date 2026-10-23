@@ -15,6 +15,7 @@ import { GAME_TIMEZONE, dayInZone } from './time/zone.js';
 import { MILESTONE_THIRD_CREW, isPlayerUnlockActive } from './progression/unlocks.js';
 import { RESOURCE_KEYS, type PartialResources, type ResourceKey } from './resources.js';
 import { seedFrom } from './rng.js';
+import type { UnitTier } from './units/tiers.js';
 import { GRADES, dealGrade, gradeIndex, type Grade } from './missions.grade.js';
 import { findUnit, type Army, type UnitLoadouts } from './units/index.js';
 import { bareLineRules, standsInLine, type LineRules } from './battle/line.js';
@@ -541,12 +542,14 @@ export function missionCarry(
   rules: LineRules = bareLineRules(),
   /** The Straw Sack's bags (`carrierLootFlat`): slots on every carrier, the same as on a raid. */
   carrierFlat = 0,
+  /** More loot by tier (`lootPercentByTier`), the same as on a raid. */
+  tierPercent: Partial<Record<UnitTier, number>> = {},
 ): number {
   // Delegated rather than written twice. The doc above claimed "the same figure the raid path
   // uses, and deliberately" while this was a second arithmetic that ignored `picker`, ignored
   // `lootCapacityPercent` and ignored granted marks: a Scavenger carried 22 on a raid and 10 on a
   // job, and the Pawn Shop was worth nothing to a crew that only ran jobs.
-  return lootCapacityOf(force, bonusPercent, loadouts, rules, carrierFlat);
+  return lootCapacityOf(force, bonusPercent, loadouts, rules, carrierFlat, tierPercent);
 }
 
 /** The slots a payout takes up, by the same weights a raid is measured in. */

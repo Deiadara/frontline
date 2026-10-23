@@ -66,6 +66,7 @@ import { officerDuty } from '../crew/duty.js';
 import { removeForce } from '../battle/forces.js';
 import { enemyForce } from '../missions/enemy.js';
 import { goldenPercentFor } from '../missions/golden.js';
+import { specialTermsFor } from '../missions/special.js';
 import { fightChanceFor, rankFightLeaders } from '../missions/fight-leaders.js';
 import { tallyAutomatedParty } from '../feats/tally.js';
 import { settleBase } from '../district/settle.js';
@@ -542,6 +543,7 @@ const missionsRunner: AutomationRunner = {
         effects.lootCapacityPercent,
         effects,
         effects.carrierLootFlat,
+        effects.lootPercentByTier,
       );
       const offer = offerFor(
         candidate.template,
@@ -584,6 +586,13 @@ const missionsRunner: AutomationRunner = {
       areaId: chosen.areaId,
       grade: chosen.grade,
       goldenPercent: goldenPercentFor(effects, chosen.areaId, chosen.boardKey, chosen.template),
+      special: specialTermsFor(
+        effects,
+        base.id,
+        chosen.areaId,
+        chosen.boardKey,
+        chosen.template.id,
+      ),
       // A fight's chance is frozen off the practice fights, exactly as the hand-sent launch does it.
       ...(chosen.template.kind === 'battle' && officer
         ? {

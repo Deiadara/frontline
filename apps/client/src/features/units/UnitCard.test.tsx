@@ -1,18 +1,17 @@
 import {
   UNIT_CATALOG,
   isCombatUnit,
-  ENV_LABEL_CATALOG,
-  ENV_LABEL_IDS,
   MUSTER_MAX_BATCH,
   MUSTER_REFUSAL_TEXT,
-  UNIT_MODIFIERS,
-  COMBAT_CONTEXT_LABELS,
   UNIT_HEADLINE_KEYS,
   UNIT_RATING_KEYS,
   UNIT_STAT_EXPLAINERS,
   UNIT_STAT_LABELS,
   UNIT_TIER_LABELS,
+  BUILDING_CATALOG,
   findUnit,
+  groundAffinityRows,
+  modifierRow,
   modificationsForUnit,
   unitRules,
   type UnitOption,
@@ -53,30 +52,16 @@ function optionFor(spec: UnitSpec): UnitOption {
     musteredAt: spec.musteredAt,
     unique: spec.unique,
     stats: spec.stats,
-    modifiers: spec.modifiers.map((id) => ({
-      label: UNIT_MODIFIERS[id].label,
-      description: UNIT_MODIFIERS[id].description,
-      when: COMBAT_CONTEXT_LABELS[UNIT_MODIFIERS[id].context].when,
-    })),
+    // The shared rows the roster sends (`units/ground-tags.ts`), so the test draws what it draws.
+    modifiers: spec.modifiers.map((id) =>
+      modifierRow(id, { golden: spec.goldenModifiers?.includes(id) === true }),
+    ),
     rules: unitRules(spec).map((rule) => ({
       id: rule.id,
       label: rule.label,
       description: rule.description,
     })),
-    affinities: ENV_LABEL_IDS.flatMap((id) => {
-      const immune = spec.immuneTo?.includes(id) ?? false;
-      const per = spec.affinities?.[id] ?? 0;
-      if (!immune && per === 0) return [];
-      return [
-        {
-          id,
-          label: ENV_LABEL_CATALOG[id].name,
-          note: immune && per === 0 ? 'Immune' : `${per > 0 ? '+' : ''}${per}% per tier`,
-          good: immune || per > 0,
-          cancelledBy: null,
-        },
-      ];
-    }),
+    affinities: groundAffinityRows(spec),
     cost: spec.cost,
     musterSeconds: spec.musterSeconds,
     unitSlots: spec.unitSlots,
@@ -122,7 +107,12 @@ describe('the marks band', () => {
 
     draw(<UnitCard unit={option} garrisoned={0} abroad={0} />);
     const band = screen.getByTestId(`marks-${option.id}`);
-    expect(within(band).getAllByRole('listitem')).toHaveLength(total);
+    // The greyed tags a held place could still grant are drawn too (the Junkyard's SQUASH since
+    // 2026-10-19), and are not the sheet's own.
+    const own = within(band)
+      .getAllByRole('listitem')
+      .filter((item) => item.querySelector('[data-locked]') === null);
+    expect(own).toHaveLength(total);
     expect(band.textContent).not.toMatch(/\+\d/);
 
     for (const rule of option.rules) expect(within(band).getByText(rule.label)).toBeInTheDocument();
@@ -134,7 +124,8 @@ describe('the marks band', () => {
     }
   });
 
-  it('draws a rule that takes something away in oxblood, and one that gives in brass', () => {
+  // Gold for a rule since 2026-10-19 (every tag that is not about the ground), red for a cost.
+  it('draws a rule that takes something away in oxblood, and one that gives in gold', () => {
     const walker = optionFor(colossus as UnitSpec);
     const shield = optionFor(ironsides as UnitSpec);
     const negative = walker.rules.find((rule) => ruleTone(rule) === 'negative');
@@ -145,13 +136,13 @@ describe('the marks band', () => {
     const { unmount } = draw(<UnitCard unit={walker} garrisoned={0} abroad={0} />);
     const red = screen.getByText((negative as { label: string }).label);
     expect(red.className).toContain('oxblood');
-    expect(red.className).not.toContain('brass');
+    expect(red.className).not.toContain('ember');
     unmount();
 
     draw(<UnitCard unit={shield} garrisoned={0} abroad={0} />);
-    const brass = screen.getByText((positive as { label: string }).label);
-    expect(brass.className).toContain('brass');
-    expect(brass.className).not.toContain('oxblood');
+    const gold = screen.getByText((positive as { label: string }).label);
+    expect(gold.className).toContain('ember');
+    expect(gold.className).not.toContain('oxblood');
   });
 });
 
@@ -160,16 +151,28 @@ describe('the marks band', () => {
  * the catalogue rather than off the props, because the order is decided by tone and the tone of a
  * rule only exists after `ruleTone` has looked it up.
  */
+describe('the line under the name', () => {
+  // Maintainer, 2026-10-17: the tier alone; where a unit is trained left the card.
+  it('prints the tier and not the structure it is mustered at', () => {
+    const shield = optionFor(ironsides as UnitSpec);
+    draw(<UnitCard unit={shield} garrisoned={0} abroad={0} />);
+    const name = screen.getAllByText(shield.name)[0]!;
+    const line = name.nextElementSibling;
+    expect(line?.textContent).toBe(UNIT_TIER_LABELS[shield.tier]);
+    expect(line?.textContent).not.toContain(BUILDING_CATALOG[shield.musteredAt].name);
+  });
+});
+
 describe('the order of the marks band', () => {
-  const RANK = ['brass', 'verdigris', 'oxblood'] as const;
-  // A level tag not unlocked yet (2026-10-09) is greyed out, and sits after everything the unit
-  // already carries and before the red: a card never leads with what the unit does not have.
+  // Maintainer, 2026-10-17 and 2026-10-19: gold first (the signature, the rules, every tag not
+  // about the ground), then blue (ground advantages), then red, and the greyed tags last.
+  const RANK = ['ember', 'hextech', 'oxblood'] as const;
   const rankOf = (chip: Element | null): number =>
     chip?.getAttribute('data-locked') === 'yes'
-      ? 1.5
+      ? RANK.length
       : RANK.findIndex((ink) => chip?.className.includes(`border-${ink}`));
 
-  it('draws brass first, verdigris next, then the greyed tags, and oxblood last, on every unit', () => {
+  it('draws gold first, then blue, then red, and the greyed tags last, on every unit', () => {
     let mixed = 0;
     for (const spec of UNIT_CATALOG) {
       const option = optionFor(spec);

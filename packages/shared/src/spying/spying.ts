@@ -256,13 +256,13 @@ export function spyDefencePercent(mean: number | null): number {
 }
 
 /**
- * Looter and Combine ground carry no Master of Whispers. They carry the district's difficulty and the
- * location's own defence instead, and the Combine's regime a good deal more of both: a Combine
- * district is meant to be an event to read, the way it is an event to enter.
+ * Looter and Combine ground carry no Master of Whispers. They carry the district's difficulty
+ * instead, and the Combine's regime a good deal more of it: a Combine district is meant to be an
+ * event to read, the way it is an event to enter. The location's own defence was a third term
+ * until ground stopped defending anybody (2026-10-18); the difficulty is the whole of it now.
  */
 export const SPY_NPC_BASE_POINTS = { looters: 6, government: 22 } as const;
 export const SPY_NPC_DIFFICULTY_POINTS = { looters: 3, government: 5 } as const;
-export const SPY_NPC_DEFENSE_SHARE = { looters: 0.15, government: 0.3 } as const;
 
 export interface SpyStrength {
   /** The Master of Whispers' fit for the chair, as points: 10..100. */
@@ -299,8 +299,6 @@ export type CounterStrength =
       kind: 'looters' | 'government';
       /** The district's difficulty, 1..10. */
       districtDifficulty: number;
-      /** The location's catalogue defence. */
-      baseDefense: number;
     };
 
 export function counterScore(counter: CounterStrength): number {
@@ -314,8 +312,7 @@ export function counterScore(counter: CounterStrength): number {
   }
   return (
     SPY_NPC_BASE_POINTS[counter.kind] +
-    counter.districtDifficulty * SPY_NPC_DIFFICULTY_POINTS[counter.kind] +
-    counter.baseDefense * SPY_NPC_DEFENSE_SHARE[counter.kind]
+    counter.districtDifficulty * SPY_NPC_DIFFICULTY_POINTS[counter.kind]
   );
 }
 

@@ -873,11 +873,13 @@ describe('what a battle job is fought with', () => {
     const backed = await runJob(
       'backed_job',
       (stack) => {
-        // Ground that pays into the fight rather than into the economy: the Quiet Ward is
-        // `unit_offense` and Saint Ferrous is `unit_vitality` (`city/locations.ts`). Holding a
-        // Scrapyard or a kennel would have proved nothing, because neither writes a combat channel.
-        hold(stack, 'annexes-ward');
-        hold(stack, 'chrome-row-ferrous');
+        // Ground that pays into the fight rather than into the economy: the Ascension Clinic is
+        // `unit_vitality` (`city/locations.ts`; since the Quiet Ward went to the Twins, 2026-10-19).
+        // The Motor Pool was the second until it went to vehicle seats (batch A10, 2026-10-22);
+        // the Halt's Kitchens, +10 vitality on the Rabble, stand in for it. Holding a Scrapyard
+        // or a kennel would have proved nothing, because neither writes a combat channel.
+        hold(stack, 'ccs-ascension');
+        hold(stack, 'coldwater-halt-kitchens');
       },
       winnable,
       'E',

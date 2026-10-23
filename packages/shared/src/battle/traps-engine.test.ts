@@ -22,8 +22,10 @@ import type { Army } from '../units/muster.js';
 
 const SEEDS = 200;
 const EVEN: Army = { razors: 40, breakers: 10 };
-// A line that shoots from range, which is what the wire's speed half is worth most against.
-const RANGED: Army = { razors: 24, snipers: 8, breakers: 6 };
+// A line that shoots from range, which is what the wire's speed half is worth most against. Ten
+// Snipers since the flat ground affinities (2026-10-19): with eight, the seeds' fog and wind took so
+// much off them that the bare attack won 99% and the wire had no room to cost it anything.
+const RANGED: Army = { razors: 24, snipers: 10, breakers: 6 };
 
 function winRate(attacking: Army, defending: Army, trap?: TrapSpec | TrapWire): number {
   let wins = 0;

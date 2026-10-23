@@ -80,7 +80,7 @@ async function makeWorld(army: Record<string, number> = { sleepers: 6 }): Promis
    * before anybody plants anything, and one case here reads that count expecting zero.
    *
    * Coin-Op Row is in Chrome Row's open half. `startingHolder` squats the four highest
-   * `baseDefense` plots in an open district, which here are the Exchange, Cathode Tower, the
+   * `weight` plots in an open district, which here are the Courtroom, Cathode Tower, the
    * Overlook and the Statue, and leaves Saint Ferrous, the Regal, the Cracked Anvil and Coin-Op
    * Row standing empty. So the district has a seam and the plot has nobody on it.
    */

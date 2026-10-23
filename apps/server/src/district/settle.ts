@@ -195,17 +195,16 @@ function yieldAt(
   now: Date,
 ): { crew: CrewYield; groundPerHour: PartialResources } {
   const { productionPercent } = crewEffectsFor(repos, base, now);
-  const { resourceYieldPercent, perHour, modificationOutputPercent } = standingEffectsFor(
-    repos,
-    base,
-    now,
-  );
+  const { resourceYieldPercent, perHour, modificationOutputPercent, storagePercentByResource } =
+    standingEffectsFor(repos, base, now);
   return {
     crew: {
       productionPercent,
       // The crew's own shelves and the ground's (the Undercroft Stores), one figure everywhere
       // a ceiling is read: see `storagePercentOf`.
       storageCapacityPercent: storagePercentOf(repos, base, now),
+      // ...and one resource's shelf bigger still (the Glasshouse Intake, 2026-10-17).
+      storagePercentByResource,
       resourceYieldPercent,
       modificationOutputPercent,
     },

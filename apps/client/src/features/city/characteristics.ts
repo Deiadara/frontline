@@ -17,10 +17,11 @@ import type { LabelWhen } from '../../components/ui/LabelChip';
  * not be tomorrow. Both draw as the identical chip, so a player planning tomorrow's push reads a
  * temporary problem as a permanent one and brings the wrong people.
  *
- * There is no *hour* in this: darkness used to be read off the clock and is not any more
- * (`battle/battlefield.ts`, `DARK_GROUND_TIER`), because a floodlit yard at ten at night is not
- * dark and a sewer at noon is. The sky is one roll for the whole city and it holds all day
- * (`city/weather.ts`), so "when" here means which day, and nothing says "after dark".
+ * There is no *hour* in this: darkness used to be read off the clock and is not any more,
+ * because a floodlit yard at ten at night is not dark and a sewer at noon is. It is the
+ * location's own `Dark` label now and nothing else (the Unlit keyword went on 2026-10-22). The
+ * sky is one roll for the whole city and it holds all day (`city/weather.ts`), so "when" here
+ * means which day, and nothing says "after dark".
  */
 
 /** What each sky reads as on a chip. `normal` puts no characteristics on anything. */

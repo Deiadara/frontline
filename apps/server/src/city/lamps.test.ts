@@ -125,7 +125,12 @@ describe("Lampman's Row", () => {
     } as ScheduledBattle;
     const field = battlefieldOf(battle, 'Ironmouth', app.repos.city.controls());
     expect(lampLabels(field.labels)).toEqual(out);
-    expect(field.contexts).toContain('dark');
+    // The ground carries the dark on its label and in no context: the `dark` context went with
+    // the Unlit keyword (2026-10-22), so a heavier Dark is a heavier tier and nothing else.
+    expect(field.contexts).toEqual(findLocation(SHAFTS)!.contexts);
+    expect(out.find((label) => label.id === 'dark')?.tier ?? 0).toBeGreaterThan(
+      bare.find((label) => label.id === 'dark')?.tier ?? 0,
+    );
   });
 
   it('refuses a second change inside six hours, and anybody but the holder', async () => {

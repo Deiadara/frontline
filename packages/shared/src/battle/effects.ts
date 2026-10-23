@@ -1,5 +1,10 @@
 import {
+  CROWD_CONTROL_PERCENT_PER_100_SLOTS,
+  SIGNAL_EVASION_PER_SOURCE,
+} from '../city/signal-sources.js';
+import {
   FLAT_STAT_LABELS,
+  STEALTH_STRENGTH_THRESHOLD,
   labelEffectPercent,
   labelText,
   labelVerdict,
@@ -71,8 +76,15 @@ export interface UnitFightContext {
   slotsBeside?: number;
   /** Rose Window: this unit came from a faction mate, worth this much more offense and vitality. */
   allyPercent?: number;
+  /**
+   * Damage alone a faction mate's own ground pays its units here: the Blacksite held whole, on an
+   * ally attacking a gate (batch A11, 2026-10-23). Weighted like `allyPercent`.
+   */
+  allyOffensePercent?: number;
   /** Modifications fitted on this unit, for the Bellfounders' armour per card. */
   fittedCount?: number;
+  /** Unit slots the enemy side fields in the fight, for CROWD CONTROL (batch A12). */
+  enemySlots?: number;
 }
 
 /** Facing this many times your own unit slots is where "when outnumbered" holds in full. */
@@ -196,7 +208,14 @@ export function contextBonusPercent(
     const modifier: UnitModifierSpec = UNIT_MODIFIERS[id];
     // Tracking and Breaching take something off the target rather than adding to this unit, and
     // are read per exchange in `matchup.ts`.
-    if (modifier.affects === 'evasion' || modifier.affects === 'gate') continue;
+    // Ambush is the opening strike alone (`ambushShare`), never a percentage.
+    if (
+      modifier.affects === 'evasion' ||
+      modifier.affects === 'gate' ||
+      modifier.affects === 'opening'
+    ) {
+      continue;
+    }
     if (!contexts.includes(modifier.context)) continue;
     // `affects` is optional and defaults to damage: every modifier written before a defensive
     // sheet existed is an attack bonus and stays one.
@@ -212,7 +231,7 @@ export function contextBonusPercent(
 /**
  * Everything that is true about a unit before the enemy is considered.
  *
- * `vs_armor`, `vs_evasive`, `vs_low_morale` and `vs_structure` are **not** resolved here even
+ * `vs_evasive`, `vs_low_morale`, `vs_slow` and `vs_structure` are **not** resolved here even
  * though they are `CombatContext`s: the first three depend on who the unit is shooting at, so they
  * belong to the matchup and are applied per exchange (`matchup.ts`). `vs_structure` does live here,
  * because the fortification is a property of the ground and does not change with the target.
@@ -343,8 +362,25 @@ export function effectiveStats(
     territory.unitStatPercents ?? [],
     capRating(sheet.range + door.range + flats.range),
   );
+  // The stealth this unit fights at, worked out once: the sheet reads it, and so does the
+  // Annexes' `stealth_strength` (2026-10-19), which pays only above `STEALTH_STRENGTH_THRESHOLD`.
+  const stealth = capRating(
+    Math.round(
+      (sheet.stealth + door.stealth + flats.stealth) * (1 + territory.unitStealthPercent / 100),
+    ),
+  );
+  const shadowed =
+    stealth > STEALTH_STRENGTH_THRESHOLD ? (territory.stealthStrengthPercent ?? 0) : 0;
+  // CROWD CONTROL (the Cyphon, batch A12): five points for every whole hundred slots facing it.
+  const crowd =
+    unit.crowd_control === true
+      ? CROWD_CONTROL_PERCENT_PER_100_SLOTS * Math.floor(Math.max(0, fight.enemySlots ?? 0) / 100)
+      : 0;
   const offenseBonus =
     percent +
+    shadowed +
+    crowd +
+    (fight.allyOffensePercent ?? 0) +
     ground.percent +
     territory.unitOffensePercent +
     (tier.offense ?? 0) +
@@ -378,6 +414,7 @@ export function effectiveStats(
     toughness +
     // The King of diamonds: only when this side is defending, outside the held-ground curve.
     (side.defending ? (territory.tableDefenceVitalityPercent ?? 0) : 0) +
+    shadowed +
     bothWays;
   const vitalityBonus = ownToughness + heldDefense(held);
   const withoutGateBonus = ownToughness + heldDefense(heldWithoutGate);
@@ -386,7 +423,13 @@ export function effectiveStats(
   return {
     offense: (sheet.offense + faith + doorFlatOffense + flats.offense) * (1 + offenseBonus / 100),
     vitality:
-      (sheet.vitality + faith + doorFlatVitality + flats.vitality) * (1 + vitalityBonus / 100),
+      (sheet.vitality +
+        faith +
+        doorFlatVitality +
+        flats.vitality +
+        // The Combine Armory: points on the sheet for every card fitted (2026-10-23).
+        (territory.modificationVitalityFlat ?? 0) * (fight.fittedCount ?? upgrades.length)) *
+      (1 + vitalityBonus / 100),
     // What the gate multiplied that by, for the one kind of attacker that does not meet it.
     gateToughness: withoutGate > 0 ? (1 + vitalityBonus / 100) / withoutGate : 1,
     // Armour is points on a 0..100 rating, not a multiplier: see `unitArmorPercent`. Still capped,
@@ -395,7 +438,6 @@ export function effectiveStats(
     // whatever adds to a rating, and one helper is the only way that stays one rule.
     armor: capRating(
       sheet.armor +
-        (side.defending ? battlefield.baseDefense : 0) +
         territory.unitArmorPercent +
         (tier.armor ?? 0) +
         (kind.armor ?? 0) +
@@ -413,14 +455,15 @@ export function effectiveStats(
     // Points, not a multiplier, and clamped for the same reason armour is: no stack of bonuses may
     // produce a unit nothing can hit.
     evasion: capRating(
-      sheet.evasion + (territory.unitEvasionFlat ?? 0) + door.evasion + flats.evasion,
+      sheet.evasion +
+        (territory.unitEvasionFlat ?? 0) +
+        door.evasion +
+        flats.evasion +
+        // SIGNAL (the Cyphon, batch A12): five points for every Signal Source the crew holds.
+        (unit.signal === true ? SIGNAL_EVASION_PER_SOURCE * (territory.signalSources ?? 0) : 0),
     ),
     penetration: capRating(sheet.penetration + flats.penetration),
-    stealth: capRating(
-      Math.round(
-        (sheet.stealth + door.stealth + flats.stealth) * (1 + territory.unitStealthPercent / 100),
-      ),
-    ),
+    stealth,
     /*
      * §A4: the ground's own menace, which until now was accumulated and read by nobody.
      *
@@ -443,6 +486,7 @@ export function effectiveStats(
       ...(antiCombine > 0 ? ['Anti-Combine'] : []),
       ...(pamphlet < 0 ? ['Pamphleted'] : []),
       ...(ally > 0 ? ['Fighting for an ally'] : []),
+      ...(shadowed > 0 ? ['Unseen'] : []),
       // The ground's flat points, each with the plot that pays it: they landed on the sheet and
       // on no reason until 2026-10-13, so a +8 armour Casting Pit showed on its card alone.
       ...statFlatReasons(unit, territory.unitStatFlats ?? []),
@@ -514,7 +558,7 @@ export function statFlatsFor(unit: UnitSpec, flats: readonly UnitStatFlat[]): St
 function flatReaches(unit: UnitSpec, flat: UnitStatFlat): boolean {
   if (flat.tier !== undefined && flat.tier !== unit.tier) return false;
   if (flat.damageType !== undefined && flat.damageType !== unit.stats.damageType) return false;
-  if (flat.rule === 'guard' && !unit.modifiers.includes('guard')) return false;
+  if (flat.rule !== undefined && !unit.modifiers.includes(flat.rule)) return false;
   if (flat.unitId !== undefined && flat.unitId !== unit.id) return false;
   return true;
 }

@@ -61,9 +61,13 @@ export function offerOfMission(
    * it, so the Missions page promised less than the return paid. Same failure the note on
    * `haulPercent` records, one channel along.
    */
+  // ...and the Annexe Uplink's, last, as the settle pays it (2026-10-19).
   const rewards = scaledSpoils(
-    scaledSpoils(missionRewards(template, 'success', priced, grade), mission.payPercent),
-    mission.goldenPercent ?? 0,
+    scaledSpoils(
+      scaledSpoils(missionRewards(template, 'success', priced, grade), mission.payPercent),
+      mission.goldenPercent ?? 0,
+    ),
+    mission.specialPercent ?? 0,
   );
   const xp = mission.xp > 0 ? mission.xp : missionXp(template, priced, grade);
   return {
@@ -98,5 +102,9 @@ export function offerOfMission(
     // The Bounty Wall's gold is frozen on the run at launch; the card of a run out carries it back.
     golden: (mission.goldenPercent ?? 0) > 0,
     goldenPercent: mission.goldenPercent ?? 0,
+    ...((mission.specialPercent ?? 0) > 0 && {
+      special: true,
+      specialPercent: mission.specialPercent,
+    }),
   };
 }

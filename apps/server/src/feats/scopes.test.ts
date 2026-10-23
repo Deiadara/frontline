@@ -146,18 +146,24 @@ describe('a scoped tally is written under the scope the catalogue asks for', () 
    */
   it('spells a mustered sheet the way the catalogue does, and writes no other', () => {
     const sheets = scopesWanted('units_mustered_of');
-    // ...and the Geppetto since 2026-10-09, whose muster is one feat of its own.
-    expect(sheets).toEqual(['death_cloaks', 'the_geppetto']);
+    // ...and the Geppetto since 2026-10-09, whose muster is one feat of its own, Fish since
+    // 2026-10-17 and Ironsides since 2026-10-22.
+    // ...and the Cyphon since 2026-10-23.
+    expect(sheets).toEqual(['cyphon', 'death_cloaks', 'ironsides', 'fish', 'the_geppetto']);
     tallyUnitsMustered(repos, BASE_ID, [
       { unitId: 'death_cloaks', count: 3 },
+      { unitId: 'ironsides', count: 4 },
+      { unitId: 'fish', count: 2 },
       { unitId: 'the_geppetto', count: 1 },
       { unitId: 'razors', count: 7 },
     ]);
     const held = tallies();
     expect(held[featMeasureKey('units_mustered_of', 'death_cloaks')]).toBe(3);
+    expect(held[featMeasureKey('units_mustered_of', 'fish')]).toBe(2);
+    expect(held[featMeasureKey('units_mustered_of', 'ironsides')]).toBe(4);
     expect(held[featMeasureKey('units_mustered_of', 'the_geppetto')]).toBe(1);
     expect(held[featMeasureKey('units_mustered_of', 'razors')]).toBeUndefined();
-    expect(held[featMeasureKey('units_mustered')]).toBe(11);
+    expect(held[featMeasureKey('units_mustered')]).toBe(17);
   });
 
   it('spells a fight category the way the catalogue does, and counts a won fight only', () => {

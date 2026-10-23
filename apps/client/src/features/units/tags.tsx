@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { HoverCard } from '../../components/ui/HoverCard';
 import { Icon } from '../../components/ui/Icon';
 import { cn } from '../../lib/cn';
-import { RULE_CHIP, RULE_INK, ruleTone } from './rules';
+import { RULE_CHIP, RULE_INK, TAG_CHIP, TAG_INK, ruleTone } from './rules';
 import { AdHocArmyScrap } from './AdHocArmyRule';
 
 /**
@@ -102,6 +102,7 @@ export function RuleTag({
           'font-display text-[10px] font-semibold uppercase tracking-[0.08em]',
           RULE_CHIP[tone],
         )}
+        data-tone={tone === 'negative' ? 'red' : 'gold'}
       >
         {rule.label}
       </span>
@@ -143,27 +144,26 @@ export function LockedRuleTag({
 }
 
 /**
- * A modifier that is the sheet's signature (`UnitSpec.goldenModifiers`, the Breakers' Breaching,
- * maintainer 2026-10-09) draws in the gold the Bounty Wall's golden jobs wear: same size, same
- * hover, a different metal.
+ * A modifier: blue when it is a ground tag (URBAN, UNDERGROUND), gold otherwise (maintainer,
+ * 2026-10-19). The sheet's signature (`golden`) is drawn first among the gold, not differently.
  */
-const GOLDEN_CHIP =
-  'border-ember-100 bg-ember-100/15 text-ember-100 shadow-[0_0_0_1px_rgba(255,209,102,0.6)]';
-const PLAIN_CHIP = 'border-verdigris-500/60 bg-verdigris-700/25 text-verdigris-100';
-
 export function ModifierTag({
   modifier,
 }: {
-  modifier: { label: string; description: string; when: string; golden?: boolean | undefined };
+  modifier: {
+    label: string;
+    description: string;
+    when: string;
+    golden?: boolean | undefined;
+    ground?: boolean | undefined;
+  };
 }) {
+  const tone = modifier.ground === true ? 'blue' : 'gold';
   return (
     <HoverCard
       label={modifier.label}
       card={
-        <TagScrap
-          title={modifier.label}
-          ink={modifier.golden ? 'text-ember-100' : 'text-verdigris-100'}
-        >
+        <TagScrap title={modifier.label} ink={TAG_INK[tone]}>
           {/*
            * The description alone (maintainer, 2026-10-13): the grey "Counts in ..." clause that
            * trailed it is gone from every unit tag. Each description names its own condition. The
@@ -176,8 +176,9 @@ export function ModifierTag({
       <span
         className={cn(
           'flex h-5 items-center whitespace-nowrap rounded-sm border px-1.5 font-display text-[10px] font-semibold uppercase tracking-[0.08em]',
-          modifier.golden ? GOLDEN_CHIP : PLAIN_CHIP,
+          TAG_CHIP[tone],
         )}
+        data-tone={tone}
         data-golden={modifier.golden ? 'yes' : undefined}
       >
         {modifier.label}
@@ -187,7 +188,8 @@ export function ModifierTag({
 }
 
 /**
- * A characteristic this unit reacts to unusually, good or bad.
+ * A ground label this unit reacts to unusually: blue for an advantage, red for a disadvantage
+ * (maintainer, 2026-10-19), named exactly as the label.
  *
  * The sentence names the unit because the chip does not: a row of `FOG` and `OPEN` chips under a
  * portrait says which labels matter and nothing about which way, and "Suppressors suffer where
@@ -240,9 +242,10 @@ export function AffinityTag({
           ignored
             ? 'border-hextech-300/70 bg-hextech-700/25 text-hextech-300 line-through decoration-hextech-300'
             : affinity.good
-              ? 'border-verdigris-500/60 bg-verdigris-700/25 text-verdigris-100'
-              : 'border-oxblood-500/60 bg-oxblood-500/15 text-oxblood-300',
+              ? TAG_CHIP.blue
+              : TAG_CHIP.red,
         )}
+        data-tone={ignored ? undefined : affinity.good ? 'blue' : 'red'}
       >
         {affinity.label}
       </span>

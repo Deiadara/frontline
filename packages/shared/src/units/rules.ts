@@ -58,9 +58,11 @@ export const UNIT_RULES = {
     description: 'Fits in no vehicle. It walks, and everyone sent with it walks at its pace.',
     tone: 'negative',
   },
+  // Was Opening Volley until 2026-10-23 (maintainer). The id is untouched: every sheet, save row
+  // and test reads `strikes_first`, and the name is the only part a player sees.
   strikes_first: {
-    label: 'Opening Volley',
-    description: 'Fires one volley before either line is in position, attacking or defending.',
+    label: 'Opening Hit',
+    description: 'Gets one hit in before either line is in position, attacking or defending.',
   },
   // Reworked 2026-10-13 (maintainer): it was "never breaks while more than half are standing".
   stalwart: {
@@ -102,7 +104,8 @@ export const UNIT_RULES = {
       'Makes the fight Noisy II for whoever it is trading fire with, Noisy IV with the Stereo Rig. Machines barely notice; anything that hunts by ear suffers.',
   },
   sleeper: {
-    label: 'Goes to Ground',
+    // INFILTRATION since batch A9 (maintainer, 2026-10-19); it was Goes to Ground. The id stays.
+    label: 'Infiltration',
     description:
       'Can be planted unseen on ground you do not hold, and is already standing there when you call a fight on it.',
   },
@@ -128,16 +131,6 @@ export const UNIT_RULES = {
     label: 'Good Boy',
     description:
       'Each one lifts the morale of your Rabble by +10, as many of them as fit in its own unit slots: two one-slot Rabble or one two-slot. Every unit is lifted once at most.',
-  },
-  /*
-   * Was a modifier, +15% in the streets, until 2026-10-09, when the maintainer made it this: two
-   * things that happen rather than a number that moves, so it lives with the rules. The Snipers
-   * carry it on the sheet; the Repeater Mast hands it to the Kite Crews at level 5.
-   */
-  rooftop: {
-    label: 'Rooftop',
-    description:
-      'They cannot be ambushed, and have double evasion against units with range below 30.',
   },
   // The Reactor Shed hands this to the one unit type its holder names (maintainer, 2026-10-14).
   radioactive: {
@@ -187,9 +180,37 @@ export const UNIT_RULES = {
     label: 'Inspiration',
     description: 'Every ally fighting beside it ignores the ground that is bad for it.',
   },
+  /*
+   * Frankenstein's Lab at level 5 hands this to the Abomination (maintainer, 2026-10-19). Read by
+   * the engine's `settle` (`battle/engine.ts`, `UNDEAD_FLOOR`).
+   */
+  undead: {
+    label: 'Undead',
+    description:
+      'When it dies it rises again with half its vitality and half its damage, and again, halving each time, until it would rise with less than 100 vitality. Standing at the end of the fight, it counts as never having fallen.',
+  },
+  /*
+   * The Quiet Ward at level 5 hands this to the Twins (maintainer, 2026-10-19). Read where the
+   * fight's ground is worked out (`battle/scarecrow.ts`).
+   */
+  scarecrow: {
+    label: 'Scarecrow',
+    description:
+      'The ground they fight on turns Eerie: Eerie I with 10 of them on their side, II with 50, III with 200 and IV with 500, allies’ counted. Never lowers what the ground already had.',
+  },
   last_chance: {
     label: 'Last Chance',
     description: 'As one dies it strikes once more, one time in five.',
+  },
+  // The Cyphon's two (batch A12, maintainer 2026-10-23); the figures live in `city/signal-sources.ts`.
+  signal: {
+    label: 'Signal',
+    description:
+      'You may keep 50 of them for every Signal Source you hold, counted wherever they are and on the bench, and each gains +5 evasion for every Signal Source you hold.',
+  },
+  crowd_control: {
+    label: 'Crowd Control',
+    description: '+5% damage for every 100 unit slots the enemy side fields in the fight.',
   },
 } as const satisfies Record<string, UnitRuleSpec>;
 
@@ -218,5 +239,7 @@ export type GrantableUnitMark = Exclude<
   | 'blowout'
   | 'inspiration'
   | 'last_chance'
+  | 'signal'
+  | 'crowd_control'
 >;
 export const UNIT_RULE_IDS = Object.keys(UNIT_RULES) as UnitRuleId[];

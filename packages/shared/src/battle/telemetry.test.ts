@@ -3,17 +3,8 @@ import { findUnit, describeRequirement, unitsUnlockedByLocation } from '../index
 import { bareBattlefield } from './battlefield.js';
 import { effectiveStats } from './effects.js';
 import { findLocation, noTerritoryEffects, type TerritoryEffects } from '../city/index.js';
-import { applyHoldBonus, bonusesAt, describeHoldBonus } from '../city/locations.js';
-import { markedUnit } from './line.js';
-import {
-  ROOFTOP_REACH,
-  fromTheRoof,
-  outOfTheAmbush,
-  simulate,
-  type SideState,
-  type Stack,
-} from './engine.js';
-import { UNIT_MODIFIERS, UNIT_RULES } from '../units/index.js';
+import { applyHoldBonus, bonusesAt } from '../city/locations.js';
+import { UNIT_CATALOG, UNIT_MODIFIERS, UNIT_RULES } from '../units/index.js';
 
 /** Telemetry Hill, batch 12 (maintainer, 2026-10-09): four locations that each do one thing. */
 
@@ -27,27 +18,6 @@ const holding = (id: string, level: number): TerritoryEffects =>
   );
 const kindsAt = (id: string, level: number): string[] =>
   bonusesAt(findLocation(id)!, level).map((bonus) => bonus.kind);
-
-function stackOf(id: string, territory: TerritoryEffects = noTerritoryEffects()): Stack {
-  const spec = markedUnit(findUnit(id)!, territory);
-  const effective = effectiveStats(spec, field, side, territory);
-  return {
-    unit: spec,
-    effective,
-    alive: 4,
-    pool: 4 * effective.vitality,
-    bodies: new Array<number>(4).fill(effective.vitality),
-    morale: effective.morale,
-    brokeAt: null,
-    started: 4,
-    charged: 0,
-    suppressed: 0,
-    dealt: 0,
-    sheet: spec.stats,
-    modGain: {},
-    loudTier: 0,
-  };
-}
 
 describe('the Uplink Farm', () => {
   it('lifts four skills on every officer, 5 to 10, and does nothing else', () => {
@@ -75,11 +45,12 @@ describe('the Repeater Mast', () => {
   it('is one of the Kite Crews’ requirements, beside their structures', () => {
     const mast = kites.requires.find((need) => need.kind === 'place');
     expect(mast).toEqual({ kind: 'place', locationId: 'telemetry-hill-repeater' });
-    expect(describeRequirement(mast!)).toBe('Hold The Repeater Mast in Telemetry Hill');
+    expect(describeRequirement(mast!)).toBe('Hold Repeater Mast in Telemetry Hill');
     expect(kites.requires.filter((need) => need.kind === 'building')).toHaveLength(3);
   });
 
-  it('lends them +30 damage and vitality a level, 30 to 180, and ROOFTOP at level 5 alone', () => {
+  // ROOFTOP at level 5 left the game on 2026-10-19 (batch A9).
+  it('lends them +30 damage and vitality a level, 30 to 180, and nothing else', () => {
     const bare = effectiveStats(kites, field, side, noTerritoryEffects());
     const offense = bare.offense / kites.stats.offense;
     const vitality = bare.vitality / kites.stats.vitality;
@@ -98,70 +69,14 @@ describe('the Repeater Mast', () => {
       [120, 120],
       [180, 180],
     ]);
-    expect(holding('telemetry-hill-repeater', 4).unitMarks).toEqual({});
-    expect(holding('telemetry-hill-repeater', 5).unitMarks).toEqual({ kite_crews: ['rooftop'] });
-    expect(describeHoldBonus(bonusesAt(findLocation('telemetry-hill-repeater')!, 5).at(-1)!)).toBe(
-      'Rooftop for Kite Crews',
-    );
+    expect(holding('telemetry-hill-repeater', 5).unitMarks).toEqual({});
   });
 
-  it('took ROOFTOP off the Kite Crews’ sheet and left it on the Snipers’', () => {
-    expect(kites.rooftop).toBeUndefined();
+  it('has no ROOFTOP anywhere: not on a sheet, not a rule, not a modifier', () => {
     expect(kites.modifiers).toEqual(['open_field', 'tracking']);
-    expect(findUnit('snipers')!.rooftop).toBe(true);
     expect('rooftop' in UNIT_MODIFIERS).toBe(false);
-    expect(UNIT_RULES.rooftop.description).toBe(
-      'They cannot be ambushed, and have double evasion against units with range below 30.',
-    );
-  });
-});
-
-describe('ROOFTOP', () => {
-  const marked = { ...noTerritoryEffects(), unitMarks: { kite_crews: ['rooftop' as const] } };
-
-  it('doubles evasion against range below 30 only, inside the 100 cap', () => {
-    const roof = stackOf('kite_crews', marked);
-    const evasion = roof.effective.evasion;
-    expect(fromTheRoof(roof.effective, roof, ROOFTOP_REACH - 1).evasion).toBe(
-      Math.min(100, evasion * 2),
-    );
-    expect(fromTheRoof(roof.effective, roof, ROOFTOP_REACH).evasion).toBe(evasion);
-    const ground = stackOf('kite_crews');
-    expect(fromTheRoof(ground.effective, ground, 10).evasion).toBe(ground.effective.evasion);
-    const high = { ...roof.effective, evasion: 80 };
-    expect(fromTheRoof(high, roof, 10).evasion).toBe(100);
-  });
-
-  it('keeps them out of the ambush and leaves everybody else in it', () => {
-    const roof = stackOf('kite_crews', marked);
-    const razors = stackOf('razors');
-    const view = outOfTheAmbush({ stacks: [roof, razors] } as unknown as SideState);
-    expect(view.stacks).toEqual([razors]);
-  });
-
-  it('costs a line of them less in the first round of an ambush', () => {
-    let roofLost = 0;
-    let groundLost = 0;
-    for (let seed = 0; seed < 30; seed += 1) {
-      const fight = (territory?: TerritoryEffects) =>
-        simulate({
-          seed: `roof-${seed}`,
-          battlefield: field,
-          // Snipers shoot from 90, so the evasion half never applies: only the ambush is measured.
-          attacker: { name: 'A', army: { snipers: 20 }, defending: false },
-          defender: {
-            name: 'D',
-            army: { kite_crews: 10 },
-            defending: true,
-            ...(territory ? { territory } : {}),
-          },
-        });
-      const ambushed = fight();
-      expect(ambushed.openingStrike).toBeGreaterThan(0);
-      groundLost += ambushed.rounds[0]?.defenderLost ?? 0;
-      roofLost += fight(marked).rounds[0]?.defenderLost ?? 0;
-    }
-    expect(roofLost).toBeLessThan(groundLost);
+    expect('rooftop' in UNIT_RULES).toBe(false);
+    for (const unit of UNIT_CATALOG) expect('rooftop' in unit, unit.id).toBe(false);
   });
 });
 

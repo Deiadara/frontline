@@ -14,7 +14,7 @@ import {
 import { adminCost, adminMinutes, adminWaives } from '../admin/mode.js';
 import type { Repositories } from '../db/repos/index.js';
 import { creditBase, refuseWaste } from '../district/stores.js';
-import { officerFitReader, type OfficerFitReader } from '../crew/standing.js';
+import { officerFitReader, standingEffectsFor, type OfficerFitReader } from '../crew/standing.js';
 import { chairMarksFor, minutesFor, priceOf } from './tracks.js';
 
 /**
@@ -57,7 +57,11 @@ export type StartResult =
  * Order matters and follows the fiction: is the bench free, are the two chairs good enough for
  * this rung, and only then, can we pay for it.
  */
-function refusalFor(input: StartInput, fit: OfficerFitReader): ResearchRefusal | null {
+function refusalFor(
+  repos: Repositories,
+  input: StartInput,
+  fit: OfficerFitReader,
+): ResearchRefusal | null {
   const { base, project } = input;
   if (base.research.active) return 'already_running';
 
@@ -65,7 +69,7 @@ function refusalFor(input: StartInput, fit: OfficerFitReader): ResearchRefusal |
   if (refusal) return refusal;
 
   if (input.admin) return null;
-  return canAfford(base.resources, projectCost(base, project)) ? null : 'cannot_afford';
+  return canAfford(base.resources, projectCost(repos, base, project)) ? null : 'cannot_afford';
 }
 
 /**
@@ -89,10 +93,10 @@ function trackRefusal(base: Base, techId: string, fit: OfficerFitReader): Resear
   return refusal === 'already_known' ? 'already_researched' : 'locked';
 }
 
-/** What this rung costs this crew: the catalogue price less the Lab's cut. */
-function projectCost(base: Base, project: ResearchProject): PartialResources {
+/** What this rung costs this crew: the catalogue price less the Lab's cut and its ground's. */
+function projectCost(repos: Repositories, base: Base, project: ResearchProject): PartialResources {
   const spec = findResearchItem(project.techId);
-  return spec ? priceOf(base, spec) : {};
+  return spec ? priceOf(base, spec, standingEffectsFor(repos, base).researchCostCutPercent) : {};
 }
 
 /** The rung's own duration with every cut applied: the Lab, the crew's standing, and the Head. */
@@ -112,14 +116,14 @@ export function startResearch(repos: Repositories, input: StartInput): StartResu
   // One reader for the gate, the price and the clock, so a rung cannot be refused on one sheet and
   // charged on another.
   const fit = officerFitReader(repos, input.base, input.now);
-  const refusal = refusalFor(input, fit);
+  const refusal = refusalFor(repos, input, fit);
   // The testing build waives the progress and price gates but not the "there is nothing to do"
   // ones: see `admin/mode.ts` for which and why.
   if (refusal && !adminWaives(refusal, input.admin ?? false))
     return { kind: 'refused', reason: refusal };
 
   const { base, project, id, now, admin = false } = input;
-  const paid = adminCost(projectCost(base, project), admin);
+  const paid = adminCost(projectCost(repos, base, project), admin);
   const active: ActiveResearch = {
     id,
     project,

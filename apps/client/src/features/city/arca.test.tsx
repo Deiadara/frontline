@@ -27,9 +27,9 @@ function withQueries(children: ReactNode) {
 describe('the side mark on a tag', () => {
   it('draws the faction emblem for a crew at a table, and the crew glyph for one at none', () => {
     const { rerender } = render(
-      <SideMark side="mine" faction={{ name: 'The Choir', badge }} holder="crew" />,
+      <SideMark side="mine" faction={{ name: 'Choir', badge }} holder="crew" />,
     );
-    expect(screen.getByTestId('side-mark-faction')).toHaveAttribute('title', 'The Choir');
+    expect(screen.getByTestId('side-mark-faction')).toHaveAttribute('title', 'Choir');
     rerender(<SideMark side="mine" faction={null} holder="crew" />);
     expect(screen.getByTestId('side-mark-crew')).toBeInTheDocument();
   });
@@ -131,7 +131,11 @@ describe('the Trophy Hall and a door', () => {
   it('ticks the kinds killed since it was held, out of every unit in the game', () => {
     render(
       <TrophyList
-        trophies={{ counted: { razors: 3 }, perDay: { highQualityMetal: 10, caps: 100 } }}
+        trophies={{
+          counted: { razors: 3 },
+          perDay: { highQualityMetal: 10, caps: 100 },
+          xpPerDay: 1500,
+        }}
         locationId="hall"
       />,
     );
@@ -140,6 +144,13 @@ describe('the Trophy Hall and a door', () => {
     );
     expect(screen.getByTestId('trophy-razors')).toHaveAttribute('data-killed', 'yes');
     expect(screen.getByTestId('trophy-snipers')).not.toHaveAttribute('data-killed');
+    // The base XP rides beside the take (2026-10-18).
+    expect(screen.getByTestId('trophies-xp-hall')).toHaveTextContent('+1,500 XP');
+  });
+
+  it('prints no XP for a wall with nothing on it', () => {
+    render(<TrophyList trophies={{ counted: {}, perDay: {}, xpPerDay: 0 }} locationId="bare" />);
+    expect(screen.queryByTestId('trophies-xp-bare')).toBeNull();
   });
 
   it('marks the held level on the ladder', () => {
@@ -171,7 +182,7 @@ describe('the Noisy the tower puts down', () => {
       <AffinityTag
         affinity={affinity}
         unitName="Razors"
-        cancelledBy="The Tolling Tower, while the bells ring"
+        cancelledBy="Tolling Tower, while the bells ring"
       />,
     );
     const chip = screen.getByText('Noisy');
@@ -179,7 +190,7 @@ describe('the Noisy the tower puts down', () => {
     expect(chip.className).toContain('line-through');
     fireEvent.focus(screen.getByRole('button', { name: /Noisy/ }));
     expect(screen.getByTestId('cancelled-by-noisy')).toHaveTextContent(
-      'Cancelled by The Tolling Tower, while the bells ring: Razors ignore Noisy in a fight.',
+      'Cancelled by Tolling Tower, while the bells ring: Razors ignore Noisy in a fight.',
     );
     rerender(<AffinityTag affinity={affinity} unitName="Razors" />);
     expect(document.querySelector('[data-ignored]')).toBeNull();

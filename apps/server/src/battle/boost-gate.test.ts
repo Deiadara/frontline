@@ -91,7 +91,7 @@ async function stage(): Promise<Stack> {
 
   // The Steelbelt with one location off the looters, so a fight can be called there. Same fixture
   // the other battle-route tests use: the gate is not what this covers.
-  const control = app.repos.city.control('steelbelt-bonefield');
+  const control = app.repos.city.control('steelbelt-junkyard');
   if (control) {
     app.repos.city.put({ ...control, holder: { kind: 'crew', baseId }, garrison: {} });
   }

@@ -130,7 +130,7 @@ describe('an ally who reinforced somebody else’s attack', () => {
     const target: BattleTarget = {
       kind: 'location',
       districtId: 'chrome-row',
-      locationId: 'chrome-row-exchange',
+      locationId: 'chrome-row-courtroom',
     };
     const declared = await app.inject({
       method: 'POST',

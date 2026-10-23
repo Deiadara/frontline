@@ -1,10 +1,10 @@
 import {
+  EVERY_LOCATION,
   RESEARCH_ITEMS,
-  bonusesAt,
+  findPerk,
   noCrewEffects,
   researchEffects,
   type Army,
-  findLocation,
 } from '@frontline/shared';
 import { describe, expect, it } from 'vitest';
 import { fightMissionBattle } from './battle.js';
@@ -43,12 +43,12 @@ function sweep(stims: number): { killed: number; lost: number } {
 }
 
 describe('stims on a battle job', () => {
-  it('are what the Black Clinic pays, and no Lab rung any more', () => {
-    // The Psychic Ward, the Blacksite's black clinic.
-    expect(bonusesAt(findLocation('blacksite-blackward')!, 1)).toContainEqual({
-      kind: 'battle_stims',
-      flat: 2,
-    });
+  // The Psychic Ward paid two until batch A10 (2026-10-22), when it went to the Hollow Men.
+  it('are what the Stim Chemist pays, and no ground or Lab rung any more', () => {
+    expect(findPerk('stim_chemist')?.bonus).toEqual({ kind: 'battle_stims', flat: 1 });
+    expect(
+      EVERY_LOCATION.some((location) => location.bonuses.some((b) => b.kind === 'battle_stims')),
+    ).toBe(false);
     expect(researchEffects(RESEARCH_ITEMS.map((spec) => spec.id)).battleStims).toBe(0);
   });
 

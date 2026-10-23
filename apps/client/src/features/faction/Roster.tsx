@@ -81,7 +81,9 @@ function MemberRow({
           </p>
           <p className="mt-1.5 font-body text-[12px] leading-snug text-ink-200">
             {spec.name}: {spec.blurb} Reads {describeCardReads(member.card)}. At their{' '}
-            {member.cardMark}, {describeCardBonus(member.card, member.cardMark)} for the table.
+            {member.cardMark},{' '}
+            {describeCardBonus(member.card, member.cardMark, member.cardBoost ?? null)} for the
+            table.
           </p>
           <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 font-body text-[12px] text-ink-200">
             <dt className="text-ink-400">Infamy</dt>

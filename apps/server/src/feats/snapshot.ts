@@ -4,6 +4,8 @@ import {
   MISC_AREA_ID,
   BUILDING_KINDS,
   ARCA_TOMB_IDS,
+  heldLevel,
+  SIGNAL_SOURCE_IDS,
   COMBINE_CHAPEL_IDS,
   EVERY_LOCATION,
   isStation,
@@ -256,10 +258,16 @@ export function featSnapshot(repos: Repositories, base: Base): FeatSnapshot {
   );
   // Arca's tombs, the list the Death Cloaks are raised on (`ARCA_TOMB_IDS`, `DISTRICTS.md`).
   put('mausoleums_held', heldPlaces.filter((one) => ARCA_TOMB_IDS.includes(one.id)).length);
+  // Ashfall's Signal Sources, the list the Cyphons are raised on (`SIGNAL_SOURCE_IDS`, batch A12).
+  put('signal_sources_held', heldPlaces.filter((one) => SIGNAL_SOURCE_IDS.includes(one.id)).length);
   // P8-C: the best-worked holding. Held ground starts at level 1, so nothing held reads 0.
   put(
     'location_level_held',
-    heldPlaces.reduce((best, one) => Math.max(best, controls.get(one.id)?.level ?? 0), 0),
+    // A Signal Source counts at 1, whatever an old row says (batch A12, `heldLevel`).
+    heldPlaces.reduce(
+      (best, one) => Math.max(best, heldLevel(one, controls.get(one.id)?.level ?? 0)),
+      0,
+    ),
   );
   const heldWhole = districtsHeldWhole(repos, base.id);
   put('districts_held_whole', heldWhole.length);

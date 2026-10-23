@@ -103,6 +103,8 @@ export function tallyMissionHome(
     grade?: Grade;
     /** The chance a plain run went out with, for the long-odds ladder. Fights do not roll one. */
     chance?: number | undefined;
+    /** Found by the Annexe Uplink (2026-10-19): a won one counts for the Uplink's ladder. */
+    special?: boolean;
   },
 ): void {
   record(repos, baseId, [
@@ -124,6 +126,7 @@ export function tallyMissionHome(
     mission.chance < LONG_ODDS_CHANCE
       ? [one('jobs_won_long_odds')]
       : []),
+    ...(mission.succeeded && mission.special === true ? [one('uplink_jobs_won')] : []),
   ]);
 }
 
@@ -180,6 +183,16 @@ export function tallyAutomatedParty(repos: Repositories, baseId: string): void {
 /** The Reimagining lever pressed and three pages taken. `paidXp` is the finished collection's run. */
 export function tallyBenchTrade(repos: Repositories, baseId: string, paidXp: boolean): void {
   record(repos, baseId, [one('bench_trades'), ...(paidXp ? [one('bench_experience')] : [])]);
+}
+
+/** A unit tier named at the Statue of the Revolutionary (2026-10-18). */
+export function tallyTierChosen(repos: Repositories, baseId: string): void {
+  record(repos, baseId, [one('tier_choices')]);
+}
+
+/** A Rabble type named at the Shift Canteen (2026-10-17). */
+export function tallyCanteenChosen(repos: Repositories, baseId: string): void {
+  record(repos, baseId, [one('canteen_choices')]);
 }
 
 /** A unit type named RADIOACTIVE at a Reactor Shed (2026-10-14). */
@@ -370,6 +383,11 @@ export function tallyPagesDelivered(repos: Repositories, baseId: string, count: 
 /** Lampman's Row's lamps lit or put out by the crew holding it (`city/ground.ts`, 2026-10-09). */
 export function tallyLampsThrown(repos: Repositories, baseId: string): void {
   record(repos, baseId, [one('lamps_thrown')]);
+}
+
+/** The Undergrid Substation switched on or off (2026-10-19). */
+export function tallyPowerThrown(repos: Repositories, baseId: string): void {
+  record(repos, baseId, [one('power_thrown')]);
 }
 
 /**
@@ -606,6 +624,11 @@ export function tallyMarketDeal(
     return;
   }
   record(repos, baseId, [one(measure)]);
+}
+
+/** A lot bought off the Runner at its opening price (the Tideline Market, 2026-10-17). */
+export function tallyRunnerBuyNow(repos: Repositories, baseId: string): void {
+  record(repos, baseId, [one('runner_buy_nows')]);
 }
 
 export function tallyContrabandTaken(repos: Repositories, baseId: string): void {

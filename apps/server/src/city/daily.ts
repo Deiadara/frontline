@@ -19,6 +19,7 @@ import {
   mulberry32,
   pageRarity,
   seedFrom,
+  trophyXpFor,
   type Base,
   type ItemId,
   type ItemRarity,
@@ -28,6 +29,7 @@ import {
 import { standingEffectsFor } from '../crew/standing.js';
 import type { Repositories } from '../db/repos/index.js';
 import { creditBase } from '../district/stores.js';
+import { awardPlayerXp } from '../progression/award.js';
 import { notifyBase } from '../social/notify.js';
 import { settleEach } from '../world/guard.js';
 import { tallyComponentsDelivered, tallyPagesDelivered } from '../feats/tally.js';
@@ -57,7 +59,15 @@ export interface DailyGrant {
   components: ItemId[];
   /** Which ground each component came off, by location name, in the same order. */
   componentsFrom?: string[];
+  /** Every trophy hall's take, added up. */
   trophyPay: PartialResources;
+  /**
+   * What each held trophy hall paid on its own (the Trophy Hall and the Courtroom are separate
+   * sources, maintainer 2026-10-18), by location name: its take and its base XP.
+   */
+  trophyHalls?: { name: string; pay: PartialResources; xp: number }[];
+  /** The player XP the halls paid, before the crew's XP bonus. */
+  trophyXp?: number;
 }
 
 /**
@@ -191,19 +201,37 @@ function isTrophyHall(locationId: string): boolean {
   return findLocation(locationId)?.bonuses.some((bonus) => bonus.kind === 'trophies') ?? false;
 }
 
-/** The unit types with a kill on any Trophy Hall this crew holds, and the best hall's level. */
-function trophiesHeld(repos: Repositories, baseId: string): { kinds: number; level: number } {
-  const killed = new Set<string>();
-  let level = 0;
+/**
+ * What each trophy hall this crew holds pays today: its own wall's unit types at its own level, in
+ * resources and in XP (`TROPHY_XP_PER_TYPE`, 250 to 1500 a type, 2026-10-19). Each hall is its own
+ * source (maintainer, 2026-10-18), so the Trophy Hall and the Courtroom held together pay twice,
+ * each off its own wall. A hall with nothing on its wall pays nothing.
+ */
+function trophyHallsPaying(
+  repos: Repositories,
+  baseId: string,
+): { name: string; pay: PartialResources; xp: number }[] {
+  const halls: { name: string; pay: PartialResources; xp: number }[] = [];
   for (const control of repos.city.controls().values()) {
     if (control.holder.kind !== 'crew' || control.holder.baseId !== baseId) continue;
     if (!isTrophyHall(control.locationId)) continue;
-    level = Math.max(level, control.level);
-    for (const [unitId, kills] of Object.entries(groundStateOf(control).trophies)) {
-      if (kills > 0) killed.add(unitId);
-    }
+    const kinds = Object.values(groundStateOf(control).trophies).filter((kills) => kills > 0);
+    if (kinds.length === 0) continue;
+    halls.push({
+      name: findLocation(control.locationId)?.name ?? 'Trophy Hall',
+      pay: trophyPayFor(kinds.length, control.level),
+      xp: trophyXpFor(kinds.length, control.level),
+    });
   }
-  return { kinds: killed.size, level };
+  return halls;
+}
+
+function addPay(into: PartialResources, more: PartialResources): PartialResources {
+  const sum: PartialResources = { ...into };
+  for (const [key, amount] of Object.entries(more) as [ResourceKey, number][]) {
+    sum[key] = (sum[key] ?? 0) + amount;
+  }
+  return sum;
 }
 
 /** Pays one crew's ground for `day`. Null when nothing it holds pays daily. */
@@ -214,12 +242,12 @@ export function grantDaily(
   now: Date,
 ): DailyGrant | null {
   const effects = standingEffectsFor(repos, base, now);
-  const trophies = trophiesHeld(repos, base.id);
+  const halls = trophyHallsPaying(repos, base.id);
   const owed =
     effects.dailyPages.length > 0 ||
     effects.dailyStimPercent > 0 ||
     effects.dailyComponents.length > 0 ||
-    trophies.kinds > 0;
+    halls.length > 0;
   if (!owed) return null;
 
   const seed = `daily:${base.id}:${day}`;
@@ -261,7 +289,11 @@ export function grantDaily(
     const roll = mulberry32(seedFrom(`${seed}:stim`))() * 100;
     grant.stim = roll < effects.dailyStimPercent;
   }
-  grant.trophyPay = trophyPayFor(trophies.kinds, trophies.level);
+  grant.trophyPay = halls.reduce<PartialResources>((sum, hall) => addPay(sum, hall.pay), {});
+  if (halls.length > 0) {
+    grant.trophyHalls = halls;
+    grant.trophyXp = halls.reduce((sum, hall) => sum + hall.xp, 0);
+  }
 
   // Through the ordinary crediting path, so the stores' ceilings apply and the overflow is lost
   // the way any other credit's is.
@@ -273,6 +305,9 @@ export function grantDaily(
       addToStash(repos.blackMarket.stashFor(base.id), STIM_GOOD_ID),
     );
   }
+  // After the holdings are written, so the award reads and writes the progression alone.
+  if (grant.trophyXp !== undefined)
+    awardPlayerXp(repos, base, 'trophyHall', 0, grant.trophyXp, now);
   tallyComponentsDelivered(repos, base.id, grant.components.length);
   tallyPagesDelivered(repos, base.id, grant.pages.length);
   repos.history.record({
@@ -316,11 +351,12 @@ export function dailyGrantSummary(grant: DailyGrant): string {
     });
     for (const [source, names] of bySource) lines.push(`${names.join(', ')} from ${source}`);
   }
-  const pay = Object.entries(grant.trophyPay).filter(([, amount]) => (amount ?? 0) > 0);
-  if (pay.length > 0) {
-    lines.push(
-      `${pay.map(([key, amount]) => `${amount} ${RESOURCE_WORDS[key as ResourceKey]}`).join(', ')} from the Trophy Hall`,
-    );
+  const halls = grant.trophyHalls ?? [{ name: 'Trophy Hall', pay: grant.trophyPay, xp: 0 }];
+  for (const hall of halls) {
+    const pay = Object.entries(hall.pay).filter(([, amount]) => (amount ?? 0) > 0);
+    const words = pay.map(([key, amount]) => `${amount} ${RESOURCE_WORDS[key as ResourceKey]}`);
+    if (hall.xp > 0) words.push(`${hall.xp} XP`);
+    if (words.length > 0) lines.push(`${words.join(', ')} from ${hall.name}`);
   }
   return lines.length > 0 ? `${lines.join('; ')}.` : 'Nothing came in today.';
 }

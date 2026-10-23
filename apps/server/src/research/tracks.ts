@@ -1,4 +1,5 @@
 import {
+  discounted,
   RESEARCH_ITEMS,
   buildingLevel,
   labResearchCostCut,
@@ -176,9 +177,16 @@ export function trackStatuses(
   });
 }
 
-/** What this crew would actually pay for a rung: the listed price less the Lab's cut. */
-export function priceOf(base: Base, spec: ResearchItemSpec): PartialResources {
-  return researchItemPrice(spec, labResearchCostCut(base.buildings));
+/**
+ * What this crew would actually pay for a rung: the listed price less the Lab's cut, and then the
+ * crew's ground's plain share (`researchCostCutPercent`, the Undergrid held whole, 2026-10-19).
+ */
+export function priceOf(
+  base: Base,
+  spec: ResearchItemSpec,
+  groundCutPercent = 0,
+): PartialResources {
+  return discounted(researchItemPrice(spec, labResearchCostCut(base.buildings)), groundCutPercent);
 }
 
 /**
@@ -269,6 +277,7 @@ export function labResearchItems(
   const clock = researchClockFor(repos, base, fit);
   const labLevel = buildingLevel(base.buildings, 'lab');
   const labCut = labResearchCostCut(base.buildings);
+  const groundCut = standingEffectsFor(repos, base).researchCostCutPercent;
   const headMark = fit.markFor('researcher');
   const perTrack = new Map(
     RESEARCH_TRACKS.map((role) => [role, { chairs: { trackMark: fit.markFor(role), headMark } }]),
@@ -290,7 +299,7 @@ export function labResearchItems(
       step: spec.step,
       name: spec.name,
       description: spec.description,
-      cost: researchItemPrice(spec, labCut),
+      cost: discounted(researchItemPrice(spec, labCut), groundCut),
       minutes: minutesWith(clock, spec),
       effect: describeResearchPayout(spec),
       requiresMark: spec.requiresMark,

@@ -1,3 +1,4 @@
+import { specialXp, type SpecialTerms } from './special.js';
 import { randomInt } from 'node:crypto';
 import {
   rampedTimings,
@@ -181,6 +182,8 @@ export function launchMission(args: {
   missionTravelPercentByCity?: Readonly<Record<string, number>>;
   /** The Bounty Wall's premium on this card (`golden.ts`), frozen on the row; 0 for a plain job. */
   goldenPercent?: number;
+  /** The Annexe Uplink's find on this card (`special.ts`), frozen on the row; null for a plain job. */
+  special?: SpecialTerms | null;
   /** Which board it came off (`missions.areas.ts`). The area is locked until this crew is home. */
   areaId: string;
   /**
@@ -212,6 +215,7 @@ export function launchMission(args: {
     missionSpoilsPercentByCity = {},
     missionTravelPercentByCity = {},
     goldenPercent = 0,
+    special = null,
     unitSpeedPercent = 0,
     vehicleCapacityPercent = 0,
     vehicleSpeedPercent = 0,
@@ -320,10 +324,12 @@ export function launchMission(args: {
         missionCityPercentIn(missionSpoilsPercentByCity, base.districtId, areaId) +
         // The opening band's premium, the same figure the card printed (`missions.ramp.ts`).
         (ramp?.payPercent ?? 0),
-      xp: missionXp(template, priced.totalMinutes, grade),
+      // The Uplink's percent is in the XP frozen here, as the card quoted it (`specialXp`).
+      xp: specialXp(missionXp(template, priced.totalMinutes, grade), special),
       // Apart from `payPercent` rather than folded into it, so the report can say the gold was
       // the gold and nothing else is multiplied by it (the return pays it, `missions/resolve.ts`).
       ...(goldenPercent > 0 && { goldenPercent }),
+      ...(special !== null && { specialPercent: special.percent, specialPageRow: special.pageRow }),
       grade,
       force,
       vehicles,

@@ -285,6 +285,8 @@ describe('backend selection', () => {
     'plate-district-last-platform',
     'plate-district-blockhouse',
     'plate-city-arca',
+    'plate-district-candlemarket',
+    'plate-district-gravefields',
   ];
 
   /**

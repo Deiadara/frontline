@@ -136,7 +136,12 @@ the barrow is a lot (`market/auction.ts`): the card carries the leading bid on a
 edge is the reader's standing, and its button reads Bid, Raise or Your table. The button opens
 `VendorAuctionWindow`, the Bar's bidding screen without the sealed phase: the lot on the left, the
 standing figure, one bid control floored at the price with the server as the authority on the
-step, and every bid on the table. `POST /market/bid` answers with the whole board. The Broker
+step, and every bid on the table. `POST /market/bid` answers with the whole board. For a crew
+holding the Tideline Market the window adds a "Buy now at N" button under the bid control
+(`BuyNowPanel`, testid `buy-now-button`), priced by the server's `buyNow.price` and greyed with
+`buyNow.refusal` on hover once the day's buy is spent or the caps fall short; a refusal that slips
+past shows as a `PressError` beside it. `POST /market/buy-now` answers with the board, the lot
+comes back with `auction: null` and the window closes. The Broker
 says under his button how much of what he would hand over will not fit on the shelf, and leaves
 the button live: the till asks again before anything is thrown away. His two pickers carry caps as
 well as the five materials (maintainer, 2026-10-01), and the rate on his band is
@@ -333,10 +338,12 @@ the crew's effective market discount and the raw sum it came from when there is 
      because it is what decides what to bring. Each chip keeps its own hover, and a characteristic
      the _sky_ put there says so (`features/city/characteristics.ts`): the sky is one roll a day
      over the whole city and lifts with the day, while a tunnel is Crammed for good. There is no
-     hour in this. Darkness used to be read off the clock and is not any more
-     (`battle/battlefield.ts`, `DARK_GROUND_TIER`), so nothing says "after dark".
+     hour in this. Darkness used to be read off the clock and is not any more, and since
+     2026-10-22 it is the location's own `Dark` label and nothing else: the Unlit keyword and the
+     `dark` combat context it needed are both gone, so nothing says "after dark".
    - **A coming fight** (`BattlePage`) carries the same row directly under the ground's name, with
-     the frontage and the location's own base defence said in words beside it.
+     the frontage said in words beside it. The ground's own armour used to be said there too,
+     until ground stopped defending anybody (2026-10-18).
    - **Hovering a unit inside a fight** (the muster's chips, the ring, the road, and a row in the
      deploy dialog) opens `EffectiveCard`: the seven stats a fight turns on with the sheet's figure,
      the effective figure and the percent change coloured by direction, and under it the `reasons`
@@ -539,7 +546,38 @@ they walk home (`medicSharePercent`), off the same sum the fights read (`medicPo
 A unit card strikes a ground-label weakness through in blue when something cancels it for the
 crew's unit, and the hover names what: each affinity row carries `cancelledBy` (the Tolling Tower
 while its bells ring, the held place that makes the crew immune, or the unit's door from the level
-that cancels it, "The Crimson Stage at level 4"), built on the server beside the door rules. Perk cards describing
+that cancels it, "The Crimson Stage at level 4"), built on the server beside the door rules. The
+line under a unit's name on its card is the tier alone ("Heavy", "Wonders of Engineering"; an
+enemy card adds "The Combine"): where it is trained left the card on 2026-10-17. A tag two held
+places grant reads as held, "Good Boy II" with the doubled sentence, off the roster's rule row
+(`level: 2`); it is never a separate locked chip, and AD HOC ARMY is one chip that reads AD HOC
+ARMY II in place at a level-5 Crate Ring. The marks band runs gold first (a sheet's golden
+modifier, then the brass rules), then green (modifiers and good ground), then red, and the greyed
+tags a unit could still be granted last of all. The picker also names the Berm's GUARD unit
+(`purpose: 'guard'`, "Given GUARD: Razors"). The Reactor Shed's picker (`ReactorPicker`) also
+draws the Shift Canteen's choice, worded off `reactor.purpose` ("Fed at the canteen: Razors",
+"Feed them"), and the Generator's burn button, its tooltip and the burn notice print `/me`'s
+`buildBoostPercent` (30 with Furnace Row Pumps at level 5). A trophy hall's sheet (the Trophy
+Hall, or the Courtroom since 2026-10-18) prints the hall's base XP beside its day's pay, "+1,500 XP"
+(`trophies.xpPerDay`, testid `trophies-xp-<location id>`), and nothing while its wall is empty.
+The Statue of the Revolutionary names a tier on the Reactor Shed's picker (`reactor.purpose`
+`tier`: "It stands for: Heavy", "Raise them up", "Choose a tier first"), locked 12 hours like
+every other location choice. The feats screen draws each reward through `liftedFeatReward` with
+`rewardPercent` off `GET /feats`, so a crew holding Chrome Row whole reads the 20% it is paid.
+The marks band is gold, blue, red, then the greyed tags (2026-10-19): gold for every
+tag that is not about the ground (the sheet's signature first, then the rules, then the other
+modifiers), blue for a ground advantage (the context tags URBAN, INDOOR, OPEN GROUND,
+UNDERGROUND and the labels a unit is good on), red for a rule that takes something away and the
+labels it is bad on. No tag is green. A ground tag is named exactly as its label or context.
+The Undergrid Substation's sheet carries `PowerSwitch` (`POST /city/power`), the lamps' pattern.
+A Miscellaneous job the Annexe Uplink found wears a tab on its card's top edge, "Found by
+Annexe Uplink" (testid `uplink-<template id>`, `data-special` on the card), its hover naming the
+percent and the sure page; the haul and XP the card quotes already carry the percent.
+A faction card the holder's Command Uplink lifts prints the lifted figure and "(boosted by Command
+Uplink)" wherever its line is drawn: the table's hover, the roster and the member window
+(`describeCardBonus` with `FactionMember.cardBoost`, 2026-10-23).
+A Signal Source's sheet reads "District · Signal Source" in its header (batch A12, 2026-10-23).
+Perk cards describing
 their own bonus are the one exception. The building dialog's Nexus
 line quotes the payroll book its levels add beside the level it authorises, `Nexus 8 · +200 caps
 payroll` (`basePayrollCapacity` over the bare book, 25 caps a level).

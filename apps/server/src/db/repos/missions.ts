@@ -48,6 +48,11 @@ interface MissionRow {
   refund_json?: string | null;
   /** Absent on a database stopped short of 0147. */
   carry_capacity?: number | null;
+  /** The Annexe Uplink's frozen terms (0159), null on any other run. */
+  special_percent?: number | null;
+  special_page_row?: number | null;
+  /** The Bounty Wall's frozen premium (0160), null on a run that was not golden. */
+  golden_percent?: number | null;
   resolved_at: string | null;
 }
 
@@ -178,6 +183,15 @@ function rowToStored(row: MissionRow): StoredMission {
       ...(row.carry_capacity === null || row.carry_capacity === undefined
         ? {}
         : { carryCapacity: row.carry_capacity }),
+      ...(row.special_percent === null || row.special_percent === undefined
+        ? {}
+        : { specialPercent: row.special_percent }),
+      ...(row.special_page_row === null || row.special_page_row === undefined
+        ? {}
+        : { specialPageRow: row.special_page_row }),
+      ...(row.golden_percent === null || row.golden_percent === undefined
+        ? {}
+        : { goldenPercent: row.golden_percent }),
       resolvedAt: row.resolved_at,
       /*
        * The three frozen enum columns, repaired on the way out like the force and the fleet above,
@@ -217,8 +231,9 @@ export function createMissionsRepo(db: AppDatabase): MissionsRepo {
       `INSERT INTO missions
        (id, base_id, template_id, area_id, pay_percent, xp, force_json, vehicles_json,
         priced_minutes, started_at, travel_minutes, duration_minutes, success_chance, seed, status,
-        officer_id, overseer_led, outcome, rewards_json, resolved_at, page_prize, grade)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        officer_id, overseer_led, outcome, rewards_json, resolved_at, page_prize, grade,
+        special_percent, special_page_row, golden_percent)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ));
   const markRecalledStmt = db.prepare('UPDATE missions SET recalled_at = ? WHERE id = ?');
   const byIdStmt = db.prepare('SELECT * FROM missions WHERE id = ?');
@@ -286,6 +301,9 @@ export function createMissionsRepo(db: AppDatabase): MissionsRepo {
         mission.resolvedAt,
         mission.pagePrize,
         mission.grade,
+        mission.specialPercent ?? null,
+        mission.specialPageRow ?? null,
+        mission.goldenPercent ?? null,
       );
     },
     listByBaseId(baseId) {

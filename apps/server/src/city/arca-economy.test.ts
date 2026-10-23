@@ -4,6 +4,7 @@ import {
   STARTING_RESOURCES,
   TROPHY_PAY_SCALE,
   findBlueprintPage,
+  resolvePlayerXpAward,
   createCommander,
   findUnit,
   lootCapacityOf,
@@ -31,6 +32,7 @@ import { missionXpBonusPercent } from '../progression/award.js';
 import { musterRatesFor, ratesForUnit } from '../units/muster.js';
 import {
   STIM_GOOD_ID,
+  dailyGrantSummary,
   drawDailyPage,
   drawRarity,
   grantDaily,
@@ -267,6 +269,50 @@ describe('the daily grants (B2 items 1 and 2)', () => {
     expect(fresh(repos).resources.caps).toBe(paid.resources.caps);
     // Tomorrow pays again.
     expect(settleDaily(repos, new Date(NOW.getTime() + 24 * 3_600_000))).toBe(1);
+  });
+
+  /*
+   * Batch A6 (maintainer, 2026-10-18): the Courtroom is the Trophy Hall again, a separate source,
+   * and both halls pay XP a unit type on the wall by level (250, 500, 750, 1000, 1500, 2026-10-19).
+   */
+  it('pays each hall off its own wall, its own level and its own XP', () => {
+    const { repos, base } = stack();
+    take(repos, base.id, 'bloodstone-trophyhall', 2);
+    take(repos, base.id, 'chrome-row-courtroom', 5);
+    recordTrophyKills(repos, base.id, { razors: 1 }, NOW);
+    const court = repos.city.control('chrome-row-courtroom')!;
+    repos.city.put({ ...court, trophies: { ...court.trophies, anodics: 3 } });
+
+    const grant = grantDaily(repos, base, '2026-09-01', NOW)!;
+    const halls = [...(grant.trophyHalls ?? [])].sort((a, b) => a.name.localeCompare(b.name));
+    // One kind at level 2 (scale 1.5, 500 XP), and two kinds at level 5 (scale 3.5, 2 x 1500 XP).
+    expect(halls).toEqual([
+      expect.objectContaining({ name: 'Courtroom', xp: 3000 }),
+      expect.objectContaining({ name: 'Trophy Hall', xp: 500 }),
+    ]);
+    expect(halls[0]!.pay.caps).toBe(700);
+    expect(halls[1]!.pay.caps).toBe(150);
+    expect(grant.trophyPay.caps).toBe(850);
+    expect(grant.trophyXp).toBe(3500);
+    expect(fresh(repos).resources.caps - base.resources.caps).toBe(850);
+    const owed = resolvePlayerXpAward(
+      { level: base.level, xpIntoLevel: base.progression.xpIntoLevel },
+      'trophyHall',
+      undefined,
+      0,
+      3500,
+    );
+    expect(fresh(repos).level).toBe(owed.level);
+    expect(fresh(repos).progression).toEqual(owed.progression);
+    expect(dailyGrantSummary(grant)).toContain('3000 XP from Courtroom');
+    expect(dailyGrantSummary(grant)).toContain('500 XP from Trophy Hall');
+  });
+
+  it('pays no XP off a hall with nothing on its wall', () => {
+    const { repos, base } = stack();
+    take(repos, base.id, 'chrome-row-courtroom', 5);
+    expect(grantDaily(repos, base, '2026-09-01', NOW)).toBeNull();
+    expect(fresh(repos).progression).toEqual(base.progression);
   });
 
   it('pays nothing to a crew holding none of it', () => {

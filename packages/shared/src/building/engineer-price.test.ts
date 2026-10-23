@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EVERY_LOCATION } from '../city/atlas.js';
-import { MAX_LOCATION_LEVEL, upgradeCost } from '../city/locations.js';
+import { MAX_LOCATION_LEVEL, isUpgradable, upgradeCost } from '../city/locations.js';
 import { BUILDING_PRICE_RISE, baseBuildingCost, buildCostCut, buildingCost } from './cost.js';
 import { BUILDING_KINDS, levelCeilingFor } from './kinds.js';
 
@@ -49,7 +49,8 @@ describe('the Engineer on a build bill', () => {
 
 describe('the Engineer on a location upgrade', () => {
   it('takes up to half off every line, stops there, and floors every line at one', () => {
-    for (const location of EVERY_LOCATION) {
+    // Signal Sources have no upgrades to price (batch A12, 2026-10-23).
+    for (const location of EVERY_LOCATION.filter(isUpgradable)) {
       const { id } = location;
       for (let level = 1; level < MAX_LOCATION_LEVEL; level += 1) {
         const list = upgradeCost(location, level)!;

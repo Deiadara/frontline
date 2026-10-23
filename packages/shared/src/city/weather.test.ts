@@ -100,8 +100,8 @@ describe('what a sky puts on the ground', () => {
   it('puts the same labels on the ground at every hour of the day', () => {
     for (const kind of WEATHER_KINDS) {
       expect(weatherLabels(kind), kind).toEqual(weatherLabels(kind));
-      // And no sky brings darkness with it. Dark ground is a property of the place: see the
-      // `dark` labels on each location and `DARK_GROUND_TIER`.
+      // And no sky brings darkness with it. Dark ground is a property of the place, carried on
+      // the location's own `dark` label and on the two switches that lay or lift one.
       expect(tierOf(weatherLabels(kind), 'dark'), kind).toBe(0);
     }
   });

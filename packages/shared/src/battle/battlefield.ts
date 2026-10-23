@@ -35,8 +35,6 @@ export const BattlefieldSchema = z.object({
   labels: z.array(z.object({ id: z.enum(ENV_LABEL_IDS), tier: z.number().int().min(1).max(4) })),
   /** The sky over the whole city on the day of the fight. `normal` is most days and shows nothing. */
   weather: z.string(),
-  /** The location's own `baseDefense`, 0..10: how defensible it is before anybody works on it. */
-  baseDefense: z.number().min(0),
   /** How many units per side can be in contact at once. See {@link FRONTAGE_BY_CONTEXT}. */
   frontage: z.number().positive(),
 });
@@ -79,29 +77,20 @@ export function frontageFor(
   return Math.max(1, Math.round(base * frontageFactor(labels)));
 }
 
-/**
- * From what tier of `Dark` a location counts as low-light ground.
+/*
+ * There was a `dark` combat context here, named Unlit on a card, switched on from `Dark II`.
  *
- * This is what is left of the day/night cycle, and it is a better version of it. The clock used to
- * decide: every fight after 21:00 UTC was a night fight, wherever it was, so a Ghost was worth
- * 20% more in a floodlit yard at ten at night and nothing in a pitch-black sewer at noon. Darkness
- * is a property of the **ground** now, read off the location's own `dark` label, which the
- * catalogue has always carried: sewers, tunnels, cellars and the graveyard are dark all day, and a
- * street is not dark at any hour.
- *
- * Tier 2, not 1: `Dark I` is a room with bad lighting, and a unit kitted to work without light
- * should not get its whole bonus for a dim stairwell.
+ * It went with the keyword on 2026-10-22 (maintainer): darkness is the `dark` **label** and
+ * nothing else now. A label runs I to IV and slides on the unit's own stealth, so it already says
+ * everything a threshold was approximating, and it says it by degree rather than at a cliff. The
+ * clock has not decided any of this since the day/night cycle was taken out, and nothing here
+ * reads the hour.
  */
-export const DARK_GROUND_TIER = 2;
-
-function isDarkGround(labels: readonly EnvLabel[]): boolean {
-  return labels.some((label) => label.id === 'dark' && label.tier >= DARK_GROUND_TIER);
-}
 
 export interface BattlefieldInput {
   locationName: string;
-  /** The location's own contexts, ground labels and defence. */
-  ground: Pick<Location, 'contexts' | 'labels' | 'baseDefense'>;
+  /** The location's own contexts and ground labels. */
+  ground: Pick<Location, 'contexts' | 'labels'>;
   at: Date;
   /**
    * Override the sky. Only tests and the forecast pass this: everything real reads the day out of
@@ -132,14 +121,11 @@ export function battlefieldFor(input: BattlefieldInput): Battlefield {
   const labels = input.labels
     ? [...input.labels]
     : mergeLabels(input.ground.labels, weatherLabels(weather));
-  if (isDarkGround(labels)) contexts.push('dark');
-
   return {
     locationName: input.locationName,
     contexts,
     labels,
     weather,
-    baseDefense: input.ground.baseDefense,
     frontage: frontageFor(contexts, labels),
   };
 }
@@ -158,7 +144,6 @@ export function homeBattlefield(locationName: string, at: Date): Battlefield {
     contexts,
     labels,
     weather,
-    baseDefense: 0,
     frontage: frontageFor(contexts, labels),
   };
 }
@@ -170,7 +155,6 @@ export function bareBattlefield(locationName = 'open ground'): Battlefield {
     contexts: ['open_ground'],
     labels: [],
     weather: 'normal',
-    baseDefense: 0,
     frontage: frontageFor(['open_ground']),
   };
 }

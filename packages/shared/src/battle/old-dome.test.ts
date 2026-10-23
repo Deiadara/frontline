@@ -12,6 +12,7 @@ import { drillBonusRoll, applyGain } from '../crew/training.js';
 import { makeAttributes } from '../attributes.js';
 import {
   SHORTCUT_SHARE,
+  adHocArmyLabel,
   describeRequirement,
   findUnit,
   shortcutMinutes,
@@ -73,9 +74,7 @@ describe('the Cartographer and the Old Dome', () => {
       { kind: 'building', building: 'gauntlet', level: 15 },
       { kind: 'place', locationId: 'telemetry-hill-dome' },
     ]);
-    expect(describeRequirement(cartographer.requires[1]!)).toBe(
-      'Hold The Old Dome in Telemetry Hill',
-    );
+    expect(describeRequirement(cartographer.requires[1]!)).toBe('Hold Old Dome in Telemetry Hill');
     expect(cartographer.stats.speed).toBe(70);
     expect(cartographer.shortcut).toBe(true);
   });
@@ -144,7 +143,7 @@ describe('PERCEPTION', () => {
     const runner = stackOf('ghosts', 5);
     const base = { pursuit: 40, lastRound: 6, away: true };
     const plain = fleeChance(runner, base);
-    const watched = fleeChance(runner, { ...base, perceived: true });
+    const watched = fleeChance(runner, { ...base, perceived: PERCEPTION_STEALTH_SHARE });
     expect(watched).toBeLessThan(plain);
     expect(PERCEPTION_STEALTH_SHARE).toBe(0.5);
   });
@@ -222,12 +221,13 @@ describe('level tags', () => {
       ['Safe Distance', 'Hold Box Nine at level 5'],
     ]);
     expect(levelTagsFor('the_cartographer').map((tag) => tag.label)).toEqual(['Perception']);
-    expect(levelTagsFor('kite_crews').map((tag) => tag.label)).toEqual(['Rooftop']);
+    // ROOFTOP left the game on 2026-10-19.
+    expect(levelTagsFor('kite_crews')).toEqual([]);
     expect(levelTagsFor('razors')).toEqual([]);
-    const [second] = levelTagsFor('the_geppetto');
-    expect(second?.label).toBe('Ad Hoc Army II');
-    expect(levelTagGranted(second!, [{ id: 'ad_hoc_army', level: 4 }])).toBe(false);
-    expect(levelTagGranted(second!, [{ id: 'ad_hoc_army', level: 5 }])).toBe(true);
+    // One chip that reads II in place at a level-5 Crate Ring (2026-10-17), never a greyed II.
+    expect(levelTagsFor('the_geppetto')).toEqual([]);
+    expect(adHocArmyLabel(4)).toBe('Ad Hoc Army');
+    expect(adHocArmyLabel(5)).toBe('Ad Hoc Army II');
   });
 
   /**
@@ -238,12 +238,12 @@ describe('level tags', () => {
   it('lists the rules a door pays, by the level that pays them', () => {
     const tags = (id: string) => levelTagsFor(id).map((tag) => [tag.label, tag.unlock]);
     expect(tags('the_crimson_dancer')).toEqual([
-      ['Spectacle', 'Hold The Crimson Stage at level 3'],
-      ['Papercut', 'Hold The Crimson Stage at level 5'],
+      ['Spectacle', 'Hold Crimson Stage at level 3'],
+      ['Papercut', 'Hold Crimson Stage at level 5'],
     ]);
     expect(tags('the_saint').map(([label]) => label)).toEqual(['Holds the Line', 'Inspiration']);
     expect(tags('juggernauts').map(([label]) => label)).toEqual(['Taunt', 'Blowout']);
-    expect(tags('the_condemned')).toEqual([['Last Chance', 'Hold The Watch Cell at level 5']]);
+    expect(tags('the_condemned')).toEqual([['Last Chance', 'Hold Watch Cell at level 5']]);
     const [papercut] = levelTagsFor('the_crimson_dancer').filter(
       (tag) => tag.ruleId === 'papercut',
     );
@@ -252,15 +252,16 @@ describe('level tags', () => {
   });
 
   it('lists a mark off a kind list or a perk, one chip naming every way to it', () => {
-    // The Barricade's Holds the Line is on the kind's list, and two placed barricades lean on it.
+    // Holds the Line comes off the Ironsides' muster ground alone since the Household Barricade
+    // dropped it (batch A11, 2026-10-23): one way to it, named.
     const [wall, ...rest] = levelTagsFor('ironsides');
     expect(rest).toEqual([]);
     expect(wall).toMatchObject({ ruleId: 'stalwart', level: 1 });
-    expect(wall?.unlock).toMatch(/^Hold .+, or hold .+$/);
-    // The Kennel Master brings the Cyberhounds their Opening Volley.
+    expect(wall?.unlock).toBe('Hold Outer Berm');
+    // The Kennel Master brings the Cyberhounds their Opening Hit.
     expect(levelTagsFor('cyber_dogs').map((tag) => [tag.label, tag.unlock])).toEqual([
-      ['Good Boy', 'Hold The Kennels at level 5'],
-      ['Opening Volley', 'An officer with the Kennel Master perk'],
+      ['Good Boy', 'Hold Doghouse at level 5, or hold Kennels at level 5'],
+      ['Opening Hit', 'An officer with the Kennel Master perk'],
     ]);
   });
 });

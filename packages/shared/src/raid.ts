@@ -16,6 +16,7 @@ import {
   type FittedUpgrades,
   type UnitLoadouts,
   type UnitSpec,
+  type UnitTier,
 } from './units/index.js';
 
 /**
@@ -159,6 +160,11 @@ export function lootCapacityOf(
   rules: LineRules = bareLineRules(),
   /** The Straw Sack (`carrierLootFlat`, maintainer 2026-10-06): this many slots more on every carrier. */
   carrierFlat = 0,
+  /**
+   * More loot by tier (`lootPercentByTier`, the Steelbelt held whole pays the Carriers 25%,
+   * 2026-10-17), added to `bonusPercent` for that tier's units.
+   */
+  tierPercent: Partial<Record<UnitTier, number>> = {},
 ): number {
   let total = 0;
   for (const [unitId, count] of Object.entries(army)) {
@@ -169,7 +175,7 @@ export function lootCapacityOf(
       unit,
       count,
       fittedFor(loadouts, unitId),
-      Math.max(0, bonusPercent),
+      Math.max(0, bonusPercent) + Math.max(0, tierPercent[unit.tier] ?? 0),
       unit.tier === 'carrier' ? Math.max(0, carrierFlat) : 0,
     );
   }

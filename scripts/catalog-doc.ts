@@ -562,7 +562,7 @@ function locationsSection(): Section {
     code(location.id),
     location.name,
     code(location.districtId),
-    String(location.baseDefense),
+    String(location.weight),
     // Clipped: a location with five authored bonuses reads past what a table cell can hold.
     clip(location.bonuses.map((bonus) => describeHoldBonus(bonus, unitNameOf)).join(', '), 240),
     location.labels.map(labelText).join(', '),
@@ -587,7 +587,7 @@ function locationsSection(): Section {
           'Id',
           'Name',
           'District',
-          'Defense',
+          'Weight',
           'Holding it pays',
           'Ground',
           'First upgrade',

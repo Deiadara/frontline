@@ -46,6 +46,11 @@ export interface DoorPerks {
   /** Per unit slot fighting beside this unit, flat on offense and vitality, to the cap. */
   congregationPerSlot: number;
   congregationCap: number;
+  /**
+   * Paid off a doubling ground (the Ascension Clinic for the Juggernauts, batch A12, 2026-10-23):
+   * every figure twice what the door pays at that level, and every rule it hands over at II.
+   */
+  doubled: boolean;
 }
 
 export const NO_DOOR_PERKS: DoorPerks = {
@@ -66,6 +71,7 @@ export const NO_DOOR_PERKS: DoorPerks = {
   blowout: false,
   congregationPerSlot: 0,
   congregationCap: 0,
+  doubled: false,
 };
 
 type DoorStep = Partial<DoorPerks>;
@@ -102,6 +108,62 @@ const DOOR_LADDERS: Readonly<Record<string, readonly [DoorStep, DoorStep, DoorSt
     { blowout: true },
   ],
 };
+
+/**
+ * A door's perks paid twice: every figure doubled and the rules flagged for level II. Labels are
+ * not figures: ground counted as home at level 3 is home, and there is no twice of it.
+ */
+function doubledPerks(perks: DoorPerks): DoorPerks {
+  return {
+    ...perks,
+    offense: perks.offense * 2,
+    vitality: perks.vitality * 2,
+    range: perks.range * 2,
+    evasion: perks.evasion * 2,
+    speed: perks.speed * 2,
+    stealth: perks.stealth * 2,
+    lastChancePercent: perks.lastChancePercent * 2,
+    papercutArmor: perks.papercutArmor * 2,
+    congregationPerSlot: perks.congregationPerSlot * 2,
+    congregationCap: perks.congregationCap * 2,
+    doubled: true,
+  };
+}
+
+/** Two readings of a door, the better of each figure and every flag and label either pays. */
+function bestOf(a: DoorPerks, b: DoorPerks): DoorPerks {
+  return {
+    offense: Math.max(a.offense, b.offense),
+    vitality: Math.max(a.vitality, b.vitality),
+    range: Math.max(a.range, b.range),
+    evasion: Math.max(a.evasion, b.evasion),
+    speed: Math.max(a.speed, b.speed),
+    stealth: Math.max(a.stealth, b.stealth),
+    stalwart: a.stalwart || b.stalwart,
+    taunts: a.taunts || b.taunts,
+    inspiration: a.inspiration || b.inspiration,
+    ignoredLabels: [...new Set([...a.ignoredLabels, ...b.ignoredLabels])],
+    homeLabels: [...new Set([...a.homeLabels, ...b.homeLabels])],
+    lastChancePercent: Math.max(a.lastChancePercent, b.lastChancePercent),
+    spectacle: a.spectacle || b.spectacle,
+    papercutArmor: Math.max(a.papercutArmor, b.papercutArmor),
+    blowout: a.blowout || b.blowout,
+    congregationPerSlot: Math.max(a.congregationPerSlot, b.congregationPerSlot),
+    congregationCap: Math.max(a.congregationCap, b.congregationCap),
+    doubled: a.doubled || b.doubled,
+  };
+}
+
+/**
+ * Everything a unit's doors pay it: its own door at `level`, and a doubling ground at
+ * `doubleLevel` (`unit_door_double`), which pays twice the door's figures at its own level with the
+ * rules at II. A crew holding both is paid the better of each.
+ */
+export function doorPerksFor(unitId: string, level: number, doubleLevel = 0): DoorPerks {
+  const own = doorPerks(unitId, level);
+  if (doubleLevel < 2) return own;
+  return bestOf(own, doubledPerks(doorPerks(unitId, doubleLevel)));
+}
 
 /** The unit ids that have a door ladder. */
 export const DOOR_UNIT_IDS: readonly string[] = Object.keys(DOOR_LADDERS);
@@ -188,7 +250,13 @@ function pays(value: DoorPerks[keyof DoorPerks] | undefined): boolean {
 export function doorUnit(unit: UnitSpec, door: DoorPerks): UnitSpec {
   const granted = DOOR_RULE_FLAGS.filter(([field]) => pays(door[field])).map(([, rule]) => rule);
   if (granted.length === 0) return unit;
-  return { ...unit, ...Object.fromEntries(granted.map((rule) => [rule, true])) };
+  // Off a doubling ground every rule the levelling hands over is held at II (batch A12).
+  const levels = door.doubled
+    ? {
+        ruleLevels: { ...unit.ruleLevels, ...Object.fromEntries(granted.map((rule) => [rule, 2])) },
+      }
+    : {};
+  return { ...unit, ...Object.fromEntries(granted.map((rule) => [rule, true])), ...levels };
 }
 
 /** The rules a unit's door hands it, each with the door level that first pays it. Empty off a door. */

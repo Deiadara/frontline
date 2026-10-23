@@ -7,6 +7,8 @@ import {
   cancelWindowMs,
   cellCanHold,
   findDistrict,
+  isSignalSource,
+  isUpgradable,
   weatherAt,
   type Army,
   type CombatContext,
@@ -40,6 +42,7 @@ import { SpyDialog, spyStandingFigure, type SpyingProps } from './SpyPanel';
 import { PressError } from '../../components/ui/PressError';
 import { DoorLadder, PamphletPicker, TollingSwitch, TrophyList } from './ArcaControls';
 import { LampsSwitch } from './LampsSwitch';
+import { PowerSwitch } from './PowerSwitch';
 import { ReactorPicker } from './ReactorPicker';
 
 /**
@@ -136,6 +139,9 @@ export function LocationSheet({
   // For the bag the picker quotes: the raid pays against the crew's brackets, so the quote reads
   // the same map (`battle/resolve.ts`).
   const me = useMe();
+  // Ground with no levels: a city trait, held rather than built. Ashfall's Signal Sources (batch
+  // A12) and Arca's Mausoleums (maintainer, 2026-10-23).
+  const upgradable = isUpgradable(view.location);
   const [staging, setStaging] = useState(false);
   // Empty ground a column can walk onto: the server's own list (open city, no fight called on it),
   // so the button never opens the Move dialog on a place it would refuse (review, 2026-10-02).
@@ -190,6 +196,10 @@ export function LocationSheet({
         <div className="flex min-w-0 flex-1 flex-col">
           <p className="font-display text-[10px] uppercase tracking-[0.2em] text-brass-300">
             {district?.name}
+            {/* Ashfall's trait (batch A12, 2026-10-23), named the way the Stations and tombs are. */}
+            {isSignalSource(view.location) && (
+              <span data-testid={`signal-source-${view.location.id}`}> · Signal Source</span>
+            )}
           </p>
           <h3
             id={cardHeadingId(view.location.id)}
@@ -198,39 +208,44 @@ export function LocationSheet({
             {view.location.name}
           </h3>
         </div>
-        <div className="flex shrink-0 flex-col items-end gap-1">
-          {/* The level, as pips rather than a number: a player scanning a district is asking
+        {/* Ground with no levels (a city trait) shows no pips: holding it is all of it. */}
+        {upgradable && (
+          <div className="flex shrink-0 flex-col items-end gap-1">
+            {/* The level, as pips rather than a number: a player scanning a district is asking
               "which of these has somebody poured work into", and four filled squares answer that
               without being read. It is also what they are taking if they win: a capture puts it
               back to one. */}
-          <span
-            className="flex items-center gap-0.5"
-            data-testid={`level-${view.location.id}`}
-            data-level={view.level}
-            data-tip={`Level ${view.level} of ${MAX_LOCATION_LEVEL}`}
-            aria-label={`Level ${view.level} of ${MAX_LOCATION_LEVEL}`}
-          >
-            {Array.from({ length: MAX_LOCATION_LEVEL }, (_, index) => (
-              <span
-                key={index}
-                aria-hidden
-                className={cn(
-                  'block h-2 w-2 rounded-[1px] border',
-                  index < view.level
-                    ? 'border-brass-300/70 bg-brass-300'
-                    : 'border-surface-500 bg-surface-950/80',
-                )}
-              />
-            ))}
-          </span>
-          <span className="font-display text-[10px] uppercase tracking-[0.16em] text-ink-200">
-            Level {view.level}
-          </span>
-        </div>
+            <span
+              className="flex items-center gap-0.5"
+              data-testid={`level-${view.location.id}`}
+              data-level={view.level}
+              data-tip={`Level ${view.level} of ${MAX_LOCATION_LEVEL}`}
+              aria-label={`Level ${view.level} of ${MAX_LOCATION_LEVEL}`}
+            >
+              {Array.from({ length: MAX_LOCATION_LEVEL }, (_, index) => (
+                <span
+                  key={index}
+                  aria-hidden
+                  className={cn(
+                    'block h-2 w-2 rounded-[1px] border',
+                    index < view.level
+                      ? 'border-brass-300/70 bg-brass-300'
+                      : 'border-surface-500 bg-surface-950/80',
+                  )}
+                />
+              ))}
+            </span>
+            <span className="font-display text-[10px] uppercase tracking-[0.16em] text-ink-200">
+              Level {view.level}
+            </span>
+          </div>
+        )}
       </header>
 
       {/* The Generator's burn, on ground the crew holds as on the district (2026-09-28). */}
-      {mine && me.data?.base && <BurnNotice economy={me.data.base.economy} now={now} />}
+      {mine && me.data?.base && (
+        <BurnNotice economy={me.data.base.economy} now={now} percent={me.data.buildBoostPercent} />
+      )}
       <HolderPlate view={view} mine={mine} />
 
       <Sheet label="What it is">
@@ -275,9 +290,10 @@ export function LocationSheet({
         />
         <FightsAs view={view} now={now} />
         <dl className="mt-1 grid grid-cols-2 gap-2">
-          <Figure label={mine ? 'Defence' : 'Ground defence'} value={String(view.defense)} />
           {/* Nothing about their count is free (maintainer, 2026-09-22): the figure is the
-              crew's own, or what its last spy report said, or a blank. */}
+              crew's own, or what its last spy report said, or a blank. A "ground defence" figure
+              stood beside it until 2026-10-18: ground is worth nothing to a defender now unless a
+              hold bonus on it says so, so there is no number to print. */}
           <Figure
             label="Standing there"
             value={
@@ -351,8 +367,15 @@ export function LocationSheet({
               )}
             </div>
           ) : view.upgrade === null ? (
-            <p className="font-display text-[11px] uppercase tracking-[0.16em] text-ink-300">
-              Worked up as far as it goes
+            <p
+              className="font-display text-[11px] uppercase tracking-[0.16em] text-ink-300"
+              data-testid={`no-upgrade-${view.location.id}`}
+            >
+              {/* A trait is held, not built, so the line says what it is rather than that a
+                  ladder has run out: there was never a ladder (maintainer, 2026-10-23). */}
+              {upgradable
+                ? 'Worked up as far as it goes'
+                : 'This ground is never worked up. Holding it is the whole of it.'}
             </p>
           ) : (
             <div className="flex flex-col gap-1.5 rounded-sm border border-brass-500/30 bg-brass-300/5 p-2.5">
@@ -406,6 +429,15 @@ export function LocationSheet({
           {view.lamps !== null && (
             <LampsSwitch
               lamps={view.lamps}
+              now={now}
+              baseId={baseId}
+              districtId={districtId}
+              locationId={view.location.id}
+            />
+          )}
+          {view.power !== null && (
+            <PowerSwitch
+              power={view.power}
               now={now}
               baseId={baseId}
               districtId={districtId}
@@ -488,7 +520,7 @@ export function LocationSheet({
           <p className="font-body text-[12px] leading-relaxed text-ink-300">
             {shut
               ? 'The gate is armed. Nothing in here can be called until it is down.'
-              : 'Call a fight on it and turn up. What you have to beat is the defence above and whoever is standing on it: spy on it to find out who.'}
+              : 'Call a fight on it and turn up. What you have to beat is whoever is standing on it: spy on it to find out who.'}
           </p>
           <div className="flex flex-wrap gap-2">
             {/* One button, because there is one way to take ground now: call it, and turn up.
@@ -675,7 +707,13 @@ function HolderPlate({ view, mine }: { view: LocationView; mine: boolean }) {
           </span>
         )}
         <span className="font-body text-[11px] leading-snug text-ink-300">
-          {mine ? 'Your ground. Work it up, or leave people on it.' : reading.note}
+          {/* Ground with no ladder is not offered one here either (2026-10-23): a tomb is held,
+              not built, and "work it up" is a control it does not have. */}
+          {mine
+            ? isUpgradable(view.location)
+              ? 'Your ground. Work it up, or leave people on it.'
+              : 'Your ground. Hold it, and leave people on it.'
+            : reading.note}
         </span>
       </div>
       {mine && (
@@ -763,7 +801,7 @@ function Figure({ label, value }: { label: string; value: string }) {
  * decides who to bring.
  *
  * Read out of `battlefieldFor` rather than off `Location.contexts` directly, so the chips are the
- * list the fight will actually use: a dark sky adds Unlit. A row
+ * list the fight will actually use, with the district's own switches folded in. A row
  * derived from the location alone would tell a player their Tunnel Rats were no use on ground
  * the settler was about to call Underground.
  */

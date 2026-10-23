@@ -52,6 +52,19 @@ const areaOf = (id: string, name: string): MissionArea => ({
 
 const misc = areaOf(MISC_AREA_ID, 'Miscellaneous Missions');
 
+describe('a job the Annexe Uplink found (2026-10-19)', () => {
+  it('wears the tab on its top edge, and a plain one does not', () => {
+    const found = { ...offer, templateId: 'uplink-run', special: true, specialPercent: 28 };
+    render(<MissionBoard {...props([{ ...misc, offers: [offer, found] }])} />);
+    expect(screen.getByTestId('offer-uplink-run')).toHaveAttribute('data-special', 'yes');
+    const tab = screen.getByTestId('uplink-uplink-run');
+    expect(tab).toHaveTextContent('Found by Annexe Uplink');
+    expect(tab.getAttribute('data-tip')).toMatch(/28% more resources and XP/);
+    expect(screen.queryByTestId('uplink-scrap-run')).toBeNull();
+    expect(screen.getByTestId('offer-scrap-run')).not.toHaveAttribute('data-special');
+  });
+});
+
 describe('a golden job (the Bounty Wall, 2026-10-07)', () => {
   it('wears the gold outline and says the bounty, and a plain one does neither', () => {
     const golden = { ...offer, templateId: 'gold-run', golden: true, goldenPercent: 30 };

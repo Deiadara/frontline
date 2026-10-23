@@ -1,5 +1,4 @@
 import {
-  EVERY_LOCATION,
   MAX_LOCATION_LEVEL,
   MAX_MUSTER_DISCOUNT,
   OFFICER_ROLES,
@@ -288,11 +287,16 @@ describe('where a muster percentage comes from', () => {
         build('lab', 9, ['lab_written_drill']),
         build('greenhouse', 20, ['greenhouse_sealed_growrooms', 'greenhouse_grey_water_loop']),
       ],
-      // An Armory at 10 is 6 since the general cuts were cut (2026-10-01), so the floor price
-      // takes a room of Headhunters to reach: eight of them, 6 each.
+      // A room of Headhunters, eight at 6 each, and the Lab's two costing rungs (3 and 5) take
+      // the cut past the floor. No ground pays a general cut since both Armories stopped
+      // (batches A10 and A11), and the Armory at 10 was the rest of it.
       commanders: OFFICER_ROLES.slice(0, 8).map((role, index) =>
         createCommander(`hh-${index}`, `Headhunter ${index}`, role, {}, ['sig_headhunter']),
       ),
+      research: {
+        ...startingResearch(),
+        technologies: ['tech_unit_costing', 'tech_standard_syllabus'],
+      },
     });
     const hold = (locationId: string, level: number): void =>
       repos.city.put({
@@ -302,7 +306,6 @@ describe('where a muster percentage comes from', () => {
         upgradingUntil: null,
         garrison: {},
       });
-    hold(EVERY_LOCATION.find((location) => location.id === 'blacksite-armory')!.id, 10);
     // The Cyberhounds' own ground, to be quoted on top of a crew already past the knee.
     hold('steelbelt-kennels', 6);
 
@@ -392,7 +395,7 @@ describe('where a muster percentage comes from', () => {
     expect(hounds.homeCostReduction ?? 0, 'the fixture has to grant something').toBeGreaterThan(0);
     expect(sum(hounds.homeBonus?.cost ?? [])).toBe(hounds.homeCostReduction);
     expect(sum(hounds.homeBonus?.speed ?? [])).toBe(hounds.homeSpeedBonus);
-    expect(hounds.homeBonus?.cost[0]?.source).toBe('The Doghouse');
+    expect(hounds.homeBonus?.cost[0]?.source).toBe('Doghouse');
     expect(hounds.homeBonus?.cost[0]?.note).toContain(String(MAX_LOCATION_LEVEL));
 
     // And it is private to the unit: a Razor musters nowhere the Doghouse helps.

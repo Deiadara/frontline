@@ -319,6 +319,8 @@ export interface MissionBoardProps {
   bagPercent: number;
   /** The Straw Sack's bags: flat loot slots on every carrier, paid by the same settle. */
   carrierFlat: number;
+  /** More loot by tier (`lootPercentByTier`, the Steelbelt's Carriers), paid by the same settle. */
+  tierLoot?: Partial<Record<string, number>>;
   marks: Readonly<Record<string, readonly string[]>>;
   /**
    * The crew switch that lifts a hard rule off a unit sheet (`UnitsResponse`).
@@ -406,6 +408,7 @@ export function MissionBoard({
   now,
   bagPercent,
   carrierFlat,
+  tierLoot = {},
   marks,
   carriersFight,
   road = NO_ROAD,
@@ -568,6 +571,7 @@ export function MissionBoard({
           {...(onQuoteFightLeaders ? { onQuoteFightLeaders } : {})}
           bagPercent={bagPercent}
           carrierFlat={carrierFlat}
+          tierLoot={tierLoot}
           marks={marks}
           carriersFight={carriersFight}
           road={road}
@@ -618,7 +622,7 @@ export function OfferCard({
   return (
     <article
       className={cn(
-        'card-paper washed edge-lit flex h-full min-w-0 flex-col rounded-sm border p-2.5',
+        'card-paper washed edge-lit relative flex h-full min-w-0 flex-col rounded-sm border p-2.5',
         // The Bounty Wall's golden job (2026-10-07): a gold outline in place of the plain frame,
         // same size, so the cards beside it do not move.
         offer.golden
@@ -630,7 +634,19 @@ export function OfferCard({
       // A fight is red and plain work is not: the one mark of kind the card wears since the
       // Standard and Battle keywords came off it (maintainer, 2026-09-23).
       data-kind={offer.kind}
+      data-special={offer.special === true ? 'yes' : undefined}
     >
+      {/* The Annexe Uplink's find (2026-10-19): a tab on the card's top edge, so no band below
+          moves and the cards beside it keep their line. */}
+      {offer.special === true && (
+        <span
+          className="absolute -top-2 left-2.5 z-10 rounded-sm border border-hextech-500/70 bg-surface-950 px-1.5 py-px font-display text-[9px] font-bold uppercase leading-none tracking-[0.14em] text-hextech-100"
+          data-testid={`uplink-${offer.templateId}`}
+          data-tip={`Found by the Annexe Uplink: ${offer.specialPercent ?? 0}% more resources and XP, and a blueprint page you do not hold is sure if the job works`}
+        >
+          Found by Annexe Uplink
+        </span>
+      )}
       {/* Some of these bands gave up a few pixels on 2026-09-21, when the crews-out line arrived
           above the board: the brief's floor is a three-line brief, and the rows under it are one
           line of their own face plus their padding.
@@ -833,6 +849,7 @@ function SendDialog({
   now,
   bagPercent,
   carrierFlat,
+  tierLoot = {},
   marks,
   carriersFight,
   road,
@@ -861,6 +878,8 @@ function SendDialog({
   bagPercent: number;
   /** The Straw Sack's bags: flat loot slots on every carrier. */
   carrierFlat: number;
+  /** More loot by tier (`lootPercentByTier`). */
+  tierLoot?: Partial<Record<string, number>>;
   /** ...and the marks they have been granted, which can add `picker` to a sheet that lacks it. */
   marks: Readonly<Record<string, readonly string[]>>;
   /** §E: this crew's porters stand in a line (`carriers_fight`), so "cannot fight" is not true. */
@@ -919,7 +938,7 @@ function SendDialog({
   // ...and with the crew's own bag on top of them. `lootCapacityPercent` (the Pawn Shop, the raid
   // modifications, `sig_scavenger_king`) and granted `picker` marks both pay the settle, so a board
   // that read the printed sheet quoted a smaller haul than the job brought home.
-  const carry = missionCarry(force, loadouts, bagPercent, lineRules, carrierFlat);
+  const carry = missionCarry(force, loadouts, bagPercent, lineRules, carrierFlat, tierLoot);
   /*
    * §C3: the machines actually being driven, with the zeros taken out.
    *
@@ -1395,6 +1414,7 @@ function SendDialog({
                               bagPercent,
                               lineRules,
                               carrierFlat,
+                              tierLoot,
                             )}{' '}
                             loot slots
                             {/* §E: the sheet says a porter cannot fight and `carriers_fight` says this

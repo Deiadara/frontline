@@ -42,9 +42,10 @@ test('a rival holding says nothing about its count, and quotes the last report i
 }) => {
   await openSheet(page, THEIRS.id);
   const sheet = page.getByTestId(`location-${THEIRS.id}`);
-  // The figure is the report's, not a live count, and the defence is the ground's alone.
+  // The figure is the report's, not a live count. No defence figure stands beside it: ground
+  // stopped defending anybody on 2026-10-18, so there is nothing of the sort to print.
   await expect(sheet).toContainText('23 seen');
-  await expect(sheet).toContainText('Ground defence');
+  await expect(sheet).not.toContainText('defence', { ignoreCase: true });
   await page.screenshot({ path: 'screenshots/spy-sheet-rival.png', fullPage: false });
   await expectNothingOverflowsTheScreen(page);
   // The door on the sheet opens the picker, which quotes the last look at the top.
@@ -205,7 +206,7 @@ test('the Monitor lists the runners out, with the tier, the caps and a way to tu
   const row = page.getByTestId(/^spy-run-/);
   await expect(row).toContainText('Paid Whisper');
   await expect(row).toContainText('500 caps');
-  await expect(row).toContainText('No. 4 Press House');
+  await expect(row).toContainText('Press House');
   await expect(page.getByTestId('road-counts')).toContainText('runners on a job');
   // Fifteen minutes into a forty-minute walk out: the window shut eleven minutes ago.
   await expect(page.getByTestId(/^recall-spy-/)).toHaveCount(0);

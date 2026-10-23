@@ -25,7 +25,7 @@ import {
   type VendorVisit,
 } from '@frontline/shared';
 import { missedLotTitle, outcomeAgainst, previousDay } from '../bar/auction.js';
-import { tallyMarketDeal, tallyPagesIn } from '../feats/tally.js';
+import { tallyMarketDeal, tallyPagesIn, tallyRunnerBuyNow } from '../feats/tally.js';
 import { standingEffectsFor } from '../crew/standing.js';
 import type { Repositories } from '../db/repos/index.js';
 import { adminCaps, adminWaives } from '../admin/mode.js';
@@ -188,6 +188,8 @@ export function placeVendorBid(repos: Repositories, request: VendorBidRequest): 
   });
 
   if (leftOnTheLine(repos, visit.day, line) === 0) return refuse('sold_out');
+  // Taken off the auction by a buy-now this visit (the Tideline Market): nothing left to bid on.
+  if (closedThisVisit(repos, visit, lineId)) return refuse('sold_out');
   if (leader?.userId === userId) return refuse('outbid_yourself');
   /*
    * §H7a's rule, on the barrow (maintainer, 2026-09-17).
@@ -235,6 +237,158 @@ export function placeVendorBid(repos: Repositories, request: VendorBidRequest): 
     at: now.toISOString(),
   });
   return { kind: 'placed' };
+}
+
+/** Whether this visit's lot on a line already has its result: a buy-now took it. */
+export function closedThisVisit(repos: Repositories, visit: VendorVisit, lineId: string): boolean {
+  return repos.vendorAuctions
+    .results(visit.day, visit.session)
+    .some((result) => result.lineId === lineId);
+}
+
+// --- the Tideline Market's buy-now ---
+
+export const RUNNER_BUY_NOW_REFUSALS = [
+  'vendor_closed',
+  'unknown_line',
+  /** The crew holds no Tideline Market. */
+  'no_buy_now',
+  /** Today's buy is spent. */
+  'buy_now_used',
+  'sold_out',
+  'cannot_afford',
+] as const;
+export type RunnerBuyNowRefusal = (typeof RUNNER_BUY_NOW_REFUSALS)[number];
+
+export type RunnerBuyNowResult =
+  { kind: 'refused'; reason: RunnerBuyNowRefusal } | { kind: 'bought'; price: number };
+
+/** What a buy-now on `line` would charge this crew: the opening price, less its market ground. */
+export function buyNowCharge(repos: Repositories, base: Base, line: VendorLine, now: Date): number {
+  return chargeFor(repos, base, line.price, now);
+}
+
+/** How many buy-nows this account has left on the Runner's day: the held markets, less the used. */
+export function buyNowsLeft(
+  repos: Repositories,
+  base: Base,
+  userId: string,
+  day: string,
+  now: Date,
+): number {
+  const allowed = standingEffectsFor(repos, base, now).runnerBuyNows;
+  return Math.max(0, allowed - repos.vendorAuctions.buyNowsBy(userId, day));
+}
+
+/**
+ * The Tideline Market's buy-now (Ashfall rework, maintainer 2026-10-17).
+ *
+ * Once a game day, the holder takes one of the Runner's lots at its opening price, there and
+ * then, whatever anybody else has bid and without waiting for him to pack up. The lot leaves the
+ * auction: its result row is written here, flagged (0158), so the close never settles it, and
+ * every hold on it goes back to its bidder the way a lost bid's does at the close. The price is
+ * the line's own reserve with the buyer's market ground off it, which is how a won bid is charged.
+ *
+ * `base` has to be settled to `now`, as for a bid, or production banked since the last read would
+ * be missing from the stockpile this writes back.
+ */
+export function buyRunnerLotNow(
+  repos: Repositories,
+  request: { base: Base; userId: string; lineId: string; now: Date; admin?: boolean },
+): RunnerBuyNowResult {
+  const { base, userId, lineId, now } = request;
+  const refuse = (reason: RunnerBuyNowRefusal): RunnerBuyNowResult => ({ kind: 'refused', reason });
+  const visit = vendorVisitAt(now);
+  if (visit === null) return refuse('vendor_closed');
+  const line = findVendorLine(visit.day, lineId);
+  if (!line) return refuse('unknown_line');
+  if (standingEffectsFor(repos, base, now).runnerBuyNows <= 0) return refuse('no_buy_now');
+  if (buyNowsLeft(repos, base, userId, visit.day, now) <= 0) return refuse('buy_now_used');
+  if (leftOnTheLine(repos, visit.day, line) === 0) return refuse('sold_out');
+  if (closedThisVisit(repos, visit, lineId)) return refuse('sold_out');
+
+  const bids = repos.vendorAuctions.bidsFor(visit.day, visit.session, lineId);
+  const back = heldBy(bids, userId);
+  const charge = buyNowCharge(repos, base, line, now);
+  const admin = request.admin ?? false;
+  if (base.resources.caps + back < charge && !adminWaives('cannot_afford', admin)) {
+    return refuse('cannot_afford');
+  }
+
+  // Every hold on the lot back, the buyer's own included, then the buyer pays the price.
+  returnHeldCaps(repos, bids, null);
+  const buyer = repos.bases.findById(base.id) ?? base;
+  const won: ItemCost = { [line.item as ItemId]: 1 };
+  const inventory = addItems(buyer.inventory, won);
+  const paid = adminCaps(charge, admin);
+  repos.bases.updateHoldings(
+    buyer.id,
+    { ...buyer.resources, caps: buyer.resources.caps - paid },
+    inventory,
+  );
+  repos.market.recordVendorSale(visit.day, line.id, 1, now.toISOString());
+  repos.vendorAuctions.recordBuyNow({
+    day: visit.day,
+    session: visit.session,
+    lineId,
+    item: line.item,
+    winnerUserId: userId,
+    price: line.price,
+    settledAt: now.toISOString(),
+  });
+  tallyMarketDeal(repos, base.id, {
+    side: 'buy',
+    counterparty: 'runner',
+    worth: dealValue({ resources: { caps: paid }, items: {} }, { resources: {}, items: won }),
+    now,
+  });
+  tallyPagesIn(repos, base.id, won);
+  tallyRunnerBuyNow(repos, base.id);
+  tellPagesFound(repos, {
+    userId,
+    before: buyer.inventory,
+    after: inventory,
+    source: { kind: 'runner' },
+    at: now,
+  });
+  tellBuyNow(repos, { item: line.item, lineId, bids, buyerUserId: userId, paid, at: now });
+  return { kind: 'bought', price: paid };
+}
+
+/** The buyer's bell, and every other bidder's: the lot went before the close, their caps are back. */
+function tellBuyNow(
+  repos: Repositories,
+  lot: {
+    item: string;
+    lineId: string;
+    bids: readonly VendorBid[];
+    buyerUserId: string;
+    paid: number;
+    at: Date;
+  },
+): void {
+  const { item, lineId, bids, buyerUserId, paid, at } = lot;
+  const name = itemName(item);
+  notify(repos, {
+    userId: buyerUserId,
+    kind: 'market_won',
+    title: `You bought ${name} off the Runner for ${paid.toLocaleString('en')} caps`,
+    link: '/game/market',
+    subjectId: lineId,
+    at,
+  });
+  const buyer = shownNameOf(repos, buyerUserId, 'another crew');
+  for (const bid of bids) {
+    if (bid.userId === buyerUserId) continue;
+    notify(repos, {
+      userId: bid.userId,
+      kind: 'market_outbid',
+      title: `${buyer} bought ${name} off the Runner before he packed up. Your ${bid.held.toLocaleString('en')} caps are back`,
+      link: '/game/market',
+      subjectId: lineId,
+      at,
+    });
+  }
 }
 
 // --- what one reader sees ---
@@ -630,6 +784,8 @@ export function latestLotResultsFor(
 
 function outcomeFor(repos: Repositories, result: VendorLotResult, reader: string): LotOutcome {
   if (result.winnerUserId === reader) return 'won';
+  // A buy-now took it before the close: nobody was passed over, whatever they had bid.
+  if (repos.vendorAuctions.wasBoughtNow(result.day, result.session, result.lineId)) return 'lost';
   const line = findVendorLine(result.day, result.lineId);
   if (line) {
     const bids = repos.vendorAuctions.bidsFor(result.day, result.session, result.lineId);

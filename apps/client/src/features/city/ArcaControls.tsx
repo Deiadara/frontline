@@ -186,8 +186,8 @@ export function PamphletPicker({
 }
 
 /**
- * The Trophy Hall: every unit in the game behind one disclosure, a tick on each killed since the
- * hall was taken, and what the ticks pay today.
+ * A trophy hall (the Trophy Hall or the Courtroom): every unit in the game behind one disclosure, a
+ * tick on each killed since the hall was taken, and what the ticks pay today, XP included.
  */
 export function TrophyList({
   trophies,
@@ -210,6 +210,14 @@ export function TrophyList({
           Pays today
         </span>
         <RewardLine rewards={trophies.perDay} />
+        {trophies.xpPerDay > 0 && (
+          <span
+            className="font-display text-[11px] font-bold tabular-nums text-hextech-100"
+            data-testid={`trophies-xp-${locationId}`}
+          >
+            +{trophies.xpPerDay.toLocaleString('en-US')} XP
+          </span>
+        )}
       </div>
       <details className="group">
         <summary

@@ -82,6 +82,7 @@ import {
   type UpgradeLocationRequest,
   type ThrowSwitchRequest,
   type ThrowLampsRequest,
+  type ThrowPowerRequest,
   type ChooseReactorRequest,
   type BreakDownComponentRequest,
   type PinPamphletsRequest,
@@ -110,6 +111,7 @@ import {
   type StartTrainingRequest,
   type StartTechRequest,
   type PlaceVendorBidRequest,
+  type BuyRunnerLotNowRequest,
   type ReimagineRequest,
   type UnlockBlueprintRequest,
   type BarterRequest,
@@ -433,6 +435,10 @@ export const throwSwitch = (body: ThrowSwitchRequest) =>
 export const throwLamps = (body: ThrowLampsRequest) =>
   apiFetch('/city/lamps', CityMutationResponseSchema, jsonBody(body));
 
+/** The Undergrid Substation (2026-10-19): switch the city's power on or off. */
+export const throwPower = (body: ThrowPowerRequest) =>
+  apiFetch('/city/power', CityMutationResponseSchema, jsonBody(body));
+
 /** The Reactor Shed (2026-10-14): name the unit type its holder makes Radioactive. */
 export const chooseReactor = (body: ChooseReactorRequest) =>
   apiFetch('/city/reactor', CityMutationResponseSchema, jsonBody(body));
@@ -584,6 +590,14 @@ export const getMarket = (city?: string) =>
  */
 export const placeVendorBid = (body: PlaceVendorBidRequest) =>
   apiFetch('/market/bid', MarketMutationResponseSchema, jsonBody(body));
+
+/**
+ * The Tideline Market's buy-now (2026-10-17): one lot a game day at its opening price, there and
+ * then. Refused in the server's own words for a crew holding no market, a day's buy already
+ * spent, a lot gone, or the caps not there.
+ */
+export const buyRunnerLotNow = (body: BuyRunnerLotNowRequest) =>
+  apiFetch('/market/buy-now', MarketMutationResponseSchema, jsonBody(body));
 
 /** §D10: spend one of every page and take the finished document. Answers with the inventory. */
 export const unlockBlueprint = (body: UnlockBlueprintRequest) =>

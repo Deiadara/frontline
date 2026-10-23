@@ -358,9 +358,13 @@ export function officerInjured(fell: boolean, margin: number, roll: number): boo
   return fell || roll < officerInjuryChance(margin);
 }
 
-/** When an officer hurt now is back on their feet. */
-export function officerRecoveryAt(now: Date): string {
-  return new Date(now.getTime() + OFFICER_INJURY_HOURS * 3_600_000).toISOString();
+/**
+ * When an officer hurt now is back on their feet. `healingPercent` is Saint Ferrous's plain share
+ * off the twelve hours (`officer_healing`), stamped once, at the moment they are hurt.
+ */
+export function officerRecoveryAt(now: Date, healingPercent = 0): string {
+  const share = 1 - Math.min(100, Math.max(0, healingPercent)) / 100;
+  return new Date(now.getTime() + OFFICER_INJURY_HOURS * 3_600_000 * share).toISOString();
 }
 
 /**

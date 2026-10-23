@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { EVERY_LOCATION, envLabel, findLocation, noTerritoryEffects } from '../city/index.js';
-import { findUnit, UNIT_MODIFIERS, type CombatContext, type UnitSpec } from '../units/index.js';
-import { bareBattlefield, battlefieldFor, homeBattlefield } from './battlefield.js';
+import { findUnit, UNIT_MODIFIERS, type UnitSpec } from '../units/index.js';
+import {
+  bareBattlefield,
+  battlefieldFor,
+  homeBattlefield,
+  type Battlefield,
+} from './battlefield.js';
 import { contextBonusPercent, effectiveStats, HELD_DEFENSE_CEILING } from './effects.js';
 import { simulate } from './engine.js';
 
@@ -61,24 +66,28 @@ describe('what each location fights like', () => {
   });
 
   /**
-   * Darkness is a property of the place, not of the hour.
+   * Darkness is a label and nothing else (maintainer, 2026-10-22).
    *
-   * The day/night cycle used to decide this: every fight after 21:00 UTC was a night fight,
-   * wherever it was. Both halves are asserted because both were wrong under the old rule: an open
-   * market is lit at every hour, and a sewer is dark at every hour.
+   * The `dark` **context** went with the Unlit keyword that day, and the day/night cycle that
+   * decided it before that went long before. What is asserted is that neither survived anywhere:
+   * a location's contexts are exactly the four it authored, at any hour, and the dark a sewer has
+   * is carried on its label instead, where a tier says how much of it there is.
    */
-  it('reads darkness off the ground rather than off the clock', () => {
-    const ground = (id: string, at: Date): readonly CombatContext[] =>
-      battlefieldFor({
-        locationName: 'x',
-        ground: findLocation(id)!,
-        at,
-      }).contexts;
+  it('carries darkness on the label and in no context at all', () => {
+    const ground = (id: string, at: Date): Battlefield =>
+      battlefieldFor({ locationName: 'x', ground: findLocation(id)!, at });
 
-    // The Tideline Market and the Undergrid's sewer junction.
+    // The Tideline Market, which is lit, and the Undergrid's sewer junction, which is not.
     for (const at of [DAY, NIGHT]) {
-      expect(ground('neon-docks-tideline', at)).not.toContain('dark');
-      expect(ground('undergrid-junction', at)).toContain('dark');
+      for (const id of ['neon-docks-tideline', 'undergrid-junction']) {
+        expect(ground(id, at).contexts, id).toEqual(findLocation(id)!.contexts);
+      }
+      expect(ground('undergrid-junction', at).labels).toContainEqual(
+        expect.objectContaining({ id: 'dark' }),
+      );
+      expect(ground('neon-docks-tideline', at).labels).not.toContainEqual(
+        expect.objectContaining({ id: 'dark' }),
+      );
     }
   });
 
@@ -96,10 +105,10 @@ describe('what the ground does to a unit', () => {
   });
 
   it('sums stacked modifiers rather than multiplying them', () => {
-    // Cyberhounds are `ambush` (25) and `night_operations` (20). In a street, in the dark, that is
-    // 45 percentage points and not 1.25 × 1.20.
-    const both = contextBonusPercent(unit('cyber_dogs'), ['urban', 'dark']);
-    expect(both.percent).toBe(45);
+    // Ash Walkers are URBAN and UNDERGROUND, 10 each since 2026-10-19. Under a street that is
+    // also a street, that is 20 percentage points and not 1.1 × 1.1.
+    const both = contextBonusPercent(unit('ash_walkers'), ['urban', 'underground']);
+    expect(both.percent).toBe(20);
     expect(both.reasons).toHaveLength(2);
   });
 
@@ -117,9 +126,11 @@ describe('what the ground does to a unit', () => {
       { defending: false, outnumbered: 0 },
       gated,
     );
-    // Toughness, not damage: a wall does not make a rifle shoot harder.
+    // Toughness, not damage: a wall does not make a rifle shoot harder. And toughness, not
+    // armour: the ground's own armour used to raise the holder here too, until ground stopped
+    // defending anybody (2026-10-18).
     expect(held.vitality).toBeGreaterThan(came.vitality);
-    expect(held.armor).toBeGreaterThan(came.armor);
+    expect(held.armor).toBe(came.armor);
   });
 
   it('lets territory the crew holds reach the fight', () => {
@@ -169,11 +180,9 @@ describe('the ground changes how the fight goes', () => {
         envLabel('wet', 2),
         envLabel('toxic', 1),
       ],
-      'glasshouse-fields-haulers': [
-        envLabel('open', 3),
-        envLabel('noisy', 2),
-        envLabel('windy', 1),
-      ],
+      // Open went with the label (2026-10-23): the yard is the noise and the wind, and what makes
+      // it a yard rather than a tunnel is its `open_ground` context, which the battlefield reads.
+      'glasshouse-fields-haulers': [envLabel('noisy', 2), envLabel('windy', 1)],
     };
     const run = (id: keyof typeof GROUND) => {
       let left = 0;

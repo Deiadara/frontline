@@ -31,6 +31,8 @@ interface ControlRow {
   upgrading_until: string | null;
   /** Absent on a schema before 0144, which a migration test reads through this repo. */
   upgrade_paid_json?: string | null;
+  /** Absent on a schema before 0157. */
+  upgrade_seconds?: number | null;
   garrison_json: string;
   /** Arca's state on the ground (0153): the switch, the pins and the trophies. */
   ground_json?: string | null;
@@ -49,6 +51,7 @@ function rowToControl(row: ControlRow): LocationControl {
     upgradingUntil: row.upgrading_until,
     // Only while an upgrade is under way, so a row with nothing running reads as it always did.
     ...(row.upgrade_paid_json == null ? {} : { upgradePaid: readJson(row.upgrade_paid_json) }),
+    ...(row.upgrade_seconds == null ? {} : { upgradeSeconds: row.upgrade_seconds }),
     garrison: withoutRetiredUnits(readJson(row.garrison_json)),
     ...groundFields(row.ground_json),
   });
@@ -109,14 +112,15 @@ export function createCityRepo(db: AppDatabase): CityRepo {
     // column needs a migration number of its own. Their defaults (0, null) fill new rows.
     `INSERT INTO location_control
        (location_id, holder_kind, holder_base_id, level, upgrading_until, upgrade_paid_json,
-        garrison_json, ground_json)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        upgrade_seconds, garrison_json, ground_json)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (location_id) DO UPDATE SET
        holder_kind = excluded.holder_kind,
        holder_base_id = excluded.holder_base_id,
        level = excluded.level,
        upgrading_until = excluded.upgrading_until,
        upgrade_paid_json = excluded.upgrade_paid_json,
+       upgrade_seconds = excluded.upgrade_seconds,
        garrison_json = excluded.garrison_json,
        ground_json = excluded.ground_json`;
   const garrisonStmt = db.prepare(
@@ -133,6 +137,7 @@ export function createCityRepo(db: AppDatabase): CityRepo {
       control.upgradePaid == null || control.upgradingUntil === null
         ? null
         : JSON.stringify(control.upgradePaid),
+      control.upgradingUntil === null ? null : (control.upgradeSeconds ?? null),
       JSON.stringify(control.garrison),
       groundJson(control),
     );

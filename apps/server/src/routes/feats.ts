@@ -6,6 +6,7 @@ import {
   drawFeatPages,
   mergeFeatRewards,
   findFeat,
+  liftedFeatReward,
   splitFeatReward,
   type Base,
   type ClaimAllResponse,
@@ -16,7 +17,12 @@ import {
 } from '@frontline/shared';
 import type { FastifyInstance } from 'fastify';
 import { AppError, parseBody } from '../errors.js';
-import { projectFeats, progressFor } from '../feats/project.js';
+import {
+  featRewardFor,
+  featRewardPercentFor,
+  projectFeats,
+  progressFor,
+} from '../feats/project.js';
 import { featClaimRoom, spendRoom } from '../feats/room.js';
 import { settleBase } from '../district/settle.js';
 import { creditBase } from '../district/stores.js';
@@ -124,7 +130,9 @@ export function registerFeatRoutes(app: FastifyInstance): void {
        * trusting the quote the screen was drawn from, because production settles between a read
        * and a press and the figure that counts is the one at the till.
        */
-      const { paid, wasted } = splitFeatReward(spec.reward, featClaimRoom(app.repos, fresh, now));
+      // Chrome Row held whole lifts the resources and XP (`feat_reward`, 2026-10-18).
+      const reward = liftedFeatReward(spec.reward, featRewardPercentFor(app.repos, fresh, now));
+      const { paid, wasted } = splitFeatReward(reward, featClaimRoom(app.repos, fresh, now));
       if (wasted !== undefined && body.acceptWaste !== true) refuse('would_waste');
 
       // The claim before the payout. If this returns false another request banked it first, and
@@ -192,10 +200,11 @@ export function registerFeatRoutes(app: FastifyInstance): void {
        * because the currency has no ceiling, so a caps reward always fits.
        */
       let room = featClaimRoom(app.repos, fresh, now);
+      const percent = featRewardPercentFor(app.repos, fresh, now);
 
       const skipped: string[] = [];
       const payable = waiting.filter((one) => {
-        const reward = findFeat(one.id)?.reward;
+        const reward = featRewardFor(one.id, percent);
         // An id the catalogue no longer has pays nothing and so cannot overflow anything. It is
         // dropped a few lines down, where the specs are looked up.
         if (reward === undefined) return true;
@@ -214,7 +223,9 @@ export function registerFeatRoutes(app: FastifyInstance): void {
         .map((one) => findFeat(one.id))
         .filter((spec): spec is NonNullable<typeof spec> => spec !== undefined);
 
-      const merged = mergeFeatRewards(collected.map((spec) => spec.reward));
+      const merged = mergeFeatRewards(
+        collected.map((spec) => liftedFeatReward(spec.reward, percent)),
+      );
       const paid =
         collected.length > 0
           ? payFeat(app.repos, fresh, merged, now, collected.map((spec) => spec.id).join(','))

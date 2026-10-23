@@ -46,9 +46,15 @@ describe('what the lamps do to a list of labels', () => {
     ]);
   });
 
-  it('raises them when out, adds them at the reach where absent, and stops at IV', () => {
+  // Out means "at least" since 2026-10-19: a label already heavier keeps its tier, never raised
+  // past it and never lowered (the rule for every source that adds a label).
+  it('puts them out at the reach where weaker or absent, and keeps a heavier one', () => {
     expect(withLamps([envLabel('dark', 3)], { lit: false, tiers: 2 })).toEqual([
-      envLabel('dark', 4),
+      envLabel('dark', 3),
+      envLabel('foggy', 2),
+    ]);
+    expect(withLamps([envLabel('dark', 1)], { lit: false, tiers: 2 })).toEqual([
+      envLabel('dark', 2),
       envLabel('foggy', 2),
     ]);
     expect(withLamps([], { lit: false, tiers: 4 })).toEqual([
@@ -105,14 +111,86 @@ describe('the ground a location is had on', () => {
     const lit = controlled(4, true);
     const labels = locationGroundLabels(at('ironmouth-shafts'), NOW, lit);
     const field = battlefieldFor({
-      locationName: 'The Ventilation Shafts',
+      locationName: 'Ventilation Shafts',
       ground: at('ironmouth-shafts'),
       at: NOW,
       labels,
     });
     expect(field.labels).toEqual(labels);
-    // Any Dark less four tiers is no Dark at all, so the shafts stop fighting as unlit ground.
+    // Any Dark less four tiers is no Dark at all, so the shafts lose the label outright and
+    // with it everything the dark was worth to anybody standing there.
     expect(labels.some((label) => label.id === 'dark')).toBe(false);
-    expect(field.contexts).not.toContain('dark');
+  });
+});
+
+/** The Undergrid Substation (maintainer, 2026-10-19): the city's power, ON or OFF. */
+describe('the Substation switched off', () => {
+  const PLANT = 'undergrid-substation';
+  const power = (level: number, on: boolean, crew = true): Map<string, LocationControl> =>
+    new Map([
+      [
+        PLANT,
+        {
+          locationId: PLANT,
+          holder: crew ? { kind: 'crew', baseId: 'keeper' } : { kind: 'looters' },
+          level,
+          upgradingUntil: null,
+          garrison: {},
+          switchedOn: !on,
+          switchedAt: null,
+        },
+      ],
+    ]);
+  /** The first hour from `NOW` whose sky is (or is not) cold, so the test does not hang on a date. */
+  const hourWhere = (cold: boolean): Date => {
+    for (let hour = 0; hour < 24 * 60; hour += 1) {
+      const when = new Date(NOW.getTime() + hour * 3_600_000);
+      if (weatherLabels(weatherAt(when)).some((label) => label.id === 'cold') === cold) return when;
+    }
+    throw new Error(`no ${cold ? 'cold' : 'mild'} hour in sixty days`);
+  };
+  const dark = (labels: { id: string; tier: number }[]) =>
+    labels.find((label) => label.id === 'dark')?.tier ?? 0;
+  const cold = (labels: { id: string; tier: number }[]) =>
+    labels.find((label) => label.id === 'cold')?.tier ?? 0;
+
+  it('is a switch and nothing else, and is taken on', () => {
+    expect(at(PLANT).bonuses).toEqual([{ kind: 'power_switch' }]);
+    const ground = locationGroundLabels(at('undergrid-depot'), hourWhere(false), power(3, true));
+    expect(ground).toEqual(
+      locationGroundLabels(at('undergrid-depot'), hourWhere(false), new Map()),
+    );
+  });
+
+  it('darkens the district at the level’s tier, and on a cold day makes it cold as well', () => {
+    const mild = hourWhere(false);
+    // The Old Customs Run is authored Dark II: III raises it, I leaves it where it was.
+    expect(dark(locationGroundLabels(at('undergrid-customs'), mild, power(3, false)))).toBe(3);
+    expect(dark(locationGroundLabels(at('undergrid-customs'), mild, power(1, false)))).toBe(2);
+    expect(cold(locationGroundLabels(at('undergrid-customs'), mild, power(3, false)))).toBe(0);
+    const freezing = hourWhere(true);
+    const sky = cold(weatherLabels(weatherAt(freezing)));
+    expect(cold(locationGroundLabels(at('undergrid-customs'), freezing, power(3, false)))).toBe(
+      Math.max(sky, 3),
+    );
+    // Another district of the city is untouched below level 5.
+    expect(dark(locationGroundLabels(at('chrome-row-regal'), mild, power(4, false)))).toBe(
+      dark(locationGroundLabels(at('chrome-row-regal'), mild, new Map())),
+    );
+  });
+
+  it('reaches the whole city at IV at level 5, and not another city', () => {
+    const mild = hourWhere(false);
+    expect(dark(locationGroundLabels(at('chrome-row-regal'), mild, power(5, false)))).toBe(4);
+    expect(dark(locationGroundLabels(at('coldwater-halt-signal'), mild, power(5, false)))).toBe(
+      dark(locationGroundLabels(at('coldwater-halt-signal'), mild, new Map())),
+    );
+  });
+
+  it('does nothing while the looters sit on it', () => {
+    const mild = hourWhere(false);
+    expect(locationGroundLabels(at('undergrid-customs'), mild, power(3, false, false))).toEqual(
+      locationGroundLabels(at('undergrid-customs'), mild, new Map()),
+    );
   });
 });

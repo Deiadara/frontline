@@ -1,4 +1,5 @@
 import {
+  MAX_LOCATION_LEVEL,
   chairPassiveOf,
   overseerLift,
   seatPoints,
@@ -688,6 +689,32 @@ describe('coming home hurt (§D4)', () => {
     // 24 to 12 on 2026-09-23 and a hand-written 24 here would have been the only thing left
     // claiming otherwise.
     expect(Date.parse(after.injuredUntil!) - mark.getTime()).toBe(OFFICER_INJURY_HOURS * 3_600_000);
+  });
+
+  // Saint Ferrous (batch A6, 2026-10-18): a plain share off the twelve hours, 20 to 40 by level.
+  it('cuts the recovery clock for a crew holding Saint Ferrous', async () => {
+    const stack = await makeStack();
+    const ferrous = stack.app.repos.city.control('chrome-row-ferrous')!;
+    stack.app.repos.city.put({
+      ...ferrous,
+      holder: { kind: 'crew', baseId: stack.baseId },
+      level: MAX_LOCATION_LEVEL,
+      garrison: {},
+    });
+    const officer = hire(stack);
+    const engine = officerDown(officer.id, 'defender');
+    const battleId = await declare(stack);
+    expect((await lead(stack, battleId, officer.id)).statusCode).toBe(200);
+    await deploy(stack, battleId, { razors: 10 });
+    const now = new Date();
+    const mark = new Date(now.getTime() - 3_600_000);
+    bringForward(stack, battleId, mark);
+    settleBattles(stack.app.repos, engine, now);
+
+    const after = stack.app.repos.bases.findById(stack.baseId)!.commanders[0]!;
+    expect(Date.parse(after.injuredUntil!) - mark.getTime()).toBe(
+      OFFICER_INJURY_HOURS * 3_600_000 * 0.6,
+    );
   });
 
   /*

@@ -8,6 +8,8 @@ import type {
   NotificationsResponse,
 } from '@frontline/shared';
 import {
+  groundAffinityRows,
+  modifierRow,
   TUTORIAL_STEPS,
   playerXpToNextLevel,
   missionCompletesAt,
@@ -97,10 +99,7 @@ import {
   OFFICER_MARK_BAND,
   type CrewStandingResponse,
   type TrainingResponse,
-  COMBAT_CONTEXT_LABELS,
-  ENV_LABEL_CATALOG,
   envLabel,
-  ENV_LABEL_IDS,
   bonusesAt,
   mergeLabels,
   upgradeCost,
@@ -112,7 +111,6 @@ import {
   combineLeaderOf,
   BOT_DISTRICT_ID,
   STARTER_DISTRICT_ID,
-  UNIT_MODIFIERS,
   battlefieldFor,
   unitRules,
   markedUnit,
@@ -835,7 +833,6 @@ function locationViewsFor(district: District): DistrictDetailResponse['locations
               pays: bonusesAt(location, level + 1).map((bonus) => describeHoldBonus(bonus)),
             }
           : null,
-      defense: location.baseDefense + index,
       // Nothing about somebody else's count is free (2026-09-22): the crew's own is exact, the
       // rival's is whatever the last report said, the looters' is unknown.
       garrisonSize: mine ? 3 : null,
@@ -852,6 +849,7 @@ function locationViewsFor(district: District): DistrictDetailResponse['locations
       noisyFromTower: false,
       switch: null,
       lamps: null,
+      power: null,
       reactor: null,
       pamphlets: null,
       trophies: null,
@@ -1135,7 +1133,7 @@ export const unitsResponse: UnitsResponse = {
     },
     {
       place: { kind: 'location', locationId: 'steelbelt-press' },
-      label: 'No. 4 Press House',
+      label: 'Press House',
       districtName: 'The Rustyard',
       group: 'yours',
       holderName: null,
@@ -1276,30 +1274,16 @@ export const unitsResponse: UnitsResponse = {
       musteredAt: unit.musteredAt,
       unique: unit.unique,
       stats: unit.stats,
-      modifiers: unit.modifiers.map((id) => ({
-        label: UNIT_MODIFIERS[id].label,
-        description: UNIT_MODIFIERS[id].description,
-        when: COMBAT_CONTEXT_LABELS[UNIT_MODIFIERS[id].context].when,
-      })),
+      // The shared rows the server sends (`units/ground-tags.ts`, 2026-10-19): blue ground tags.
+      modifiers: unit.modifiers.map((id) =>
+        modifierRow(id, { golden: unit.goldenModifiers?.includes(id) === true }),
+      ),
       // §A5: the sheet's own marks plus whatever this crew's ground has granted, which is exactly
       // what `units/roster.ts` sends. Without the fold the fixture screenshots a card that cannot
       // show a granted mark, and `unit_mark` is one of the bonuses the location cards now print.
       rules: unitRules(markedUnit(unit, GRANTED_MARKS)),
       // §A4: the same fold the server does: only the labels the sheet does not already say.
-      affinities: ENV_LABEL_IDS.flatMap((id) => {
-        const immune = unit.immuneTo?.includes(id) ?? false;
-        const per = unit.affinities?.[id] ?? 0;
-        if (!immune && per === 0) return [];
-        return [
-          {
-            id,
-            label: ENV_LABEL_CATALOG[id].name,
-            note: immune && per === 0 ? 'Immune' : `${per > 0 ? '+' : ''}${per}% per tier`,
-            good: immune || per > 0,
-            cancelledBy: null,
-          },
-        ];
-      }),
+      affinities: groundAffinityRows(unit),
       cost: unit.cost,
       musterSeconds: unit.musterSeconds,
       unitSlots: unit.unitSlots,
@@ -1317,11 +1301,11 @@ export const unitsResponse: UnitsResponse = {
             homeCostReduction: 10,
             homeSpeedBonus: 15,
             homeBonus: {
-              cost: [{ source: 'The Doghouse', note: 'Level 6, its own ground', percent: 10 }],
-              speed: [{ source: 'The Doghouse', note: 'Level 6, its own ground', percent: 15 }],
+              cost: [{ source: 'Doghouse', note: 'Level 6, its own ground', percent: 10 }],
+              speed: [{ source: 'Doghouse', note: 'Level 6, its own ground', percent: 15 }],
             },
             // The held ground's flat points on the sheet, as the roster names them (2026-10-13).
-            groundStats: ['+10 range (The Cloister Wall)', '+10 armour (The Cloister Wall)'],
+            groundStats: ['+10 range (Cloister Wall)', '+10 armour (Cloister Wall)'],
           }
         : {}),
       unlocked,
@@ -3600,7 +3584,7 @@ export const actionsResponse: ActionsResponse = {
     {
       cellId: 'cell-1',
       locationId: 'steelbelt-press',
-      locationName: 'No. 4 Press House',
+      locationName: 'Press House',
       districtName: 'The Rustyard',
       army: { sleepers: 4 },
       phase: 'waiting',
@@ -3619,7 +3603,7 @@ export const actionsResponse: ActionsResponse = {
   stationed: [
     {
       locationId: 'steelbelt-kennels',
-      locationName: 'The Kennels',
+      locationName: 'Kennels',
       districtName: 'The Rustyard',
       army: { razors: 12, ironsides: 3 },
     },
@@ -3688,7 +3672,7 @@ export const actionsResponse: ActionsResponse = {
       target: { kind: 'location', locationId: 'steelbelt-press' },
       districtId: 'steelbelt',
       districtName: 'The Rustyard',
-      placeName: 'No. 4 Press House',
+      placeName: 'Press House',
       tier: 'paid_whisper',
       capsPaid: 500,
       departedAt: new Date(Date.parse(BOARD_NOW) - 15 * 60_000).toISOString(),
@@ -3776,7 +3760,7 @@ export const factionScreen: FactionResponse = {
       memberUserId: ALLY_ID,
       memberName: 'Sable_Ninth',
       districtName: 'The Ninth Street Irregulars',
-      targetName: 'The Tideline Market',
+      targetName: 'Tideline Market',
       districtLabel: 'neon-docks',
       scheduledFor: '2026-08-14T03:30:00.000Z',
       side: 'attacker',
@@ -3803,7 +3787,7 @@ export const factionScreen: FactionResponse = {
       at: '2026-08-12T08:30:00.000Z',
       userId: ALLY_ID,
       name: 'Sable_Ninth',
-      targetName: 'The Tideline Market',
+      targetName: 'Tideline Market',
       side: 'attacker',
       units: 0,
     },
@@ -3924,7 +3908,7 @@ export const messagesScreen: MessagesResponse = {
       senderFaction: 'The Ninth Circle',
       audience: 'faction',
       addressedTo: 'The Ninth Circle',
-      subject: 'The Tideline Market, oh-three-thirty',
+      subject: 'Tideline Market, oh-three-thirty',
       body: 'Bringing eight Ironsides and the snipers. If anybody has bodies spare, the market is\nwide open on the north side.',
       sentAt: NOW,
       readAt: null,
@@ -4007,7 +3991,7 @@ export const notificationsScreen: NotificationsResponse = {
       id: 'note-1',
       kind: 'battle_report',
       title: 'A fight was won',
-      body: 'The Tideline Market is settled.',
+      body: 'Tideline Market is settled.',
       link: '/game/battles',
       subjectId: null,
       createdAt: NOW,
@@ -4474,6 +4458,7 @@ function buildFeats(): FeatsResponse {
      * would put a window in front of half the suite.
      */
     waste: { infamy_held_1: { resources: { scrap: 25 } } },
+    rewardPercent: 0,
     ready: progress.filter((one) => one.state === 'ready').length,
     claimed: progress.filter((one) => one.state === 'claimed').length,
     serverNow: NOW,

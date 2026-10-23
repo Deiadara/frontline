@@ -40,6 +40,7 @@ import { projectMarket } from '../market/board.js';
 import { settleBattles } from '../battle/resolve.js';
 import { standingEffectsFor } from '../crew/standing.js';
 import { chooseOverseer, pinOverseer } from '../testing/overseer.js';
+import { grantMarketDiscount } from '../testing/market-discount.js';
 
 /**
  * §A4: what holding a location is worth, measured where it is meant to arrive.
@@ -92,7 +93,7 @@ const bloody: SkirmishEngine = {
  * The same win with nobody killed on either side.
  *
  * For the cases where the *kill* infamy would drown the thing being measured: it scales with the
- * garrison, garrisons scale with a location's `baseDefense`, and two different locations therefore
+ * garrison, garrisons scale with a location's `weight`, and two different locations therefore
  * pay wildly different infamy for reasons that have nothing to do with the clause under test.
  */
 const bloodless: SkirmishEngine = {
@@ -290,8 +291,9 @@ describe('the Downtown Market', () => {
    * is a lot now ( maintainer 2026-09-08) and the answer is the other one: the reserve on the card is the
    * city's number for everybody, because two crews bidding against each other have to be bidding
    * against the same floor, and the winner's ground comes off what they are charged at the close
-   * where nobody they outbid can see it. So the assertion is that holding the Exchange moves the
-   * charge and leaves the quote exactly where it was.
+   * where nobody they outbid can see it. So the assertion is that the crew's cut moves the charge
+   * and leaves the quote exactly where it was. No ground pays that cut since the Exchange became
+   * the Courtroom (2026-10-18), so it comes off the Trader's Forward Buying here.
    */
   it('leaves the reserve alone and takes its cut at the close', async () => {
     const stack = await makeStack();
@@ -313,7 +315,7 @@ describe('the Downtown Market', () => {
       projectMarket(stack.app.repos, stack.app.repos.bases.findById(stack.baseId)!, whileHeIsIn);
 
     const before = read();
-    give(stack, 'chrome-row-exchange');
+    grantMarketDiscount(stack.app.repos, stack.baseId);
     const after = read();
 
     // Something is on the shelf to compare, or the assertions below are vacuous.
@@ -331,13 +333,14 @@ describe('the Downtown Market', () => {
       stack.app.repos,
       stack.app.repos.bases.findById(stack.baseId)!,
     ).marketDiscountPercent;
-    expect(percent, 'holding the Exchange bought no discount at all').toBeGreaterThan(0);
+    expect(percent, 'Forward Buying bought no discount at all').toBeGreaterThan(0);
     const reserve = after.vendor.stock[0]?.line.price ?? 0;
     expect(discountedCaps(reserve, percent)).toBeLessThan(reserve);
   });
 });
 
-describe('the Watchtower', () => {
+// The Signal Box at Coldwater Halt since the Watchtower became a Signal Source (batch A12).
+describe('spy points off held ground', () => {
   it('sharpens what a spy brings back about a rival', async () => {
     const stack = await makeStack();
 
@@ -365,7 +368,7 @@ describe('the Watchtower', () => {
       garrison: { razors: 37 },
     });
 
-    // A bad chair on our side, so the Watchtower's points are a real share of the budget.
+    // A bad chair on our side, so the ground's points are a real share of the budget.
     const mine = stack.app.repos.bases.findById(stack.baseId)!;
     stack.app.repos.bases.updateCommanders(stack.baseId, [
       ...mine.commanders,
@@ -396,11 +399,11 @@ describe('the Watchtower', () => {
 
     const before = seen();
     const pointsBefore = points();
-    give(stack, 'blacksite-watchtower');
+    give(stack, 'coldwater-halt-signal');
 
-    // The Watchtower pays into the intel channel, and the intel channel is spy points now: holding
+    // The Signal Box pays into the intel channel, and the intel channel is spy points now: holding
     // it must move the strength, and a bigger budget must never read fewer bodies.
-    expect(points(), 'the Watchtower changed nothing about what a spy brings').toBeGreaterThan(
+    expect(points(), 'the Signal Box changed nothing about what a spy brings').toBeGreaterThan(
       pointsBefore,
     );
     expect(seen()).toBeGreaterThanOrEqual(before);

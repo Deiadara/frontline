@@ -4,6 +4,8 @@ import {
   dealCards,
   type FactionCard,
   type OfficerMark,
+  seatCardBoostFor,
+  type SeatCardBoost,
   type Seatable,
 } from '@frontline/shared';
 import type { Repositories } from '../db/repos/index.js';
@@ -15,6 +17,8 @@ export interface DealtCard {
   readonly mark: OfficerMark;
   /** When the seat's Onboarding ends, or null when settled: the card pays nothing until then. */
   readonly onboardingUntil: string | null;
+  /** The holder's Command Uplink lift on the card, or null (batch A11, 2026-10-23). */
+  readonly boost: SeatCardBoost | null;
 }
 
 /**
@@ -38,7 +42,10 @@ export function cardsAtTable(
    * unreadable row broke every route for the whole faction, and a full table parsed thirty crews
    * per `/me`.
    */
-  const housed = new Set(repos.bases.listSummaries().map((summary) => summary.ownerId));
+  const summaries = repos.bases.listSummaries();
+  const housed = new Set(summaries.map((summary) => summary.ownerId));
+  const baseOfOwner = new Map(summaries.map((summary) => [summary.ownerId, summary.id]));
+  const controls = repos.city.controls();
   const seatable = repos.factions.members(factionId).flatMap((row) => {
     const user = repos.users.findById(row.userId);
     if (!user || !housed.has(row.userId)) return [];
@@ -64,10 +71,12 @@ export function cardsAtTable(
       repos.bases.commandersOfOwner(seat.userId),
       now,
     );
+    const baseId = baseOfOwner.get(seat.userId);
     held.set(seat.userId, {
       card,
       mark: cardMark(card, sheet),
       onboardingUntil: onboardingUntil(since.get(card), now),
+      boost: baseId === undefined ? null : seatCardBoostFor(baseId, controls),
     });
   }
   return held;

@@ -356,11 +356,17 @@ function journeyLegs(
   const throughTheDoor = from.kind === 'district' || to.kind === 'district';
   const doorOnly = (!outside(from) && !outside(to)) || fromDistrict.id === toDistrict.id;
   if (doorOnly) return { gateLeg, road: null, throughTheDoor };
+  /*
+   * The Old Customs Run (2026-10-19): a road that starts and ends in one city takes that city's
+   * cut too, summed with the crew's own so it bends with them. Battle columns do not come here.
+   */
+  const sameCity = fromDistrict.cityId === toDistrict.cityId;
+  const cityCut = sameCity ? (effects.moveTravelPercentByCity[fromDistrict.cityId] ?? 0) : 0;
   return {
     gateLeg,
     road: travelMinutesBetween(fromDistrict, toDistrict, {
       speed,
-      reductionPercent: effects.travelSpeedPercent,
+      reductionPercent: effects.travelSpeedPercent + cityCut,
       baseCutPercent: chairPassiveOf(effects, 'cartographer', 'travel_time'),
     }),
     throughTheDoor,

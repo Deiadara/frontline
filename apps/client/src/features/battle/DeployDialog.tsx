@@ -125,6 +125,8 @@ interface DeployDialogProps {
   bagPercent: number;
   /** The Straw Sack's bags: slots on every carrier, flat (`CrewStandingResponse.carrierFlat`). */
   carrierFlat: number;
+  /** More loot by tier (`CrewStandingResponse.lootPercentByTier`, the Steelbelt's Carriers). */
+  tierLoot?: Partial<Record<string, number>>;
   /** §C3: where the column starts, so the window can quote the road. Null puts no clock on it. */
   mode: DeployMode;
   /**
@@ -149,6 +151,7 @@ export function DeployDialog({
   loadouts,
   bagPercent,
   carrierFlat,
+  tierLoot = {},
   mode,
   walking = [],
   pending,
@@ -313,7 +316,7 @@ export function DeployDialog({
    * spends, so the number here and the number that decides the haul cannot drift apart.
    */
   const lootSlots = Math.round(
-    lootCapacityOf(sending, bagPercent, loadouts, bareLineRules(), carrierFlat),
+    lootCapacityOf(sending, bagPercent, loadouts, bareLineRules(), carrierFlat, tierLoot),
   );
 
   return (

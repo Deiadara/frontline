@@ -37,16 +37,21 @@ import { creditBase, refuseWaste } from '../district/stores.js';
  * level n takes what the old nine-step clock gave the upgrade to level 2n, the same way
  * `UPGRADE_COST_SCALE` reads the old price ladder at every second step. So the last level still
  * takes 11.5x the base, which on the worst ground on the map (an Abandoned Nuclear Plant,
- * `baseDefense` 7) is about eight hours, the same "better part of a working day" the top of the
+ * `weight` 7) is about eight hours, the same "better part of a working day" the top of the
  * building ladder asks for; the whole climb is shorter because the in-between levels are gone.
  */
 export const UPGRADE_BASE_SECONDS = 900;
 export const UPGRADE_SECONDS_SCALE: readonly number[] = [3, 5.9, 9.2, 11.5];
 
-export function upgradeSeconds(location: Pick<Location, 'baseDefense'>, level: number): number {
+// Crane Site took a share off this clock until batch A12 (2026-10-23), when it became a Signal
+// Source; nothing cuts it now, so the screen and the route read the location's own figure.
+export function upgradeSeconds(location: Pick<Location, 'weight'>, level: number): number {
   const step = Math.min(UPGRADE_SECONDS_SCALE.length, Math.max(1, level)) - 1;
-  const weight = location.baseDefense / 4;
-  return Math.round(UPGRADE_BASE_SECONDS * (UPGRADE_SECONDS_SCALE[step] as number) * (1 + weight));
+  const heft = location.weight / 4;
+  return Math.max(
+    1,
+    Math.round(UPGRADE_BASE_SECONDS * (UPGRADE_SECONDS_SCALE[step] as number) * (1 + heft)),
+  );
 }
 
 export const UPGRADE_REFUSALS = {
@@ -115,11 +120,15 @@ export function startUpgrade(
     return { kind: 'refused', reason: 'cannot_afford' };
   }
 
-  const until = new Date(
-    now.getTime() + upgradeClockSeconds(location, control.level, admin) * 1000,
-  ).toISOString();
+  const seconds = upgradeClockSeconds(location, control.level, admin);
+  const until = new Date(now.getTime() + seconds * 1000).toISOString();
   const charged = adminCost(cost, admin);
-  const upgraded: LocationControl = { ...control, upgradingUntil: until, upgradePaid: charged };
+  const upgraded: LocationControl = {
+    ...control,
+    upgradingUntil: until,
+    upgradePaid: charged,
+    upgradeSeconds: seconds,
+  };
   const paid: Base = { ...base, resources: spendResources(base.resources, charged) };
 
   repos.city.put(upgraded);
@@ -148,9 +157,10 @@ export function upgradingSince(
   admin = false,
 ): string | null {
   if (control.upgradingUntil === null) return null;
-  return new Date(
-    Date.parse(control.upgradingUntil) - upgradeClockSeconds(location, control.level, admin) * 1000,
-  ).toISOString();
+  // The clock it was given (0157), so Crane Site changing hands mid-job moves nothing; a row from
+  // before the column derives it off the bare clock, as it always did.
+  const seconds = control.upgradeSeconds ?? upgradeClockSeconds(location, control.level, admin);
+  return new Date(Date.parse(control.upgradingUntil) - seconds * 1000).toISOString();
 }
 
 export type UpgradeCancelOutcome =
@@ -206,7 +216,12 @@ export function cancelUpgrade(
   );
   const credit = creditBase(repos, base, refund, now);
   refuseWaste(credit, args.acceptWaste);
-  const cleared: LocationControl = { ...control, upgradingUntil: null, upgradePaid: null };
+  const cleared: LocationControl = {
+    ...control,
+    upgradingUntil: null,
+    upgradePaid: null,
+    upgradeSeconds: null,
+  };
   const repaid: Base = { ...base, resources: credit.resources };
   repos.city.put(cleared);
   repos.bases.updateResources(repaid.id, repaid.resources);

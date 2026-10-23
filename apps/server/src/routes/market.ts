@@ -13,6 +13,7 @@ import {
   cityOfVendorLine,
   BuySupplyRequestSchema,
   PlaceVendorBidRequestSchema,
+  BuyRunnerLotNowRequestSchema,
   ClaimMarketRequestSchema,
   OfferActionRequestSchema,
   PostOfferRequestSchema,
@@ -37,7 +38,7 @@ import {
   type MarketRefusal,
   type RefusalFigures,
 } from '../market/board.js';
-import { placeVendorBid, settleVendorAuctions } from '../market/auction.js';
+import { buyRunnerLotNow, placeVendorBid, settleVendorAuctions } from '../market/auction.js';
 import { AppError, cityQuery, parseBody } from '../errors.js';
 import { ownBase, settledOwnBase } from './own-base.js';
 import { cityAsked, homeCityOf } from '../city/stakes.js';
@@ -168,6 +169,35 @@ export function registerMarketRoutes(app: FastifyInstance): void {
       return { market: board(ownBase(app, request.currentUser.id), now, cityId) };
     })();
   });
+
+  /**
+   * The Tideline Market's buy-now (Ashfall rework, 2026-10-17): once a game day, one lot at its
+   * opening price, there and then. The close runs first, as it does for a bid, and the lot's city
+   * comes off its line id, so a crew cannot buy at a barrow it may not stand at.
+   */
+  app.post(
+    '/market/buy-now',
+    { preHandler: app.authenticate },
+    (request): MarketMutationResponse => {
+      requireAreaFor(app.repos, request.currentUser.id, 'market');
+      const { lineId } = parseBody(BuyRunnerLotNowRequestSchema, request.body);
+      const now = new Date();
+      settleVendorAuctions(app.repos, now);
+      return app.db.transaction(() => {
+        const base = settledOwnBase(app, request.currentUser.id, now);
+        const cityId = cityOrRefuse(base, cityOfVendorLine(lineId));
+        const result = buyRunnerLotNow(app.repos, {
+          base,
+          userId: request.currentUser.id,
+          lineId,
+          now,
+          admin: app.config.admin,
+        });
+        if (result.kind === 'refused') refuse(result.reason);
+        return { market: board(ownBase(app, request.currentUser.id), now, cityId) };
+      })();
+    },
+  );
 
   /**
    * §D10: turning a complete set of pages into the blueprint.

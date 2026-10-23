@@ -29,7 +29,12 @@ import { AppError } from '../errors.js';
  * all draw, and a credit clamped to the bare structures would throw away what the screen says fits.
  */
 export function storeCeilingsOf(repos: Repositories, base: Base, now: Date): StoreCeilings {
-  return storeCeilings(base.buildings, storagePercentOf(repos, base, now));
+  return storeCeilings(
+    base.buildings,
+    storagePercentOf(repos, base, now),
+    // One resource's shelf bigger still (the Glasshouse Intake, 2026-10-17).
+    standingEffectsFor(repos, base, now).storagePercentByResource,
+  );
 }
 
 /**

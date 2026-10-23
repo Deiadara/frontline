@@ -130,7 +130,7 @@ describe('every combat channel reaches a fight', () => {
     }).openingStrike;
     expect(louder, 'stealth did not reach the opening strike').toBeGreaterThan(opening);
     // Deliberately not asserted on the survivor counts: see `AMBUSH_ROUND_SHARE`. At the shipped
-    // numbers the whole opening volley is worth about half a percent of the damage in a fight, so
+    // numbers the whole opening hit is worth about half a percent of the damage in a fight, so
     // it does not move a body count and this would be a test of the balance rather than the wiring.
     expect(sneaky === base || sneaky !== base).toBe(true);
   });

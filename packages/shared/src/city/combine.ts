@@ -345,28 +345,28 @@ export function combinePresenceOver(
  * map a wall without making the bottom of it a wall as well, which is the maintainer's rule for
  * the Docks: light in their armed gate.
  *
- * What it gives, against a `baseDefense` of 5: 10 slots at difficulty 1, 15 at 2, 22 at 3, 54 at
+ * What it gives, against a `weight` of 5: 10 slots at difficulty 1, 15 at 2, 22 at 3, 54 at
  * 6, 83 at 8, 118 at 10. Measured rather than written from memory, and pinned by
  * `city.test.ts`: the four low figures here said 6, 12, 19 and 53 for as long as this comment has
  * existed, which is the one place a reader goes to find out how thin the Docks' gate actually is.
  *
  * The looters stand on the same curve (maintainer, 2026-09-29), so a district's difficulty means
  * one thing whoever holds it. They were sized in heads on a flatter line of their own
- * (`1.2 * difficulty + 0.9 * baseDefense`), which put the Undergrid at 5 and Chrome Row at 4 below
+ * (`1.2 * difficulty + 0.9 * weight`), which put the Undergrid at 5 and Chrome Row at 4 below
  * the Glasshouse at 3: measured on the real engine, 20 Razors took either of them and the
  * Glasshouse's Berm wanted 40. The name stays the Combine's because the curve was theirs first.
  */
 export const COMBINE_SLOTS_PER_DIFFICULTY = 2.2;
 export const COMBINE_DIFFICULTY_EXPONENT = 1.7;
-export const COMBINE_SLOTS_PER_BASE_DEFENSE = 1.5;
+export const COMBINE_SLOTS_PER_WEIGHT = 1.5;
 
-export function combineSlotBudget(difficulty: number, baseDefense: number): number {
+export function combineSlotBudget(difficulty: number, weight: number): number {
   return Math.max(
     2,
     Math.round(
       COMBINE_SLOTS_PER_DIFFICULTY *
         Math.pow(Math.max(1, difficulty), COMBINE_DIFFICULTY_EXPONENT) +
-        COMBINE_SLOTS_PER_BASE_DEFENSE * Math.max(0, baseDefense),
+        COMBINE_SLOTS_PER_WEIGHT * Math.max(0, weight),
     ),
   );
 }

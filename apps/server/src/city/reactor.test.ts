@@ -1,5 +1,5 @@
 import {
-  REACTOR_LOCK_MS,
+  LOCATION_CHOICE_LOCK_MS,
   featMeasureKey,
   type DistrictDetailResponse,
   type LocationView,
@@ -115,7 +115,7 @@ describe('the Reactor Shed', () => {
       expect(again.body).toContain('locked');
     }
     // ...and allowed once the lock lifts.
-    const later = new Date(Date.now() + REACTOR_LOCK_MS + 60_000);
+    const later = new Date(Date.now() + LOCATION_CHOICE_LOCK_MS + 60_000);
     const next = chooseReactor(app.repos, base, SHED, second?.id ?? first!.id, later);
     expect(next.reactorUnit).toBe(second?.id ?? first!.id);
   });

@@ -13,7 +13,7 @@ import {
   type PartialResources,
   type Resources,
 } from '../resources.js';
-import { UNIT_SLOTS_PER_LOCATION, districtUnitSlotCapacity } from './unit-slots.js';
+import { districtUnitSlotCapacity, unitSlotsForHolding } from './unit-slots.js';
 import {
   BUILDING_CATALOG,
   BUILDING_KINDS,
@@ -27,6 +27,7 @@ import {
   nexusLevelFor,
 } from './kinds.js';
 import { blueprintForModification, modificationGateMet } from '../blueprints/index.js';
+import { CITY_LOCATIONS, findDistrict } from '../city/index.js';
 import type { Inventory } from '../items/inventory.js';
 import { isAdvancedModification, modificationBuildRefusal, modificationSlots } from './addons.js';
 import { scrapyardLevelForModification } from './scrapyard.js';
@@ -1412,8 +1413,15 @@ describe('§A1: the unit-slot ceiling', () => {
   const finished: Building[] = BUILDING_KINDS.map((kind) => build(kind, levelCeilingFor(kind)));
 
   it('houses about two thousand once the district is built and holding ground', () => {
-    // Fifteen locations, which is a crew with a real grip on the map rather than a maximal one.
-    const held = 15 * UNIT_SLOTS_PER_LOCATION;
+    /*
+     * A real grip on the map rather than a maximal one: the Docks and the Belt taken whole, which
+     * is fifteen locations across two of Ashfall's easiest districts. Priced off the districts
+     * since 2026-10-23, when the beds for holding a block became ten a point of difficulty: a
+     * count times one constant stopped being a number the game produces.
+     */
+    const held = CITY_LOCATIONS.filter(
+      (one) => one.districtId === 'neon-docks' || one.districtId === 'steelbelt',
+    ).reduce((total, one) => total + unitSlotsForHolding(findDistrict(one.districtId)!), 0);
     const capacity = districtUnitSlotCapacity(finished, { unitSlotBonus: held });
     expect(capacity).toBeGreaterThan(1_800);
     expect(capacity).toBeLessThan(2_200);

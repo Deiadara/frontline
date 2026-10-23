@@ -1,12 +1,14 @@
 import {
   EVERY_LOCATION,
   combineEffects,
+  countTagSource,
   crewEffects,
   noCrewEffects,
   notorietyEffects,
   territoryEffectsFor,
   groundStateOf,
   isHeldBy,
+  UnitTierSchema,
   type CrewMember,
   type Base,
   type CrewEffects,
@@ -112,6 +114,44 @@ export function standingEffectsFor(
     if (!held.includes('radioactive')) {
       total.unitMarks = { ...total.unitMarks, [unitId]: [...held, 'radioactive'] };
     }
+    // A held place handing the mark, so two sheds naming one unit make RADIOACTIVE II.
+    countTagSource(total, unitId, 'radioactive');
+  }
+  /*
+   * The Shift Canteen (2026-10-17): the Rabble type each held canteen names takes its level's flat
+   * damage and vitality, as the ground's other flat points do (`unitStatFlats`), named on the card
+   * by the place that pays it. The name lives on the Reactor Shed's fields of the control row.
+   */
+  for (const { locationId, flat } of territory.canteens) {
+    const control = controls.get(locationId);
+    const unitId =
+      control && isHeldBy(control, base.id) ? groundStateOf(control).reactorUnit : null;
+    if (unitId === null) continue;
+    const source = EVERY_LOCATION.find((location) => location.id === locationId)?.name;
+    total.unitStatFlats = [
+      ...total.unitStatFlats,
+      ...(['offense', 'vitality'] as const).map((stat) => ({
+        stat,
+        flat,
+        unitId,
+        ...(source === undefined ? {} : { source }),
+      })),
+    ];
+  }
+  /*
+   * The Statue of the Revolutionary (2026-10-18): the tier each held statue names (kept in the
+   * Reactor Shed's `reactorUnit` field) takes its level's morale, as the Chapel of the Furrow's
+   * Rabble morale does (`unitTierMoraleFlat`). Two statues naming one tier add.
+   */
+  for (const { locationId, flat } of territory.tierMoraleChoices) {
+    const control = controls.get(locationId);
+    const named = control && isHeldBy(control, base.id) ? groundStateOf(control).reactorUnit : null;
+    const tier = UnitTierSchema.safeParse(named);
+    if (!tier.success) continue;
+    total.unitTierMoraleFlat = {
+      ...total.unitTierMoraleFlat,
+      [tier.data]: (total.unitTierMoraleFlat[tier.data] ?? 0) + flat,
+    };
   }
   total.pamphletUnits = [
     ...new Set(
@@ -630,7 +670,11 @@ export function factionCardBonuses(
     .filter((held) => held.onboardingUntil === null)
     .flatMap((held) =>
       FACTION_CARD_SPECS[held.card].channels.map(
-        (channel) => [channel, cardValue(held.card, held.mark)] as [NumericEffectChannel, number],
+        (channel) =>
+          [channel, cardValue(held.card, held.mark, held.boost?.percent ?? 0)] as [
+            NumericEffectChannel,
+            number,
+          ],
       ),
     );
 }

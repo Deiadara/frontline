@@ -61,6 +61,7 @@ import { creditBaseInTurn } from '../district/stores.js';
 import { settleBase } from '../district/settle.js';
 import { reportTickFailure } from '../world/guard.js';
 import { tellPagesFound } from '../social/pages.js';
+import { drawDailyPage } from '../city/daily.js';
 import { withTableInfamy } from '../battle/resolve.js';
 import type { StoredMission } from '../db/repos/missions.js';
 import {
@@ -343,12 +344,16 @@ export function resolveDueMissions(
           withMissionCaps(
             // The Bounty Wall's gold on the area's premium (`golden.ts`), frozen at the launch,
             // over the whole bundle the way the card quoted it.
+            // ...and the Annexe Uplink's find on top of that, last, as the card quoted it.
             scaledSpoils(
               scaledSpoils(
-                missionRewards(template, outcome, pricedMinutes, grade),
-                stored.mission.payPercent,
+                scaledSpoils(
+                  missionRewards(template, outcome, pricedMinutes, grade),
+                  stored.mission.payPercent,
+                ),
+                stored.mission.goldenPercent ?? 0,
               ),
-              stored.mission.goldenPercent ?? 0,
+              stored.mission.specialPercent ?? 0,
             ),
             crewCarry?.missionCapsPercent ?? 0,
           )
@@ -366,6 +371,7 @@ export function resolveDueMissions(
       crewCarry?.lootCapacityPercent ?? 0,
       crewCarry ?? undefined,
       crewCarry?.carrierLootFlat ?? 0,
+      crewCarry?.lootPercentByTier ?? {},
     );
     const rewards = carriedHome(paid, carryCapacity, RESOURCE_KG);
 
@@ -399,18 +405,30 @@ export function resolveDueMissions(
      * inventory, and a card that promised "a Unit Blueprint's Page" cannot be read to predict which.
      * Duplicates are deliberate (§F1d): a spare page is what Reimagining spends.
      */
+    /*
+     * The Annexe Uplink's find (2026-10-19): a page is sure on a run that worked, drawn the way the
+     * Scriptorium draws, so it is one the crew does not hold, of a blueprint not finished, on the
+     * odds row frozen at launch. It stands in for the card's own prize roll, which it can only
+     * improve on: that one may come up empty and may be a duplicate.
+     */
+    const uplinkPage =
+      stored.mission.specialPageRow !== undefined && outcome === 'success' && !recalled && reported
+        ? drawDailyPage(base, stored.mission.specialPageRow, `uplink:${String(stored.seed)}`, luck)
+        : null;
     const pageWon =
-      stored.mission.pagePrize !== null && outcome === 'success' && !recalled && reported
-        ? pageWonFrom(stored.mission.pagePrize, stored.seed, luck)
-        : mayhemWon
-          ? // A Mayhem pays a page whether or not the run carried one: the category comes off
-            // the seed, the sheet off the same draw every other page comes off.
-            pageWonFrom(
-              BLUEPRINT_CATEGORIES[stored.seed % BLUEPRINT_CATEGORIES.length] ?? 'unit',
-              `${String(stored.seed)}:siege`,
-              luck,
-            )
-          : null;
+      uplinkPage !== null
+        ? uplinkPage
+        : stored.mission.pagePrize !== null && outcome === 'success' && !recalled && reported
+          ? pageWonFrom(stored.mission.pagePrize, stored.seed, luck)
+          : mayhemWon
+            ? // A Mayhem pays a page whether or not the run carried one: the category comes off
+              // the seed, the sheet off the same draw every other page comes off.
+              pageWonFrom(
+                BLUEPRINT_CATEGORIES[stored.seed % BLUEPRINT_CATEGORIES.length] ?? 'unit',
+                `${String(stored.seed)}:siege`,
+                luck,
+              )
+            : null;
 
     return {
       mission: {
@@ -450,8 +468,9 @@ export function resolveDueMissions(
       robotsMade: battle && reported ? battle.robotsMade : 0,
       /** The crew's dead the medics brought round, for the `casualties_recovered` ladder. */
       recovered: battle && reported ? battle.recovered : 0,
-      // ...plus Arca's two surcharges on the dead, which a declared fight paid and a job
-      // did not: the Fight Pit's on the enemy's intimidated and SPECTACLE's on the Dancer's kills.
+      // ...plus the surcharges on the dead a declared fight pays: SPECTACLE's on the Dancer's
+      // kills, the Robot Pit's on what the crew's Wonders kill, and the Martyrs' Ground's on the
+      // crew's own dead by unit slot, rounded down (batch A12, 2026-10-23).
       infamyDelta:
         template && reported
           ? withTableInfamy(
@@ -460,7 +479,8 @@ export function resolveDueMissions(
                   MISSION_INFAMY_DELTA[template.kind][outcome] +
                     (battle
                       ? missionInfamyForBattle(battle.killed, battle.fledEnemy) +
-                        missionInfamySurcharge(battle, crew?.intimidatedInfamyPercent ?? 0)
+                        missionInfamySurcharge(battle, crew?.wonderInfamyPercent ?? 0) +
+                        Math.floor((crew?.martyrInfamyPerSlot ?? 0) * unitSlotsUsed(battle.lost))
                       : 0),
                   (crew?.infamyGainPercent ?? 0) +
                     // The Last Platform held whole (2026-10-14): fights only, so battle jobs only.
@@ -653,6 +673,7 @@ export function resolveDueMissions(
         grade: settlement.mission.grade ?? template?.grades[0] ?? 'F-',
         // The odds the run went out with, frozen at launch: what the long-odds feat reads.
         chance: due[at]?.successChance,
+        special: (settlement.mission.specialPercent ?? 0) > 0,
       });
     }
     tallyUnitsRouted(repos, base.id, settlement.routed);

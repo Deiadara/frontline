@@ -61,6 +61,13 @@ const HOUR = '2026-09-01T12:00:00.000Z';
 /** A district with locations in it, picked off the catalogue rather than named. */
 const DISTRICT = CITY_DISTRICTS.find((d) => d.locations.length > 1)!;
 
+/**
+ * The raise's clock for a crew holding the whole of {@link DISTRICT}: the catalogue's own. The
+ * Docks' Crane Site took 5% off it until it became a Signal Source (batch A12, 2026-10-23).
+ */
+const raiseSeconds = (toLevel: number): number =>
+  Math.max(1, Math.round(capturedGateSeconds(toLevel)));
+
 function stack(): { repos: Repositories; base: Base } {
   const db = openDatabase(':memory:');
   runMigrations(db);
@@ -159,9 +166,7 @@ describe('raising one', () => {
     const price = capturedGateCost(2);
     expect(result.base.resources.caps).toBe(base.resources.caps - (price.caps ?? 0));
     expect(result.gate.upgradingTo).toBe(2);
-    expect(Date.parse(result.gate.upgradingUntil!)).toBe(
-      Date.parse(HOUR) + capturedGateSeconds(2) * 1000,
-    );
+    expect(Date.parse(result.gate.upgradingUntil!)).toBe(Date.parse(HOUR) + raiseSeconds(2) * 1000);
     // Not raised yet: the level moves when the clock lands, not when the order is placed.
     expect(result.gate.level).toBe(1);
   });
@@ -264,7 +269,7 @@ describe('raising one', () => {
    * finished after a fight's mark already counted in that fight.
    */
   it('waits for a fight at the gate marked before the raise finished, and not one after', () => {
-    const doneAt = Date.parse(HOUR) + capturedGateSeconds(2) * 1000;
+    const doneAt = Date.parse(HOUR) + raiseSeconds(2) * 1000;
     const late = new Date(doneAt + 3_600_000);
     for (const [offset, lands] of [
       [-60_000, 0],
@@ -293,7 +298,7 @@ describe('raising one', () => {
     const { repos, base } = stack();
     takeWhole(repos, base.id, DISTRICT.id);
     raiseCapturedGate(repos, base, DISTRICT.id, new Date(HOUR));
-    const seconds = capturedGateSeconds(2);
+    const seconds = raiseSeconds(2);
 
     expect(settleCapturedGates(repos, new Date(Date.parse(HOUR) + (seconds - 1) * 1000))).toBe(0);
     expect(gateFor(repos, DISTRICT.id).level).toBe(1);
@@ -674,7 +679,7 @@ describe('the build burn and a captured gate', () => {
     // Exactly the burn's percentage, so the gate and the queue are cut by the same knife.
     // Rounded to whole seconds by the order, so compare in seconds rather than milliseconds.
     expect(Math.round(burntMs / 1000)).toBe(
-      Math.round((plainMs / 1000) * (1 - BUILD_BOOST_PERCENT / 100)),
+      Math.round(capturedGateSeconds(2) * (1 - BUILD_BOOST_PERCENT / 100)),
     );
   });
 
@@ -723,7 +728,7 @@ describe('the build burn and a captured gate', () => {
     if (started.kind !== 'started') throw new Error('expected a start');
 
     expect(Date.parse(started.gate.upgradingUntil!) - Date.parse(HOUR)).toBe(
-      capturedGateSeconds(2) * 1000,
+      raiseSeconds(2) * 1000,
     );
   });
 });

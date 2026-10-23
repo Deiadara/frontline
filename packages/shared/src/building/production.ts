@@ -243,9 +243,16 @@ export function storageCapacityFor(
   buildings: readonly Building[],
   key: ResourceKey,
   bulk = storageCapacity(buildings),
+  /**
+   * More room on this resource's shelf alone (`storagePercentByResource`, the Glasshouse
+   * Intake's supplies and planks, 2026-10-17), on top of the bulk shelf's share.
+   */
+  resourcePercent = 0,
 ): number {
   const share = STORAGE_SHARES[key];
-  return share === undefined ? Number.POSITIVE_INFINITY : Math.round(bulk * share);
+  return share === undefined
+    ? Number.POSITIVE_INFINITY
+    : Math.round(bulk * share * (1 + Math.max(0, resourcePercent) / 100));
 }
 
 /**
@@ -304,6 +311,8 @@ export interface CrewYield {
   modificationOutputPercent?: number | undefined;
   /** §F2: the crew's storage bonus, off its perks and the Lab. */
   storageCapacityPercent: number;
+  /** One resource's shelf bigger still (`storagePercentByResource`, the Glasshouse Intake). */
+  storagePercentByResource?: PartialResources | undefined;
   /**
    * §A4: one resource going further than it should, per resource.
    *
@@ -522,7 +531,10 @@ export function accrueProduction(
 
     // Already over the ceiling (raid loot, say) means production adds nothing, but nothing is
     // taken away either. Burning oil is the one thing allowed to draw a stock down.
-    const cap = Math.max(stock[key], storageCapacityFor(buildings, key, bulk));
+    const cap = Math.max(
+      stock[key],
+      storageCapacityFor(buildings, key, bulk, crew.storagePercentByResource?.[key] ?? 0),
+    );
     if (next >= cap) {
       resources[key] = cap;
       continue;

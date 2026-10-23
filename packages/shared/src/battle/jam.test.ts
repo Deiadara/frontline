@@ -178,8 +178,8 @@ describe('what a jamming line takes off the other side', () => {
     const line = (ground: Battlefield): number =>
       jamPercent(sideOf([stackOf(NETRUNNERS, 10, ground), stackOf(RAZORS, 30, ground)]));
 
-    // A crammed indoor site against bare open ground. Netrunners carry `crammed: 5` per tier and
-    // `night_operations`, so a tight dark room is their ground and open daylight is not.
+    // A crammed indoor site against bare open ground. Netrunners carry `crammed: 5` per tier and a
+    // `dark` affinity, so a tight dark room is their ground and open daylight is not.
     const cellar = battlefieldFor({
       locationName: 'a cellar',
       ground: findLocation('neon-docks-runners')!,
@@ -246,7 +246,7 @@ describe('what a jamming line takes off the other side', () => {
      * Swept over every location rather than asserted about one, because this is a claim about the
      * whole map and a new location is the way it would quietly stop being true.
      */
-    const targetShaped: readonly CombatContext[] = ['vs_armor', 'vs_evasive', 'vs_low_morale'];
+    const targetShaped: readonly CombatContext[] = ['vs_evasive', 'vs_low_morale', 'vs_slow'];
     for (const location of EVERY_LOCATION) {
       const ground = battlefieldFor({
         locationName: location.name,
@@ -266,7 +266,7 @@ describe('what a jamming line takes off the other side', () => {
     // Every context at once, which is more than any real location grants.
     const everywhere: Battlefield = {
       ...bareBattlefield(),
-      contexts: ['urban', 'dark', 'indoor', 'underground', 'open_ground'],
+      contexts: ['urban', 'indoor', 'underground', 'open_ground'],
       labels: [
         { id: 'crammed', tier: 4 },
         { id: 'dark', tier: 4 },

@@ -26,7 +26,7 @@ import type { Repositories } from '../db/repos/index.js';
  *   * **A player's ground is a player's.** A plot held by a crew is untouched, garrison and all:
  *     what is standing on it is theirs, bought and walked there.
  *   * **Authored strength, not a top-up.** `startingGarrison` is what the district's difficulty
- *     and the location's own `baseDefense` say should be standing there, so a plot regrows to
+ *     and the location's own `weight` say should be standing there, so a plot regrows to
  *     what the catalogue says rather than to whatever it happened to have last week.
  *   * **The legendaries come back with the rest.** A leader is a body in his plot's garrison
  *     (`city/combine.ts`), so `startingGarrison` puts him back on ground the regime still holds

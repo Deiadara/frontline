@@ -103,11 +103,11 @@ test('an ally’s fight counts down over the room, and opens the form that sends
 
   // The chip carries what the decision needs: what it is against, whose it is, and the mark.
   const chip = page.getByTestId('fight-chip-ally-battle-1');
-  await expect(chip).toContainText('The Tideline Market');
+  await expect(chip).toContainText('Tideline Market');
   await expect(chip).toContainText('Sable_Ninth');
   // The whole name, not `The Tidel…`: the chip is 184px wide at 1024 and the name is the thing on
   // it worth reading.
-  await expect(chip.getByText('The Tideline Market', { exact: true })).toBeVisible();
+  await expect(chip.getByText('Tideline Market', { exact: true })).toBeVisible();
 
   /*
    * And the clock on it *moves*.
@@ -220,7 +220,7 @@ test('the log is behind its door, the description is in the book, and nothing is
 
   await page.getByTestId('faction-door-log').click();
   const ledger = page.getByTestId('faction-log');
-  await expect(ledger).toContainText('Sable_Ninth called a fight at The Tideline Market');
+  await expect(ledger).toContainText('Sable_Ninth called a fight at Tideline Market');
   await expect(ledger).toContainText('Sable_Ninth came to the table');
   await expect(ledger).toContainText('The Ninth Circle was put together');
 
@@ -280,14 +280,12 @@ test('a fourth fight goes behind one control rather than off the room', async ({
   await withFaction(page, (data) => {
     const called = data.battles[0];
     if (called === undefined) throw new Error('the fixture has no ally battle');
-    const more = ['The Slag Bowl', 'Toolhouse Pawn', 'Dockside Pumphouse'].map(
-      (targetName, at) => ({
-        ...called,
-        battleId: `ally-battle-${at + 2}`,
-        targetName,
-        scheduledFor: `2026-08-1${5 + at}T04:00:00.000Z`,
-      }),
-    );
+    const more = ['Slag Bowl', 'Toolhouse Pawn', 'Dockside Pumphouse'].map((targetName, at) => ({
+      ...called,
+      battleId: `ally-battle-${at + 2}`,
+      targetName,
+      scheduledFor: `2026-08-1${5 + at}T04:00:00.000Z`,
+    }));
     return { ...data, battles: [called, ...more] };
   });
   await page.goto('/game/faction');
@@ -299,7 +297,7 @@ test('a fourth fight goes behind one control rather than off the room', async ({
 
   await more.click();
   const fights = page.getByTestId('faction-battles');
-  await expect(fights.getByText('The Tideline Market')).toBeVisible();
+  await expect(fights.getByText('Tideline Market')).toBeVisible();
   await expect(fights.getByText('Dockside Pumphouse')).toBeVisible();
   // The list is the whole list, with the send controls folded away until one is asked for.
   await expect(page.getByTestId('open-reinforce-ally-battle-4')).toBeVisible();
@@ -355,9 +353,16 @@ test('a plain member is shown no way in and no way to rewrite the description', 
   // The seats say who can fill them rather than offering a control that would be refused.
   await expect(page.getByTestId('faction-vacancies')).toContainText('A chief or the leader');
   await expect(page.getByTestId('faction-vacancies')).not.toHaveRole('button');
-  // Slot 2 is the leader's, in the middle of the row; the spare chairs are at the ends.
-  await expect(page.getByTestId('faction-empty-seat-0')).not.toHaveRole('button');
-  await expect(page.getByTestId('faction-empty-seat-0')).toContainText('A chief fills it');
+  // Slot 2 is the leader's, in the middle of the row; the spare chairs are at the ends. The plate
+  // explains its card on hover (2026-10-23) and so is a trigger either way, but for a rank that
+  // cannot fill it the trigger offers no invite: no label, no press, and the note says who does.
+  const spare = page.getByTestId('faction-empty-seat-0');
+  await expect(spare).toContainText('A chief fills it');
+  await expect(spare).not.toHaveAttribute('aria-label', 'Ask somebody to take this seat');
+  await spare.hover();
+  await expect(page.getByTestId('empty-seat-bonus-0')).toContainText('Adds a bonus to');
+  await expect(page.getByTestId('empty-seat-bonus-0')).not.toContainText('%');
+  await expect(page.getByRole('tooltip')).toContainText('A chief or the leader fills it.');
 
   // The book reads the description back and offers nothing to change it with.
   await page.getByTestId('faction-door-book').click();
@@ -798,7 +803,7 @@ test('the mailbox reads, replies and keeps a sent copy', async ({ page }) => {
 
   // Unread first, and unread is a weight and a mark rather than colour alone.
   const list = page.getByTestId('message-list');
-  await expect(list.getByText('The Tideline Market, oh-three-thirty')).toBeVisible();
+  await expect(list.getByText('Tideline Market, oh-three-thirty')).toBeVisible();
 
   await page.getByTestId('message-msg-1').click();
   const open = page.getByTestId('message-open');

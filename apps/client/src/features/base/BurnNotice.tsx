@@ -12,7 +12,16 @@ import { formatDuration } from './format';
  * Read off the district's stored timestamp against the caller's clock rather than ticked here, so
  * it is right after a reload and after the tab has slept.
  */
-export function BurnNotice({ economy, now }: { economy: EconomyState; now: Date }) {
+export function BurnNotice({
+  economy,
+  now,
+  percent = BUILD_BOOST_PERCENT,
+}: {
+  economy: EconomyState;
+  now: Date;
+  /** `/me`'s `buildBoostPercent`: 25, or 30 with Furnace Row Pumps at level 5. */
+  percent?: number | undefined;
+}) {
   const remainingMs = buildBoostRemainingMs(economy.buildBoostUntil, now);
   if (remainingMs <= 0) return null;
   return (
@@ -29,7 +38,7 @@ export function BurnNotice({ economy, now }: { economy: EconomyState; now: Date 
       <p className="font-body text-[12px] leading-snug text-ink-100">
         Any order placed in the next{' '}
         <span className="tabular-nums">{formatDuration(remainingMs / 1000)}</span> takes{' '}
-        {BUILD_BOOST_PERCENT}% off its clock.
+        {percent ?? BUILD_BOOST_PERCENT}% off its clock.
       </p>
     </section>
   );

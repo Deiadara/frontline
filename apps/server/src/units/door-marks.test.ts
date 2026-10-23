@@ -64,3 +64,26 @@ describe("the door's rules on the cards", () => {
     ]);
   });
 });
+
+/*
+ * The Ascension Clinic (batch A12, 2026-10-23): the Juggernauts' card carries its doubled ladder
+ * beside the Reliquary Lab's, the level held there marked, and the II tags its levelling grants.
+ */
+describe('the doubled ladder on the Juggernauts` card', () => {
+  it('names the Clinic, marks the level held, and prints TAUNT II and BLOWOUT II at 5', async () => {
+    const bare = (await roster({})).units.find((unit) => unit.id === 'juggernauts')!;
+    expect(bare.doubledDoor?.name).toBe('Ascension Clinic');
+    expect(bare.doubledDoor?.level).toBeNull();
+    expect(bare.doubledDoor?.steps).toHaveLength(4);
+    const held = (await roster({ 'ccs-ascension': 5 })).units.find(
+      (unit) => unit.id === 'juggernauts',
+    )!;
+    expect(held.doubledDoor?.level).toBe(5);
+    const labels = held.rules.map((rule) => rule.label);
+    expect(labels).toEqual(expect.arrayContaining(['Taunt II', 'Blowout II']));
+    // Nobody else has a doubling ground.
+    expect((await roster({})).units.find((unit) => unit.id === 'the_saint')?.doubledDoor).toBe(
+      undefined,
+    );
+  });
+});

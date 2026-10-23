@@ -717,13 +717,16 @@ test('the forecast counts the Combine legendary standing over the ground', async
   /*
    * A fight against the regime, on his ground, with a force big enough for his power to decide it.
    *
-   * Seventy-two Razors: fifty-four until 2026-10-07, when the Combine sheets picked up GUARD (a
+   * Eighty-four Razors: fifty-four until 2026-10-07, when the Combine sheets picked up GUARD (a
    * quarter more damage and vitality on ground they hold), and sixty-eight until 2026-10-15, when
    * every location's ground labels were authored afresh and the Uplink's changed under this fight.
    * The press house is ten unit slots wide, so a fight there is attritional and its forecast is
    * close to a step. Measured on 2026-10-15: 68 reads 38% with the Syndic dead, 70 reads 55, 72
-   * reads 68 and 74 reads 83, each with her alive at least 25 points worse, so 72 sits inside the
-   * band. Both guards below are what catches the next time that band moves.
+   * reads 68 and 74 reads 83, each with her alive at least 25 points worse, so 72 sat inside the
+   * band. Eighty-four since 2026-10-19, when the ground tags went to a flat 10% (the Razors' URBAN
+   * was 20%): measured then, 80 reads 48% with her dead, 82 reads 52, 84 reads 73 and 86 reads
+   * 90, with her alive 0, 3, 5 and 12. Both guards below are what catches the next time that band
+   * moves.
    */
   const against = {
     ...battles,
@@ -737,7 +740,7 @@ test('the forecast counts the Combine legendary standing over the ground', async
         },
         role: 'attacker' as const,
         side: 'attacker' as const,
-        muster: { army: { razors: 72 }, perimeter: {}, size: 72 },
+        muster: { army: { razors: 84 }, perimeter: {}, size: 84 },
         enemySize: 12,
       },
       ...battles.coming.slice(1),

@@ -228,3 +228,23 @@ export const PlaceVendorBidRequestSchema = z.object({
   amount: z.number().int().positive().max(REQUEST_AMOUNT_MAX),
 });
 export type PlaceVendorBidRequest = z.infer<typeof PlaceVendorBidRequestSchema>;
+
+/**
+ * The Tideline Market's buy-now (Ashfall rework, 2026-10-17): once a game day the holder takes a
+ * lot at its opening price, there and then, and the lot leaves the auction.
+ */
+export const BuyRunnerLotNowRequestSchema = z.object({
+  lineId: z.string().min(1).max(128),
+});
+export type BuyRunnerLotNowRequest = z.infer<typeof BuyRunnerLotNowRequestSchema>;
+
+/**
+ * A lot's buy-now as one reader sees it: what it would charge them (the opening price, less their
+ * market ground, as a won bid is), and why it is refused, or null when it is open. Absent for a
+ * crew that does not hold a Tideline Market.
+ */
+export const RunnerBuyNowSchema = z.object({
+  price: z.number().int().positive(),
+  refusal: z.string().nullable(),
+});
+export type RunnerBuyNow = z.infer<typeof RunnerBuyNowSchema>;

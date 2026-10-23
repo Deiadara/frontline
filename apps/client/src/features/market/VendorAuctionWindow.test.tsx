@@ -1,6 +1,6 @@
 import { discountedCaps } from '@frontline/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { VendorAuctionWindow } from './VendorAuctionWindow';
 
@@ -41,7 +41,7 @@ function renderWindow(
   caps: number,
   bidCeiling: number,
   discountPercent?: number,
-  shown: typeof offer | typeof outbid = offer,
+  shown: Parameters<typeof VendorAuctionWindow>[0]['offer'] = offer,
 ) {
   return render(
     <QueryClientProvider client={new QueryClient()}>
@@ -110,5 +110,41 @@ describe('what a bid would cost this crew', () => {
     expect(screen.queryByTestId('lot-you-pay')).toBeNull();
     renderWindow(10_000, 10_000);
     expect(screen.queryByTestId('lot-you-pay')).toBeNull();
+  });
+});
+
+/*
+ * The Tideline Market's buy-now (Ashfall rework, 2026-10-17): the holder's button, priced by the
+ * server, greyed with the server's reason when the day's buy is spent, and wired to the route.
+ */
+describe('the Tideline buy-now', () => {
+  it('draws nothing for a crew that does not hold the market', () => {
+    renderWindow(10_000, 10_000);
+    expect(screen.queryByTestId('buy-now')).toBeNull();
+  });
+
+  it('offers the lot at the quoted price and posts the line to the buy-now route', async () => {
+    renderWindow(10_000, 10_000, 0, { ...offer, buyNow: { price: 800, refusal: null } });
+    const button = screen.getByTestId('buy-now-button');
+    expect(button).toHaveTextContent('Buy now at 800');
+    expect(button).toBeEnabled();
+    fireEvent.click(button);
+    const posted = () =>
+      vi
+        .mocked(fetch)
+        .mock.calls.filter(
+          ([input]) => typeof input === 'string' && input.endsWith('/market/buy-now'),
+        );
+    await waitFor(() => expect(posted()).toHaveLength(1));
+    const body = posted()[0]![1]?.body;
+    expect(typeof body === 'string' ? (JSON.parse(body) as unknown) : body).toEqual({ lineId });
+  });
+
+  it('greys the button with the reason once the day’s buy is spent', () => {
+    const reason = 'You have had your buy off the Runner today. The next one is tomorrow';
+    renderWindow(10_000, 10_000, 0, { ...offer, buyNow: { price: 800, refusal: reason } });
+    const button = screen.getByTestId('buy-now-button');
+    expect(button).toBeDisabled();
+    expect(button.getAttribute('data-tip')).toBe(reason);
   });
 });

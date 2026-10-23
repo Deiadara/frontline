@@ -400,6 +400,8 @@ describe('the sheet of a hall and a door', () => {
       scrap: 400,
       planks: 400,
     });
+    // ...and the base XP at level 3 (2026-10-18).
+    expect(trophies.xpPerDay).toBe(1500);
     const door = views.find((v) => v.location.id === 'bloodstone-stage')!.door!;
     expect(door).toMatchObject({ unitId: 'the_crimson_dancer', level: 2 });
     expect(door.steps).toHaveLength(4);
@@ -566,7 +568,8 @@ describe('a gate the table holds', () => {
     seat(app, [a, b]);
     // Steelbelt, an Ashfall district, because the fixtures around it are Ashfall's. (It was chosen
     // when Arca was still shut and a district there would have tested only that refusal.)
-    hold(app, 'steelbelt', [...times(4, crew(a)), ...times(3, crew(b))], T0);
+    // Eight plots since the Scrap Outpost (batch A12, 2026-10-23): a holds the most, as before.
+    hold(app, 'steelbelt', [...times(5, crew(a)), ...times(3, crew(b))], T0);
     const steelbelt = findDistrict('steelbelt')!;
     const target = { kind: 'gate', districtId: 'steelbelt' } as const;
 

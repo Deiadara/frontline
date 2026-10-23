@@ -1,5 +1,4 @@
 import {
-  BUILDING_CATALOG,
   MUSTER_MAX_BATCH,
   MUSTER_REFUSAL_TEXT,
   canAfford,
@@ -34,7 +33,7 @@ import { cn } from '../../lib/cn';
 import type { DeltaMark } from '../../lib/deltas';
 import { RATING_FILL, RATING_TEXT, ratingBand, ratingPercent } from '../../lib/rating';
 import { formatDuration } from '../base/format';
-import { RULE_INK, ruleTone } from './rules';
+import { RULE_INK, TAG_INK, ruleTone } from './rules';
 import { AffinityTag, LockedRuleTag, ModifierTag, RuleTag, antiCombineRule } from './tags';
 import { UnitBonuses } from './UnitBonuses';
 import { DamageLine } from './UnitDamage';
@@ -144,6 +143,8 @@ export interface UnitCardMuster {
   suppliesPercent: number;
   /** The Veteran's passive, off every line after the other cuts (`musterCost`). */
   veteranPercent: number;
+  /** The plain share off this unit's supplies line (`UnitOption.suppliesCutPercent`). */
+  suppliesCutPercent?: number;
   /**
    * §B6: what comes off the clock, crew-wide plus this unit's own ground.
    *
@@ -394,13 +395,10 @@ export function UnitCard({
                 {unit.name}
               </span>
               <span className="block truncate text-left font-display text-[11px] uppercase tracking-[0.14em] text-ink-300">
-                {UNIT_TIER_LABELS[unit.tier]} ·{' '}
-                {enemy
-                  ? 'The Combine'
-                  : // A robot is made in the fight by the Geppetto, never mustered at a structure.
-                    findUnit(unit.id)?.spawned === true
-                    ? 'The Geppetto'
-                    : BUILDING_CATALOG[unit.musteredAt].name}
+                {/* The tier alone (maintainer, 2026-10-17): where a unit is trained left this line.
+                    An enemy card still says whose it is. */}
+                {UNIT_TIER_LABELS[unit.tier]}
+                {enemy ? ' · The Combine' : ''}
               </span>
             </HoverCard>
           </span>
@@ -733,6 +731,7 @@ function MusterBox({ unit, muster }: { unit: UnitOption; muster: UnitCardMuster 
     discountPercent,
     suppliesPercent,
     veteranPercent,
+    suppliesCutPercent = 0,
     speedPercent,
     benchFull = false,
     held = 0,
@@ -750,7 +749,15 @@ function MusterBox({ unit, muster }: { unit: UnitOption; muster: UnitCardMuster 
   const spec = findUnit(unit.id);
   const most = spec
     ? Math.min(
-        maxMusterable(spec, resources, spare, discountPercent, suppliesPercent, veteranPercent),
+        maxMusterable(
+          spec,
+          resources,
+          spare,
+          discountPercent,
+          suppliesPercent,
+          veteranPercent,
+          suppliesCutPercent,
+        ),
         // The ground's own ceiling on this unit, when it has one (`UnitOption.room`).
         unit.room ?? Number.POSITIVE_INFINITY,
       )
@@ -770,7 +777,7 @@ function MusterBox({ unit, muster }: { unit: UnitOption; muster: UnitCardMuster 
    * route's own functions, so the two cannot round differently.
    */
   const price = spec
-    ? musterCost(spec, count, discountPercent, suppliesPercent, veteranPercent)
+    ? musterCost(spec, count, discountPercent, suppliesPercent, veteranPercent, suppliesCutPercent)
     : unit.cost;
   const seconds = spec
     ? musterSecondsFor(spec, count, speedPercent)
@@ -894,10 +901,11 @@ function StatLabel({ statKey }: { statKey: RatingKey }) {
  * keeps the sheet's bottom rule where the neighbouring card puts it.
  */
 /**
- * The band in colour order (maintainer, 2026-09-26): brass rules first, then the verdigris
- * modifiers and good ground, then everything red, so what is against a unit always sits at the end.
- * The greyed tags it could still be granted go after everything it already has and before the red,
- * so a card never leads with what the unit does not carry.
+ * The band in colour order (maintainer, 2026-10-17, recoloured 2026-10-19): gold first (the sheet's
+ * signature, then the rules, then every other tag that is not about the ground), then blue (ground
+ * advantages: the context tags and the labels it is good on), then red (what is against it: a rule
+ * that takes something away, the labels it is bad on), and the greyed tags it could still be
+ * granted last of all, so a card never leads with what it lacks. No tag is green any more.
  */
 function Marks({
   unit,
@@ -937,27 +945,33 @@ function Marks({
       : []),
   ];
 
+  const modifierChip = (modifier: UnitOption['modifiers'][number]) => (
+    <li key={modifier.label} className="min-w-0">
+      <ModifierTag modifier={modifier} />
+    </li>
+  );
+
   return (
     <ul className="flex min-h-6 flex-wrap items-center gap-1" data-testid={`marks-${unit.id}`}>
+      {modifiers.filter((modifier) => modifier.golden === true).map(modifierChip)}
       {rules.filter((rule) => !against(rule)).map(ruleChip)}
       {antiCombineLevels > 0 && (
         <li className="min-w-0">
           <RuleTag rule={antiCombineRule(antiCombineLevels)} />
         </li>
       )}
-      {modifiers.map((modifier) => (
-        <li key={modifier.label} className="min-w-0">
-          <ModifierTag modifier={modifier} />
-        </li>
-      ))}
+      {modifiers
+        .filter((modifier) => modifier.golden !== true && modifier.ground !== true)
+        .map(modifierChip)}
+      {modifiers.filter((modifier) => modifier.ground === true).map(modifierChip)}
       {affinities.filter((affinity) => affinity.good).map(affinityChip)}
+      {rules.filter(against).map(ruleChip)}
+      {affinities.filter((affinity) => !affinity.good).map(affinityChip)}
       {locked.map((tag) => (
         <li key={`locked-${tag.label}`} className="min-w-0">
           <LockedRuleTag tag={tag} />
         </li>
       ))}
-      {rules.filter(against).map(ruleChip)}
-      {affinities.filter((affinity) => !affinity.good).map(affinityChip)}
     </ul>
   );
 }
@@ -996,7 +1010,8 @@ function UnitDossier({ unit, enemy = false }: { unit: UnitOption; enemy?: boolea
         <WindowSection label="The door's ladder">
           <ol className="flex flex-col gap-1" data-testid={`door-steps-${unit.id}`}>
             {unit.doorSteps.map((step, index) => {
-              const level = index + 1;
+              // Steps are levels 2 to 5 (`UnitSpec.doorSteps`): level 1 is the door itself.
+              const level = index + 2;
               const held = unit.doorLevel !== null && level <= unit.doorLevel;
               return (
                 <li
@@ -1015,6 +1030,41 @@ function UnitDossier({ unit, enemy = false }: { unit: UnitOption; enemy?: boolea
                   >
                     L{level}
                     {level === unit.doorLevel ? ' · held' : ''}
+                  </span>
+                  <span>{step}</span>
+                </li>
+              );
+            })}
+          </ol>
+        </WindowSection>
+      )}
+
+      {unit.doubledDoor && (
+        // The doubling ground's reading of the same ladder (the Ascension Clinic, batch A12): twice
+        // the figures and the tags at II, the level the crew holds there marked the same way.
+        <WindowSection label={`${unit.doubledDoor.name}: the ladder doubled`}>
+          <ol className="flex flex-col gap-1" data-testid={`doubled-door-steps-${unit.id}`}>
+            {unit.doubledDoor.steps.map((step, index) => {
+              const level = index + 2;
+              const at = unit.doubledDoor?.level ?? null;
+              const held = at !== null && level <= at;
+              return (
+                <li
+                  key={level}
+                  data-held={held ? 'yes' : undefined}
+                  className={cn(
+                    'flex items-baseline gap-2 font-body text-[13px] leading-snug',
+                    held ? 'text-ink-100' : 'text-ink-300',
+                  )}
+                >
+                  <span
+                    className={cn(
+                      'shrink-0 font-display text-[11px] font-bold uppercase tracking-[0.14em]',
+                      held ? 'text-brass-300' : 'text-ink-300',
+                    )}
+                  >
+                    L{level}
+                    {level === at ? ' · held' : ''}
                   </span>
                   <span>{step}</span>
                 </li>
@@ -1073,7 +1123,12 @@ function UnitDossier({ unit, enemy = false }: { unit: UnitOption; enemy?: boolea
           <ul className="flex flex-col gap-2">
             {unit.modifiers.map((modifier) => (
               <li key={modifier.label}>
-                <span className="block font-display text-[11px] font-bold uppercase leading-snug tracking-[0.14em] text-verdigris-100">
+                <span
+                  className={cn(
+                    'block font-display text-[11px] font-bold uppercase leading-snug tracking-[0.14em]',
+                    modifier.ground === true ? TAG_INK.blue : TAG_INK.gold,
+                  )}
+                >
                   {modifier.label}
                 </span>
                 <span className="block font-body text-[13px] leading-snug text-ink-100">
@@ -1096,7 +1151,7 @@ function UnitDossier({ unit, enemy = false }: { unit: UnitOption; enemy?: boolea
                 key={affinity.id}
                 className={cn(
                   'font-display text-[12px] uppercase leading-relaxed tracking-[0.1em]',
-                  affinity.good ? 'text-verdigris-100' : 'text-oxblood-300',
+                  affinity.good ? TAG_INK.blue : TAG_INK.red,
                 )}
               >
                 {affinity.label} <span className="tabular-nums opacity-80">{affinity.note}</span>
