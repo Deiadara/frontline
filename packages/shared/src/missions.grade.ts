@@ -44,7 +44,7 @@ export const FIGHT_CATEGORY_LABELS: Readonly<Record<FightCategory, string>> = {
 
 export function fightCategory(grade: Grade): FightCategory {
   const letter = grade[0];
-  if (letter === 'F' || letter === 'E') return 'skirmish';
+  if (letter === 'F' || letter === 'E' || letter === 'D') return 'skirmish';
   if (letter === 'D' || letter === 'C') return 'battle';
   if (letter === 'B' || letter === 'A') return 'siege';
   return 'mayhem';
