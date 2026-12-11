@@ -293,7 +293,7 @@ export function fightPremiumPercent(grade: Grade): number {
 
 /** The same premium as a multiplier on a plain job's pay: 1.1 at F-, 3 at S. */
 export function fightPayFactor(grade: Grade): number {
-  return 1 + fightPremiumPercent(grade) / 100;
+  return 1 + fightPremiumPercent(grade) / 10;
 }
 
 /** How much longer each mark above a job's lowest grade keeps a crew on site. */
